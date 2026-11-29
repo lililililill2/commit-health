@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@jest/globals';
+
 import { validateEnvironment } from './environment.js';
 
 describe('environment configuration', () => {
