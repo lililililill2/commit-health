@@ -90,5 +90,4 @@ need contracts before implementation; their absence alone is not a bug or vulner
 - [CI](../.github/workflows/ci.yml): PRs, main pushes, and manual runs. Quality checks cover formatting, lint, types, unit/HTTP tests, Prisma validation, and builds, plus one harness-check step. The DB job applies migrations and tests against disposable PostgreSQL 17.
 - Web tests use Node's runner with an explicit file list. Server tests use Jest/ts-jest ESM with separate HTTP/DB configurations.
 - [.prettierrc](../.prettierrc) and [.editorconfig](../.editorconfig): single quotes, semicolons, width 100, two-space indentation, LF.
-- [.coderabbit.yaml](../.coderabbit.yaml) configures Korean reviews. Validate findings against code and reproduction.
 - [Web](../apps/web/vercel.json) and [server](../apps/server/vercel.json) Vercel projects build through Turbo at the workspace root. See [deployment.md](deployment.md) for approval and sequencing. Local configuration cannot confirm dashboard variables, Git integration, or successful deployment.
