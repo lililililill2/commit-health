@@ -13,7 +13,7 @@
 | 서버      | NestJS 12 (Express, ESM), class-validator, openid-client (Google OIDC)     |
 | DB        | PostgreSQL + Prisma 7 (`@prisma/adapter-pg`), 운영은 Neon                  |
 | 테스트    | 서버: Jest (unit / e2e / DB 통합), 웹: `node --test`                       |
-| 품질·배포 | ESLint 9, Prettier, GitHub Actions CI(+Discord 알림), CodeRabbit           |
+| 품질·배포 | ESLint 9, Prettier, GitHub Actions CI(+Discord 알림)                       |
 | 인프라    | Vercel(웹·API, 현재 운영) + 온프레미스 VM(실시간·예약 작업·워커, 예정)     |
 
 ## 디렉터리 구조
