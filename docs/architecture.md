@@ -6,16 +6,17 @@ Do not treat features on another branch or plans from a conversation as implemen
 
 ## Workspace and stack
 
-| Location                   | Responsibility and source                                                   |
-| -------------------------- | --------------------------------------------------------------------------- |
-| `apps/web`                 | Next.js App Router, React, TypeScript. [Manifest](../apps/web/package.json) |
-| `apps/server`              | NestJS, Express, ESM/NodeNext. [Manifest](../apps/server/package.json)      |
-| `docs`                     | Auth, deployment, and development guidance; the root README stays brief     |
-| `.agents/skills`           | Repository-specific workflows                                               |
-| `scripts/agent`            | Context discovery, harness checks, verification without secret files        |
-| `.github/workflows/ci.yml` | Quality/build checks and separate PostgreSQL integration tests              |
+| Location                   | Responsibility and source                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| `apps/web`                 | Next.js App Router, React, TypeScript. [Manifest](../apps/web/package.json)        |
+| `apps/server`              | NestJS, Express, ESM/NodeNext. [Manifest](../apps/server/package.json)             |
+| `apps/android`             | Kotlin/Compose Health Connect app. [Guide](../apps/android/HEALTH_CONNECT_TEST.md) |
+| `docs`                     | Auth, deployment, and development guidance; the root README stays brief            |
+| `.agents/skills`           | Repository-specific workflows                                                      |
+| `scripts/agent`            | Context discovery, harness checks, verification without secret files               |
+| `.github/workflows/ci.yml` | Quality/build checks and separate PostgreSQL integration tests                     |
 
-[pnpm-workspace.yaml](../pnpm-workspace.yaml) includes the two `apps/*` packages; there is no shared package.
+[pnpm-workspace.yaml](../pnpm-workspace.yaml) includes the web and server packages; `apps/android` has no `package.json`, so pnpm and Turbo skip it. Build it with its Gradle wrapper in Android Studio. There is no shared package.
 The root [manifest](../package.json) specifies Node 24, pnpm 10, and Turbo 2.
 The web uses Next 16/React 19, Tailwind 4, TanStack Query 5, Axios, Three/R3F/Drei.
 The server uses Nest 12, Prisma 7 with `@prisma/adapter-pg`, `pg`, and `openid-client`.
