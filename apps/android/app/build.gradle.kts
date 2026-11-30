@@ -6,7 +6,8 @@ plugins {
 }
 
 // Machine-specific values live in the git-ignored local.properties (or -P flags):
-//   commitHealth.googleWebClientId=<web OAuth client ID, same as the server GOOGLE_CLIENT_ID>
+//   commitHealth.debugGoogleWebClientId=<web OAuth client ID used by the local server>
+//   commitHealth.releaseGoogleWebClientId=<web OAuth client ID used by the production server>
 //   commitHealth.debugApiBaseUrl=http://localhost:8080/api   (default; use with adb reverse)
 //   commitHealth.releaseApiBaseUrl=https://<production API host>/api
 val localProperties = Properties().apply {
@@ -33,7 +34,6 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", buildSetting("commitHealth.googleWebClientId"))
     }
 
     buildTypes {
@@ -43,9 +43,19 @@ android {
                 "API_BASE_URL",
                 buildSetting("commitHealth.debugApiBaseUrl", "http://localhost:8080/api")
             )
+            buildConfigField(
+                "String",
+                "GOOGLE_WEB_CLIENT_ID",
+                buildSetting("commitHealth.debugGoogleWebClientId")
+            )
         }
         release {
             buildConfigField("String", "API_BASE_URL", buildSetting("commitHealth.releaseApiBaseUrl"))
+            buildConfigField(
+                "String",
+                "GOOGLE_WEB_CLIENT_ID",
+                buildSetting("commitHealth.releaseGoogleWebClientId")
+            )
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

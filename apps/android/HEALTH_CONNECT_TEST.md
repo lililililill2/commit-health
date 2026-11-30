@@ -25,7 +25,9 @@ Android 14(API 34) 이상, Kotlin + Compose, Health Connect 1.1.0을 사용합�
 `apps/android/local.properties`(Git 제외)에 설정합니다. 클라이언트 ID는 비밀 값이 아니지만 저장소에 넣지 않습니다.
 
 ```properties
-commitHealth.googleWebClientId=<서버 GOOGLE_CLIENT_ID와 같은 웹 OAuth 클라이언트 ID>
+# 각 빌드가 대화하는 서버의 GOOGLE_CLIENT_ID와 같은 웹 OAuth 클라이언트 ID
+commitHealth.debugGoogleWebClientId=<개발 웹 클라이언트 ID>
+commitHealth.releaseGoogleWebClientId=<운영 웹 클라이언트 ID>
 # 기본값은 http://localhost:8080/api (adb reverse 사용)
 # commitHealth.debugApiBaseUrl=http://localhost:8080/api
 commitHealth.releaseApiBaseUrl=https://<운영 API 호스트>/api
