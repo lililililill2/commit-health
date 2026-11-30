@@ -21,6 +21,7 @@ export function oauthCallbackState(query: string): string {
 @Injectable()
 export class GoogleOidcService {
   private configuration?: Promise<oidc.Configuration>;
+  private idTokenConfiguration?: Promise<oidc.Configuration>;
   constructor(private readonly config: ConfigService) {}
 
   protected getConfiguration(): Promise<oidc.Configuration> {
@@ -45,6 +46,40 @@ export class GoogleOidcService {
         });
     }
     return this.configuration;
+  }
+
+  // Public-client configuration for verifying ID tokens obtained by the Android app.
+  protected getIdTokenConfiguration(): Promise<oidc.Configuration> {
+    if (!this.idTokenConfiguration) {
+      const id = this.config.get<string>('GOOGLE_CLIENT_ID');
+      if (!id) throw new ServiceUnavailableException('Google login is not configured');
+      this.idTokenConfiguration = oidc
+        .discovery(new URL('https://accounts.google.com'), id, undefined, oidc.None(), {
+          timeout: 10,
+          execute: [oidc.useIdTokenResponseType],
+        })
+        .catch(() => {
+          this.idTokenConfiguration = undefined;
+          throw new ServiceUnavailableException('Google login is unavailable');
+        });
+    }
+    return this.idTokenConfiguration;
+  }
+
+  /** Verifies signature, issuer, audience (the web client ID), expiry and nonce; returns `sub`. */
+  async verifyIdToken(idToken: string, nonce: string): Promise<string> {
+    const configuration = await this.getIdTokenConfiguration();
+    const response = new URL('https://app.invalid/');
+    response.hash = new URLSearchParams({ id_token: idToken }).toString();
+    let sub: unknown;
+    try {
+      sub = (await oidc.implicitAuthentication(configuration, response, nonce)).sub;
+    } catch {
+      throw new UnauthorizedException('Invalid identity');
+    }
+    if (typeof sub !== 'string' || !sub || sub.length > 255)
+      throw new UnauthorizedException('Invalid identity');
+    return sub;
   }
 
   async begin(): Promise<OAuthChecks & { url: string }> {

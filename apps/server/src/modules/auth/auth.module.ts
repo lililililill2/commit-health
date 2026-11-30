@@ -17,6 +17,6 @@ import { SessionGuard } from './session.guard.js';
     GoogleOidcService,
     { provide: APP_GUARD, useClass: SessionGuard },
   ],
-  exports: [AuthService],
+  exports: [AuthService, GoogleOidcService],
 })
 export class AuthModule {}

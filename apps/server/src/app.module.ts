@@ -9,6 +9,7 @@ import { ActivityModule } from './modules/activity/activity.module.js';
 import { CaffeineModule } from './modules/caffeine/caffeine.module.js';
 import { MealModule } from './modules/meals/meal.module.js';
 import { DevRecordsModule } from './modules/dev-records/dev-records.module.js';
+import { MobileAppModule } from './modules/mobile-app/mobile-app.module.js';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { DevRecordsModule } from './modules/dev-records/dev-records.module.js';
     CaffeineModule,
     MealModule,
     DevRecordsModule,
+    MobileAppModule,
   ],
 })
 export class AppModule {}

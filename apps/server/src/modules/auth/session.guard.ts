@@ -8,7 +8,11 @@ import {
 import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 
-import { PUBLIC_ROUTE, type AuthenticatedRequest } from '../../auth/auth-context.js';
+import {
+  APP_DEVICE_ROUTE,
+  PUBLIC_ROUTE,
+  type AuthenticatedRequest,
+} from '../../auth/auth-context.js';
 import { AuthService, equalToken } from './auth.service.js';
 import { AuthCookies } from './auth-cookies.js';
 
@@ -22,11 +26,11 @@ export class SessionGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    const targets = [context.getHandler(), context.getClass()];
+    // App-device routes always carry their own bearer-token guard (see AppDeviceAuth).
     if (
-      this.reflector.getAllAndOverride<boolean>(PUBLIC_ROUTE, [
-        context.getHandler(),
-        context.getClass(),
-      ])
+      this.reflector.getAllAndOverride<boolean>(PUBLIC_ROUTE, targets) ||
+      this.reflector.getAllAndOverride<boolean>(APP_DEVICE_ROUTE, targets)
     )
       return true;
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
