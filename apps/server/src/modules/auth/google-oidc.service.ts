@@ -1,8 +1,24 @@
-import { Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as oidc from 'openid-client';
 
 import { equalToken } from './auth.service.js';
+
+const ID_TOKEN_CLAIMS = new Set(['iss', 'aud', 'azp', 'exp', 'iat', 'nonce', 'sub', 'auth_time']);
+
+/** Allowlisted failure category for logs; never includes token contents or messages. */
+function idTokenFailure(error: unknown): string {
+  const code = (error as { code?: unknown })?.code;
+  const claim = (error as { cause?: { claim?: unknown } })?.cause?.claim;
+  const safeCode = typeof code === 'string' && /^[A-Z_]{1,64}$/.test(code) ? code : 'unknown';
+  const safeClaim = typeof claim === 'string' && ID_TOKEN_CLAIMS.has(claim) ? claim : '-';
+  return `code=${safeCode}, claim=${safeClaim}`;
+}
 
 export interface OAuthChecks {
   state: string;
@@ -22,6 +38,7 @@ export function oauthCallbackState(query: string): string {
 export class GoogleOidcService {
   private configuration?: Promise<oidc.Configuration>;
   private idTokenConfiguration?: Promise<oidc.Configuration>;
+  private readonly logger = new Logger(GoogleOidcService.name);
   constructor(private readonly config: ConfigService) {}
 
   protected getConfiguration(): Promise<oidc.Configuration> {
@@ -74,7 +91,8 @@ export class GoogleOidcService {
     let sub: unknown;
     try {
       sub = (await oidc.implicitAuthentication(configuration, response, nonce)).sub;
-    } catch {
+    } catch (error) {
+      this.logger.warn(`App ID token rejected: ${idTokenFailure(error)}`);
       throw new UnauthorizedException('Invalid identity');
     }
     if (typeof sub !== 'string' || !sub || sub.length > 255)
