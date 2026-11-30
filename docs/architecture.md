@@ -49,7 +49,7 @@ centers and measures `public/models/dorm.glb`, fits the camera, and disables zoo
 
 [main.ts](../apps/server/src/main.ts), [AppModule](../apps/server/src/app.module.ts), and
 [configureApp](../apps/server/src/config/configure-app.ts) configure startup, `/api`, ValidationPipe, and CORS.
-Feature modules include `health`, `auth`, `sleep`, `caffeine`, and `activity`. [AuthModule](../apps/server/src/modules/auth/auth.module.ts)
+Feature modules include `health`, `auth`, `sleep`, `caffeine`, `activity`, `meals`, and `mobile-app`. [AuthModule](../apps/server/src/modules/auth/auth.module.ts)
 registers SessionGuard as `APP_GUARD`, requiring authentication by default.
 
 See [auth.md](auth.md) for the auth contract and cookie policy. Relevant implementation:
@@ -58,6 +58,7 @@ See [auth.md](auth.md) for the auth contract and cookie policy. Relevant impleme
 - [GoogleOidcService](../apps/server/src/modules/auth/google-oidc.service.ts): Authorization Code, PKCE/state/nonce, ID token validation; only `openid` scope.
 - [AuthService](../apps/server/src/modules/auth/auth.service.ts): OAuth attempt storage/consumption, sub-based upsert, session hashes, expiry/renewal.
 - [SessionGuard](../apps/server/src/modules/auth/session.guard.ts): session validation and Origin/CSRF for mutations.
+- [AppDeviceGuard](../apps/server/src/modules/mobile-app/app-device.guard.ts): bearer-token auth for Android app routes marked `@AppDeviceAuth()`, which SessionGuard skips.
 - [Session query](../apps/web/src/entities/session/model/session.ts): only 401 maps to anonymous; other failures remain query errors.
 - [Axios](../apps/web/src/shared/api/instance.ts): credentials and a 5-second timeout; default localhost:8080/api in development, `/api` in production.
 - [Next config](../apps/web/next.config.ts): HTTPS `/api` rewrite when `API_SERVER_ORIGIN` is set; auth no-store/no-referrer headers.
@@ -68,7 +69,7 @@ This policy is separate from investigating concurrent login starts or DB latency
 
 ## Database and extension points
 
-[schema.prisma](../apps/server/prisma/schema.prisma) defines `User`, `Session`, `OAuthAttempt`, and user-owned sleep, caffeine, caffeine-free day, condition, and activity records.
+[schema.prisma](../apps/server/prisma/schema.prisma) defines `User`, `Session`, `OAuthAttempt`, `AppSignInNonce`, and user-owned sleep, caffeine, caffeine-free day, condition, activity, meal, linked phone (`AppDevice`), and daily phone step/distance (`DailyAppMetric`) records.
 User stores Google sub, an internal ID, and timestamps. Migration files describe the schema changes for each feature.
 
 [ActivityService](../apps/server/src/modules/activity/activity.service.ts) shares `ActivitySession` across meditation and shoulder stretching. Legacy `FOCUS` rows stay in the enum for existing data, but new focus sessions are rejected. Stretching checks both client-reported durations and the session lifetime. [StretchCamera](../apps/web/src/features/record-activity/model/stretch-camera.ts) runs pose analysis in the browser and releases the webcam when the user leaves or completes the exercise.

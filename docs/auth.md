@@ -66,6 +66,27 @@ GET callback의 authorization code는 Google Authorization Code Flow가 전달�
 callback 응답은 즉시 깨끗한 프론트엔드 URL로 이동하고 `no-store`, `Referrer-Policy: no-referrer`를 설정합니다.
 운영 reverse proxy·분석 도구에서도 `/api/auth` 요청의 쿼리, Cookie, Set-Cookie, Authorization, CSRF 헤더와 본문 토큰을 기록하지 않도록 설정해야 합니다.
 
+## Android 앱 로그인
+
+앱은 웹과 같은 Google 계정으로 로그인하며 쿠키 대신 앱 전용 Bearer 토큰을 사용합니다.
+
+| API                            | 접근          | 결과                                                                                       |
+| ------------------------------ | ------------- | ------------------------------------------------------------------------------------------ |
+| `POST /api/app/auth/nonce`     | 공개          | 10분 만료, 1회용 nonce 발급(DB에는 해시만 저장)                                            |
+| `POST /api/app/auth/google`    | 공개          | `{ idToken, nonce, deviceName }`의 ID 토큰 검증 후 사용자 upsert, `{ token, connectedOn }` |
+| `DELETE /api/app/auth/session` | 앱 토큰       | 앱에서 연결 해제, 204                                                                      |
+| `PUT /api/app/metrics`         | 앱 토큰       | `{ days: [{ recordDate, steps, distanceMeters }] }` 저장, 204                              |
+| `GET /api/app/device`          | 로그인        | `{ device: { name, connectedOn, lastSeenAt } \| null }`                                    |
+| `DELETE /api/app/device`       | 로그인 + CSRF | 웹에서 연결 해제, 204                                                                      |
+| `GET /api/app/metrics/today`   | 로그인        | `{ recordDate, dayEndsAt, steps, distanceMeters, syncedAt }`, 기록이 없으면 `null`         |
+
+- 앱은 Credential Manager에 nonce와 웹 클라이언트 ID(`GOOGLE_CLIENT_ID`)를 `serverClientId`로 넘겨 ID 토큰을 받습니다. 서버는 서명·issuer·audience(웹 클라이언트 ID)·만료·nonce를 검증하고 `sub`로 웹과 같은 사용자를 찾습니다.
+- Google Cloud에는 패키지 이름과 서명 SHA-1을 등록한 Android OAuth 클라이언트가 같은 프로젝트에 필요합니다. 디버그·배포 서명마다 등록합니다.
+- 앱 토큰은 32바이트 무작위 값이며 DB에는 SHA-256 해시만 저장합니다. 계정당 기기 1대이며 다시 로그인하면 이전 기기 토큰을 교체하고 처음 연결한 날(`connectedOn`)은 유지합니다. Google ID 토큰은 저장하지 않습니다.
+- 앱 토큰 경로는 `@AppDeviceAuth()`로 표시하며 브라우저 쿠키 세션으로는 접근할 수 없고, 앱 토큰으로는 쿠키 세션 경로에 접근할 수 없습니다. Bearer 토큰은 브라우저가 자동으로 보내지 않으므로 Origin·CSRF 검사를 하지 않습니다.
+- 업로드 날짜는 한국 날짜로 오늘부터 7일 전까지이며 `connectedOn` 이전, 미래, 중복 날짜는 400입니다. 걸음 수는 0–100,000, 이동거리는 0–150,000m 정수이며 `null`은 기록 없음입니다. 같은 날짜는 덮어씁니다.
+- 연결을 해제해도 이미 올린 걸음 수 기록은 남습니다.
+
 ## 이후 사용자 데이터 구현 규칙
 
 백엔드 API는 기본적으로 인증이 필요합니다. 공개할 경로에만 `@Public()`을 명시합니다.

@@ -21,6 +21,8 @@ model User {
   caffeineFreeDays CaffeineFreeDay[]
   mealRecords      MealRecord[]
   school           UserSchool?
+  appDevice        AppDevice?
+  appMetrics       DailyAppMetric[]
 }
 
 enum MealKind {
@@ -149,4 +151,34 @@ model ActivitySession {
   user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, recordDate, status])
+}
+
+// One linked phone per account; only the SHA-256 hash of its bearer token is stored.
+model AppDevice {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @unique @db.Uuid
+  tokenHash   String   @unique @db.Char(64)
+  name        String   @db.VarChar(100)
+  connectedOn DateTime @db.Date
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  lastSeenAt  DateTime @db.Timestamptz(3)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AppSignInNonce {
+  nonceHash String   @id @db.Char(64)
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+model DailyAppMetric {
+  userId         String   @db.Uuid
+  recordDate     DateTime @db.Date
+  steps          Int?
+  distanceMeters Int?
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, recordDate])
 }
