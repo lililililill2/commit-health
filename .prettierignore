@@ -16,3 +16,5 @@ apps/web/next-env.d.ts
 !.env.test.example
 !.env.production.example
 .verification/
+# Kotlin/Gradle Android project; formatted by Android Studio.
+apps/android/
