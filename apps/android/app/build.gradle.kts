@@ -1,6 +1,22 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// Machine-specific values live in the git-ignored local.properties (or -P flags):
+//   commitHealth.googleWebClientId=<web OAuth client ID, same as the server GOOGLE_CLIENT_ID>
+//   commitHealth.debugApiBaseUrl=http://localhost:8080/api   (default; use with adb reverse)
+//   commitHealth.releaseApiBaseUrl=https://<production API host>/api
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
+}
+
+fun buildSetting(name: String, default: String = ""): String {
+    val value = localProperties.getProperty(name) ?: providers.gradleProperty(name).orNull ?: default
+    require(!value.contains('"') && !value.contains('\\')) { "$name has invalid characters" }
+    return "\"$value\""
 }
 
 android {
@@ -17,10 +33,19 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", buildSetting("commitHealth.googleWebClientId"))
     }
 
     buildTypes {
+        debug {
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                buildSetting("commitHealth.debugApiBaseUrl", "http://localhost:8080/api")
+            )
+        }
         release {
+            buildConfigField("String", "API_BASE_URL", buildSetting("commitHealth.releaseApiBaseUrl"))
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -32,6 +57,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }
@@ -44,6 +70,11 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.credentials)
+    // Play services auth pulls an old Fragment; Activity Result APIs need 1.3+.
+    implementation(libs.androidx.fragment.ktx)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
     implementation(libs.androidx.health.connect.client)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     testImplementation(libs.junit)
