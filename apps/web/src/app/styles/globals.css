@@ -6,14 +6,12 @@
 
 @theme {
   --font-sans: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
-  --animate-pattern-drift: pattern-drift 28s ease-in-out infinite alternate;
+  /* One pattern tile is 100vw wide and 62.5vw tall (1440×900). */
+  --animate-pattern-rise: pattern-rise 45s linear infinite;
 
-  @keyframes pattern-drift {
-    from {
-      transform: translate3d(-1.5%, -1%, 0);
-    }
+  @keyframes pattern-rise {
     to {
-      transform: translate3d(1.5%, 1.5%, 0);
+      transform: translate3d(0, -62.5vw, 0);
     }
   }
 }
