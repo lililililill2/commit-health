@@ -6,6 +6,16 @@
 
 @theme {
   --font-sans: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  --animate-pattern-drift: pattern-drift 28s ease-in-out infinite alternate;
+
+  @keyframes pattern-drift {
+    from {
+      transform: translate3d(-1.5%, -1%, 0);
+    }
+    to {
+      transform: translate3d(1.5%, 1.5%, 0);
+    }
+  }
 }
 
 @layer base {

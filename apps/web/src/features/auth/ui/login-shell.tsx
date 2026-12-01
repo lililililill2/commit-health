@@ -7,11 +7,12 @@ import { cn } from '@/shared/lib';
 export function LoginShell({ children }: { children: ReactNode }) {
   return (
     <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_720px_450px_at_50%_48%,rgb(255_255_255/0.55),transparent),linear-gradient(180deg,#f8fbfa,#dcebee)] px-4 py-12 text-[#1b2a31]">
+      {/* Oversized so the slow drift never reveals the layer's edges. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[url(/login/pattern.svg)] bg-cover bg-center"
+        className="pointer-events-none absolute inset-[-4%] bg-[url(/login/pattern.svg)] bg-cover bg-center motion-safe:animate-pattern-drift"
       />
-      <section className="relative flex w-full max-w-[480px] flex-col items-center rounded-[28px] bg-white px-6 pt-12 pb-9 shadow-[0_16px_48px_rgb(27_42_49/0.08),0_1px_2px_rgb(27_42_49/0.05)] sm:px-11">
+      <section className="relative flex w-full max-w-120 flex-col items-center rounded-[28px] bg-white px-6 pt-12 pb-9 shadow-[0_16px_48px_rgb(27_42_49/0.08),0_1px_2px_rgb(27_42_49/0.05)] sm:px-11">
         {children}
       </section>
     </main>
@@ -25,7 +26,7 @@ export function LoginLogo() {
       alt="Commit Health"
       width={180}
       height={116}
-      className="h-[116px] w-[180px]"
+      className="h-29 w-45"
       preload
     />
   );
