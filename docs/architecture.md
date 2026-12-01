@@ -1,0 +1,96 @@
+# Code map
+
+Use this map to navigate the current checkout. The initial analysis used `e78c758`;
+confirm current versions and implementation scope with `pnpm agent:context` and the linked source.
+Do not treat features on another branch or plans from a conversation as implemented here.
+
+## Workspace and stack
+
+| Location                   | Responsibility and source                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| `apps/web`                 | Next.js App Router, React, TypeScript. [Manifest](../apps/web/package.json)        |
+| `apps/server`              | NestJS, Express, ESM/NodeNext. [Manifest](../apps/server/package.json)             |
+| `apps/android`             | Kotlin/Compose Health Connect app. [Guide](../apps/android/HEALTH_CONNECT_TEST.md) |
+| `docs`                     | Auth, deployment, and development guidance; the root README stays brief            |
+| `.agents/skills`           | Repository-specific workflows                                                      |
+| `scripts/agent`            | Context discovery, harness checks, verification without secret files               |
+| `.github/workflows/ci.yml` | Quality/build checks and separate PostgreSQL integration tests                     |
+
+[pnpm-workspace.yaml](../pnpm-workspace.yaml) includes the web and server packages; `apps/android` has no `package.json`, so pnpm and Turbo skip it. Build it with its Gradle wrapper in Android Studio. There is no shared package.
+The root [manifest](../package.json) specifies Node 24, pnpm 10, and Turbo 2.
+The web uses Next 16/React 19, Tailwind 4, TanStack Query 5, Axios, Three/R3F/Drei.
+The server uses Nest 12, Prisma 7 with `@prisma/adapter-pg`, `pg`, and `openid-client`.
+Read manifests/lockfile for exact versions instead of maintaining duplicate version lists. Zustand is not installed.
+
+## Web entry points
+
+1. [Root layout](../apps/web/app/layout.tsx) and [AppProviders](../apps/web/src/app/providers/query-provider.tsx): styles and QueryClient lifecycle.
+2. `app/**/page.tsx`: routes and metadata composing FSD pages.
+3. `src/pages`: screens; `widgets`: dorm/HUD; `features`: auth and 3D interaction;
+   `entities/session`: session data; `shared`: Axios and utilities.
+4. [ESLint](../apps/web/eslint.config.mjs) restricts upward/same-layer imports and slice deep imports by alias.
+   Use `index.ts` public APIs. Keep [pages/README.md](../apps/web/pages/README.md) to prevent router conflicts.
+
+| Route                           | Current behavior                                                   | Source                                                                                     |
+| ------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `/`                             | Session lookup: loading, connection error, Google login, or dorm   | [HomePage](../apps/web/src/pages/home/ui/home-page.tsx)                                    |
+| `/3d-preview`                   | Public 3D preview                                                  | [Route](../apps/web/app/3d-preview/page.tsx)                                               |
+| `/auth/error`                   | Auth failure guidance                                              | [Route](../apps/web/app/auth/error/page.tsx)                                               |
+| `/download`                     | Public Android APK download (QR on wide screens) and install steps | [AppDownloadPage](../apps/web/src/pages/app-download/ui/app-download-page.tsx)             |
+| `/settings`                     | Protected settings, phone connection, and logout                   | [SettingsPage](../apps/web/src/pages/settings/ui/settings-page.tsx)                        |
+| `/commit`, `/commit/[category]` | Protected daily records, phone steps/distance, and category forms  | [Health commit](../apps/web/src/pages/health-commit/index.ts)                              |
+| `/records`, `/achievements`     | Protected placeholders with a title and back link                  | [MenuPlaceholderPage](../apps/web/src/pages/menu-placeholder/ui/menu-placeholder-page.tsx) |
+
+[DormStage](../apps/web/src/widgets/dorm-stage/ui/dorm-stage.tsx) overlays menus, a clock, and glass header/footer on 3D,
+hiding UI during rotation. [DormHud](../apps/web/src/widgets/dorm-stage/ui/dorm-hud.tsx) shows static quests with no completion API.
+[DormCanvas](../apps/web/src/features/dorm-viewer/ui/dorm-canvas.tsx) provides client-only Canvas, WebGL error handling,
+`useGLTF`, camera limits, and damping. [view-config.ts](../apps/web/src/features/dorm-viewer/model/view-config.ts)
+centers and measures `public/models/dorm.glb`, fits the camera, and disables zoom.
+
+## Server, authentication, and transport
+
+[main.ts](../apps/server/src/main.ts), [AppModule](../apps/server/src/app.module.ts), and
+[configureApp](../apps/server/src/config/configure-app.ts) configure startup, `/api`, ValidationPipe, and CORS.
+Feature modules include `health`, `auth`, `sleep`, `caffeine`, `activity`, `meals`, and `mobile-app`. [AuthModule](../apps/server/src/modules/auth/auth.module.ts)
+registers SessionGuard as `APP_GUARD`, requiring authentication by default.
+
+See [auth.md](auth.md) for the auth contract and cookie policy. Relevant implementation:
+
+- [AuthController](../apps/server/src/modules/auth/auth.controller.ts): Google start/callback, me/logout/activity, failure stages.
+- [GoogleOidcService](../apps/server/src/modules/auth/google-oidc.service.ts): Authorization Code, PKCE/state/nonce, ID token validation; only `openid` scope.
+- [AuthService](../apps/server/src/modules/auth/auth.service.ts): OAuth attempt storage/consumption, sub-based upsert, session hashes, expiry/renewal.
+- [SessionGuard](../apps/server/src/modules/auth/session.guard.ts): session validation and Origin/CSRF for mutations.
+- [AppDeviceGuard](../apps/server/src/modules/mobile-app/app-device.guard.ts): bearer-token auth for Android app routes marked `@AppDeviceAuth()`, which SessionGuard skips.
+- [Session query](../apps/web/src/entities/session/model/session.ts): only 401 maps to anonymous; other failures remain query errors.
+- [Axios](../apps/web/src/shared/api/instance.ts): credentials and a 5-second timeout; default localhost:8080/api in development, `/api` in production.
+- [Next config](../apps/web/next.config.ts): HTTPS `/api` rewrite when `API_SERVER_ORIGIN` is set; auth no-store/no-referrer headers.
+
+Sessions last 24 hours from the last confirmed real activity; automatic queries do not renew them.
+This policy is separate from investigating concurrent login starts or DB latency.
+`unexpected_failure` alone cannot establish a cause; hypotheses are not automatic fix targets.
+
+## Database and extension points
+
+[schema.prisma](../apps/server/prisma/schema.prisma) defines `User`, `Session`, `OAuthAttempt`, `AppSignInNonce`, and user-owned sleep, caffeine, caffeine-free day, condition, activity, meal, linked phone (`AppDevice`), and daily phone step/distance (`DailyAppMetric`) records.
+User stores Google sub, an internal ID, and timestamps. Migration files describe the schema changes for each feature.
+
+[ActivityService](../apps/server/src/modules/activity/activity.service.ts) shares `ActivitySession` across meditation and shoulder stretching. Legacy `FOCUS` rows stay in the enum for existing data, but new focus sessions are rejected. Stretching checks both client-reported durations and the session lifetime. [StretchCamera](../apps/web/src/features/record-activity/model/stretch-camera.ts) runs pose analysis in the browser and releases the webcam when the user leaves or completes the exercise.
+
+[Meditation](../apps/web/src/features/record-activity/model/meditation-content.ts) uses the original UCLA Mindful Korean Short Body Scan MP3. The media is licensed under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/), separate from the application. Use the unmodified file in noncommercial deployments and keep the source and creator attribution. [The player](../apps/web/src/features/record-activity/model/meditation-player.ts) measures played media ranges and submits the minimum once per session. The server validates ownership, session lifetime and the reported threshold. The daily record credits three minutes while allowing the listener to continue the original track. Browser playback is reported by the client.
+
+[PrismaService](../apps/server/src/prisma/prisma.service.ts) lazily creates the runtime client using the pooled connection.
+[prisma.config.ts](../apps/server/prisma.config.ts) prefers the direct connection for the normal CLI.
+[Test configuration](../apps/server/prisma.test.config.ts) uses a separate connection and validates the DB name,
+which does not establish host safety or replace target approval.
+
+Meal records use the protected `meals` module, `MealRecord` and `UserSchool`, and the web `meal` entity and `record-meal` feature. See the [meal record guide](meals.md) for configuration and catalog versioning.
+Constrain ownership using server-validated identity. Quest completion, health analysis, and app linking
+need contracts before implementation; their absence alone is not a bug or vulnerability.
+
+## Quality and deployment
+
+- [Turbo](../turbo.json): generated-client dependencies, app-specific build outputs/environment, development environment forwarding. Remote cache is disabled.
+- [CI](../.github/workflows/ci.yml): PRs, main pushes, and manual runs. Quality checks cover formatting, lint, types, unit/HTTP tests, Prisma validation, and builds, plus one harness-check step. The DB job applies migrations and tests against disposable PostgreSQL 17.
+- Web tests use Node's runner with an explicit file list. Server tests use Jest/ts-jest ESM with separate HTTP/DB configurations.
+- [.prettierrc](../.prettierrc) and [.editorconfig](../.editorconfig): single quotes, semicolons, width 100, two-space indentation, LF.
+- [Web](../apps/web/vercel.json) and [server](../apps/server/vercel.json) Vercel projects build through Turbo at the workspace root. See [deployment.md](deployment.md) for approval and sequencing. Local configuration cannot confirm dashboard variables, Git integration, or successful deployment.

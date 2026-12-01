@@ -4,6 +4,8 @@ node_modules/
 pnpm-lock.yaml
 .next/
 dist/
+apps/server/src/modules/meals/foods-final.json
+apps/web/public/food-catalog/
 coverage/
 apps/server/src/generated/
 apps/web/next-env.d.ts
@@ -14,3 +16,5 @@ apps/web/next-env.d.ts
 !.env.test.example
 !.env.production.example
 .verification/
+# Kotlin/Gradle Android project; formatted by Android Studio.
+apps/android/

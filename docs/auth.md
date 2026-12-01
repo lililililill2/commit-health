@@ -2,12 +2,13 @@
 
 ## API와 흐름
 
-| API                             | 접근          | 결과                                                               |
-| ------------------------------- | ------------- | ------------------------------------------------------------------ |
-| `GET /api/auth/google`          | 공개          | OAuth 요청을 DB에 저장하고 Google로 303 이동                       |
-| `GET /api/auth/google/callback` | 공개          | state·PKCE·nonce·ID 토큰 검증 후 사용자 upsert, DB 세션 발급       |
-| `GET /api/auth/me`              | 로그인        | `{ user: { id, createdAt, updatedAt }, csrfToken }`, 미인증 시 401 |
-| `POST /api/auth/logout`         | 로그인 + CSRF | DB 세션 삭제와 쿠키 제거, 204                                      |
+| API                             | 접근          | 결과                                                                    |
+| ------------------------------- | ------------- | ----------------------------------------------------------------------- |
+| `GET /api/auth/google`          | 공개          | OAuth 요청을 DB에 저장하고 Google로 303 이동                            |
+| `GET /api/auth/google/callback` | 공개          | state·PKCE·nonce·ID 토큰 검증 후 사용자 upsert, DB 세션 발급            |
+| `GET /api/auth/me`              | 로그인        | `{ user: { id, createdAt, updatedAt }, csrfToken }`, 미인증 시 401      |
+| `POST /api/auth/logout`         | 로그인 + CSRF | DB 세션 삭제와 쿠키 제거, 204                                           |
+| `POST /api/auth/activity`       | 로그인 + CSRF | 실제 활동에 따라 DB 세션과 HttpOnly 쿠키의 만료를 24시간 뒤로 갱신, 204 |
 
 로그인 성공 시 프론트엔드 `/`, 실패 시 `/auth/error`로 이동합니다. 외부 return URL을 입력받지 않습니다.
 홈은 로그인 상태를 내부에서 확인하며, 세션이 있으면 기숙사 화면을 표시합니다. 로그인 화면에는 상태 확인 문구를 표시하지 않습니다.
@@ -16,7 +17,8 @@
 사용자는 Google의 `sub`로 식별합니다. User의 이메일·이름·사진은 저장하지 않습니다.
 Google access/refresh/ID 토큰은 영구 저장하거나 프론트엔드에 전달하지 않습니다.
 opaque 세션 쿠키의 SHA-256 해시만 DB에 저장하며 CSRF 토큰은 `/me`에서 받아 브라우저 메모리에만 둡니다.
-세션은 7일의 고정 만료를 가지며 서버 재시작 후에도 유지됩니다. 로그인할 때 현재 브라우저의 이전 세션을 폐기하고 새 쿠키를 발급합니다.
+자동 로그인은 마지막 사용부터 24시간 유지되며 서버 재시작 후에도 유지됩니다. 로그인 시점부터 무조건 24시간이 지나면 종료되는 방식이 아닙니다. 보이는 창에 방문·복귀하거나 실제 포인터·키보드·휠 입력이 있을 때 최대 1분 단위로 세션과 쿠키의 만료를 갱신합니다. 자동 조회, 숨겨진 탭, 합성 입력만으로는 갱신하지 않습니다. 24시간 동안 서버에 활동 확인이 도착하지 않으면 다시 로그인해야 하며, 만료되거나 로그아웃한 세션은 활동 요청으로 되살릴 수 없습니다.
+기존 7일 세션은 마지막 사용 시각을 기록하지 않았으므로 과거 활동을 소급 판단하지 않습니다. 다음 실제 사용 확인 시 24시간 정책으로 전환합니다. 로그인할 때 현재 브라우저의 이전 세션을 폐기하고 새 쿠키를 발급합니다.
 OAuth 요청은 10분 만료, 브라우저 쿠키에 바인딩되며 한 번만 사용할 수 있습니다.
 OAuth는 브라우저당 HttpOnly 임시 쿠키 하나를 재사용하며 로그인 시도마다 쿠키를 추가하지 않습니다.
 동시에 대기할 로그인 요청은 브라우저별 최대 8개입니다. 초과하면 가장 오래된 요청을 교체하며, 나머지 탭의 요청은 유지합니다.
@@ -63,6 +65,27 @@ GET callback의 authorization code는 Google Authorization Code Flow가 전달�
 이 프로토콜상의 전달을 제외하고 code를 다른 URL·응답·로그에 복사하지 않습니다.
 callback 응답은 즉시 깨끗한 프론트엔드 URL로 이동하고 `no-store`, `Referrer-Policy: no-referrer`를 설정합니다.
 운영 reverse proxy·분석 도구에서도 `/api/auth` 요청의 쿼리, Cookie, Set-Cookie, Authorization, CSRF 헤더와 본문 토큰을 기록하지 않도록 설정해야 합니다.
+
+## Android 앱 로그인
+
+앱은 웹과 같은 Google 계정으로 로그인하며 쿠키 대신 앱 전용 Bearer 토큰을 사용합니다.
+
+| API                            | 접근          | 결과                                                                                       |
+| ------------------------------ | ------------- | ------------------------------------------------------------------------------------------ |
+| `POST /api/app/auth/nonce`     | 공개          | 10분 만료, 1회용 nonce 발급(DB에는 해시만 저장)                                            |
+| `POST /api/app/auth/google`    | 공개          | `{ idToken, nonce, deviceName }`의 ID 토큰 검증 후 사용자 upsert, `{ token, connectedOn }` |
+| `DELETE /api/app/auth/session` | 앱 토큰       | 앱에서 연결 해제, 204                                                                      |
+| `PUT /api/app/metrics`         | 앱 토큰       | `{ days: [{ recordDate, steps, distanceMeters }] }` 저장, 204                              |
+| `GET /api/app/device`          | 로그인        | `{ device: { name, connectedOn, lastSeenAt } \| null }`                                    |
+| `DELETE /api/app/device`       | 로그인 + CSRF | 웹에서 연결 해제, 204                                                                      |
+| `GET /api/app/metrics/today`   | 로그인        | `{ recordDate, dayEndsAt, steps, distanceMeters, syncedAt }`, 기록이 없으면 `null`         |
+
+- 앱은 Credential Manager에 nonce와 웹 클라이언트 ID(`GOOGLE_CLIENT_ID`)를 `serverClientId`로 넘겨 ID 토큰을 받습니다. 서버는 서명·issuer·audience(웹 클라이언트 ID)·만료·nonce를 검증하고 `sub`로 웹과 같은 사용자를 찾습니다.
+- Google Cloud에는 패키지 이름과 서명 SHA-1을 등록한 Android OAuth 클라이언트가 같은 프로젝트에 필요합니다. 디버그·배포 서명마다 등록합니다.
+- 앱 토큰은 32바이트 무작위 값이며 DB에는 SHA-256 해시만 저장합니다. 계정당 기기 1대이며 다시 로그인하면 이전 기기 토큰을 교체하고 처음 연결한 날(`connectedOn`)은 유지합니다. Google ID 토큰은 저장하지 않습니다.
+- 앱 토큰 경로는 `@AppDeviceAuth()`로 표시하며 브라우저 쿠키 세션으로는 접근할 수 없고, 앱 토큰으로는 쿠키 세션 경로에 접근할 수 없습니다. Bearer 토큰은 브라우저가 자동으로 보내지 않으므로 Origin·CSRF 검사를 하지 않습니다.
+- 업로드 날짜는 한국 날짜로 오늘부터 7일 전까지이며 `connectedOn` 이전, 미래, 중복 날짜는 400입니다. 걸음 수는 0–100,000, 이동거리는 0–150,000m 정수이며 `null`은 기록 없음입니다. 같은 날짜는 덮어씁니다.
+- 연결을 해제해도 이미 올린 걸음 수 기록은 남습니다.
 
 ## 이후 사용자 데이터 구현 규칙
 

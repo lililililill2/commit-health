@@ -6,6 +6,14 @@
 
 @theme {
   --font-sans: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  /* One pattern tile is 100vw wide and 62.5vw tall (1440×900). */
+  --animate-pattern-rise: pattern-rise 45s linear infinite;
+
+  @keyframes pattern-rise {
+    to {
+      transform: translate3d(0, -62.5vw, 0);
+    }
+  }
 }
 
 @layer base {

@@ -5,7 +5,7 @@ import { isAxiosError } from 'axios';
 
 import { apiClient } from '@/shared/api';
 
-interface Session {
+export interface Session {
   user: { id: string; createdAt: string; updatedAt: string };
   csrfToken: string;
 }
@@ -20,6 +20,13 @@ export async function getSession(signal?: AbortSignal): Promise<Session | null> 
     if (isAxiosError(error) && error.response?.status === 401) return null;
     throw error;
   }
+}
+
+/** Builds the CSRF header for a write, refusing it if the signed-in user changed. */
+export async function csrfHeaders(userId: string | undefined) {
+  const session = await getSession();
+  if (!session || session.user.id !== userId) throw new Error('Session changed');
+  return { 'X-CSRF-Token': session.csrfToken };
 }
 
 export function useSession() {

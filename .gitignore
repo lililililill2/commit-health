@@ -6,6 +6,7 @@ node_modules/
 .next/
 out/
 dist/
+apps/web/public/food-catalog/
 coverage/
 *.tsbuildinfo
 apps/server/src/generated/
@@ -20,7 +21,8 @@ apps/server/src/generated/
 *.key
 .aws/
 .codex/
-.agents/
+.agents/*
+!.agents/skills/
 
 # Logs and local tooling
 *.log
