@@ -83,6 +83,7 @@ dependencies {
     implementation(libs.androidx.credentials)
     // Play services auth pulls an old Fragment; Activity Result APIs need 1.3+.
     implementation(libs.androidx.fragment.ktx)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
     implementation(libs.androidx.health.connect.client)

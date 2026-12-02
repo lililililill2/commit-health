@@ -9,6 +9,9 @@
     <string name="not_synced_yet">아직 동기화하지 않았습니다.</string>
     <string name="sync_now">지금 동기화</string>
     <string name="working">처리 중…</string>
+    <string name="auto_sync_on">자동 동기화가 켜져 있어요. 앱을 닫아도 15분마다 기록을 보내요. 삼성 폰은 설정 → 애플리케이션 → Commit Health → 배터리를 \'제한 없음\'으로 두면 더 자주 보내요.</string>
+    <string name="auto_sync_off">자동 동기화가 꺼져 있어요. 지금은 앱을 열 때만 기록을 보내요.</string>
+    <string name="enable_auto_sync">자동 동기화 켜기</string>
     <string name="disconnect">연결 해제</string>
     <string name="signed_in">웹에 연결했습니다.</string>
     <string name="disconnected">연결을 해제했습니다. 이미 보낸 기록은 웹에 남아 있습니다.</string>

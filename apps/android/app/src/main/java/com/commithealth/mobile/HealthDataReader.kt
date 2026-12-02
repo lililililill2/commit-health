@@ -1,6 +1,7 @@
 package com.commithealth.mobile
 
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.StepsRecord
@@ -15,12 +16,22 @@ internal object HealthReadPermissions {
     val steps = HealthPermission.getReadPermission(StepsRecord::class)
     val distance = HealthPermission.getReadPermission(DistanceRecord::class)
     val all = setOf(steps, distance)
+    /** Lets the periodic worker read while the app is closed (Android 14+ Health Connect). */
+    const val background = HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
 }
 
 /** All methods are called on Dispatchers.IO. */
 internal class HealthDataReader(private val client: HealthConnectClient) {
     suspend fun missingPermissions(): Set<String> =
         HealthReadPermissions.all - client.permissionController.getGrantedPermissions()
+
+    fun backgroundReadSupported(): Boolean =
+        client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) ==
+            HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+
+    suspend fun canReadInBackground(): Boolean =
+        backgroundReadSupported() &&
+            HealthReadPermissions.background in client.permissionController.getGrantedPermissions()
 
     /**
      * Daily totals per Korean day. Aggregation keeps Health Connect's deduplication and

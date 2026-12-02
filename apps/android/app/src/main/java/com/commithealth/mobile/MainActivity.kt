@@ -59,7 +59,9 @@ private data class UiState(
     val today: DailyMetric? = null,
     val lastSyncedAt: Instant? = null,
     val busy: Boolean = false,
-    val message: String? = null
+    val message: String? = null,
+    /** Health Connect supports background reads but the user has not allowed them yet. */
+    val backgroundMissing: Boolean = false
 )
 
 private const val TAG = "CommitHealth"
@@ -74,6 +76,7 @@ class MainActivity : ComponentActivity() {
     private var job: Job? = null
     /** The Google account sheet pauses this activity; sign-in must survive that. */
     private var signingIn = false
+    private var backgroundSupported = false
 
     private val permissionLauncher = registerForActivityResult(
         PermissionController.createRequestPermissionResultContract()
@@ -138,31 +141,27 @@ class MainActivity : ComponentActivity() {
         val link = withContext(Dispatchers.IO) { store.load() }
         uiState = uiState.copy(linked = link != null, lastSyncedAt = store.lastSyncedAt)
         val reader = healthReader() ?: return
-        val missing = withContext(Dispatchers.IO) { reader.missingPermissions() }
-        uiState = uiState.copy(permissionsMissing = missing.isNotEmpty())
-        if (missing.isNotEmpty()) return
-        val now = Instant.now()
-        val today = LocalDate.ofInstant(now, KOREA)
-        val days = syncDays(today, link?.connectedOn ?: today)
-        val metrics = withContext(Dispatchers.IO) { reader.readDailyMetrics(days, now) }
-        uiState = uiState.copy(today = metrics.lastOrNull { it.date == today })
-        if (link == null || metrics.isEmpty()) return
-        try {
-            withContext(Dispatchers.IO) { api.upload(link.token, metrics) }
-            store.lastSyncedAt = now
-            uiState = uiState.copy(lastSyncedAt = now)
-        } catch (error: ApiException) {
-            if (error.status == 401) {
-                // The website unlinked this phone, or it was linked again elsewhere.
-                store.clear()
+        backgroundSupported = reader.backgroundReadSupported()
+        when (val result = syncMetrics(applicationContext, store, api, reader)) {
+            SyncResult.PermissionMissing -> uiState = uiState.copy(permissionsMissing = true)
+            is SyncResult.Done -> {
+                uiState = uiState.copy(
+                    permissionsMissing = false,
+                    today = result.today,
+                    lastSyncedAt = result.uploadedAt ?: uiState.lastSyncedAt
+                )
+                if (link != null) BackgroundSync.schedule(applicationContext)
+            }
+            SyncResult.Revoked -> {
                 uiState = uiState.copy(linked = false, lastSyncedAt = null)
                 message(R.string.link_revoked)
-            } else {
-                message(R.string.sync_rejected)
             }
-        } catch (_: IOException) {
-            message(R.string.server_unreachable)
+            is SyncResult.Rejected -> message(R.string.sync_rejected)
+            SyncResult.Offline -> message(R.string.server_unreachable)
         }
+        val backgroundMissing = backgroundSupported &&
+            withContext(Dispatchers.IO) { !reader.canReadInBackground() }
+        uiState = uiState.copy(backgroundMissing = backgroundMissing)
     }
 
     private fun signIn() {
@@ -227,6 +226,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             store.clear()
+            BackgroundSync.cancel(applicationContext)
             uiState = uiState.copy(linked = false, lastSyncedAt = null)
             message(R.string.disconnected)
         }
@@ -277,7 +277,10 @@ class MainActivity : ComponentActivity() {
 
     private fun launchPermissionRequest() {
         try {
-            permissionLauncher.launch(HealthReadPermissions.all)
+            permissionLauncher.launch(
+                if (backgroundSupported) HealthReadPermissions.all + HealthReadPermissions.background
+                else HealthReadPermissions.all
+            )
         } catch (_: ActivityNotFoundException) {
             message(R.string.permission_launch_failed)
         } catch (_: SecurityException) {
@@ -351,6 +354,14 @@ private fun AppScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(stringResource(if (state.busy) R.string.working else R.string.sync_now))
+                }
+                if (state.backgroundMissing) {
+                    Text(stringResource(R.string.auto_sync_off))
+                    OutlinedButton(onClick = onRequestPermission, enabled = !state.busy) {
+                        Text(stringResource(R.string.enable_auto_sync))
+                    }
+                } else if (!state.permissionsMissing) {
+                    Text(stringResource(R.string.auto_sync_on))
                 }
                 TextButton(onClick = onDisconnect, enabled = !state.busy) {
                     Text(stringResource(R.string.disconnect))
