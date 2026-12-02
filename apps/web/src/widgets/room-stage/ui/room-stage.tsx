@@ -33,8 +33,14 @@ const status = (loaded: boolean, done: boolean): RoomItemStatus =>
 
 /** Main screen: the 3D room with today's progress and the text menu beside it. */
 export function RoomStage({ userId, profile }: { userId: string; profile: Profile }) {
-  const [openRecord, setOpenRecord] = useState<RoomItemKey | null>(null);
-  const closePanel = useCallback(() => setOpenRecord(null), []);
+  const [panel, setPanel] = useState<{ key: RoomItemKey; closing: boolean } | null>(null);
+  const closePanel = useCallback(() => {
+    // Without motion there is no exit animation to wait for.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPanel(null);
+    else setPanel((current) => current && { ...current, closing: true });
+  }, []);
+  const removePanel = useCallback(() => setPanel(null), []);
+  const openRecord = panel && !panel.closing ? panel.key : null;
   const sleep = useTodaySleep(userId);
   const caffeine = useTodayCaffeine(userId);
   const meals = useTodayMealProgress(userId);
@@ -68,7 +74,12 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         {profile.nickname}님의 방
       </h1>
       <div className="absolute inset-0">
-        <RoomViewer statuses={statuses} avatar={profile.avatar} onSelect={setOpenRecord} />
+        <RoomViewer
+          focused={openRecord}
+          statuses={statuses}
+          avatar={profile.avatar}
+          onSelect={(key) => setPanel({ key, closing: false })}
+        />
       </div>
 
       <div className="pointer-events-none absolute top-7 left-8 flex flex-col items-start gap-5">
@@ -103,7 +114,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       </div>
 
       <p
-        hidden={openRecord !== null}
+        hidden={panel !== null}
         className={`${chipClass} pointer-events-none absolute top-8 right-8 rounded-full px-4.5 py-3 text-sm font-medium`}
       >
         {today.format(new Date())}
@@ -111,13 +122,15 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       <p className="pointer-events-none absolute inset-x-0 bottom-12 text-center text-[13px] text-[#55656f]">
         드래그해서 방을 돌려 보세요 · 빛나는 물건을 누르면 기록해요
       </p>
-      {openRecord && (
+      {panel && (
         <RecordPanel
-          key={openRecord}
-          recordKey={openRecord}
+          key={panel.key}
+          recordKey={panel.key}
           userId={userId}
           profile={profile}
+          closing={panel.closing}
           onClose={closePanel}
+          onClosed={removePanel}
         />
       )}
     </main>

@@ -3,6 +3,7 @@ import {
   Vector2,
   Vector3,
   type Camera,
+  type PerspectiveCamera,
   type Material,
   type Mesh,
   type Object3D,
@@ -35,6 +36,13 @@ interface Wall {
 const AVATAR_SCALE = 3.2;
 const AVATAR_POSITION = new Vector3(0.6, 0, 1.6);
 const TARGET = new Vector3(...ROOM_CAMERA.target);
+/** Camera zoom while a record object is focused, and how fast the camera eases there. */
+const FOCUS_ZOOM = 1.75;
+const FOCUS_EASE = 0.1;
+
+interface OrbitTarget {
+  target: Vector3;
+}
 
 export const isShown = (object: Object3D | null) => {
   for (let node = object; node; node = node.parent) if (!node.visible) return false;
@@ -59,6 +67,9 @@ export function createRoomRuntime() {
   let character: AvatarInstance | null = null;
   let hovered: RoomItemKey | null = null;
   let firstFrame = true;
+  let focused: RoomItemKey | null = null;
+  let controls: OrbitTarget | null = null;
+  const goalTarget = TARGET.clone();
   let width = 1;
   let height = 1;
   const view = new Vector3();
@@ -76,6 +87,16 @@ export function createRoomRuntime() {
     },
     setLabel(key: RoomItemKey, element: HTMLElement | null) {
       labels[key] = element;
+    },
+    setControls(next: OrbitTarget | null) {
+      controls = next;
+    },
+    /** Eases the camera toward a record object (null returns to the whole room). */
+    focus(key: RoomItemKey | null) {
+      focused = key;
+      const item = key ? items.get(key) : undefined;
+      if (item) item.object.getWorldPosition(goalTarget).setY(0.9);
+      else goalTarget.copy(TARGET);
     },
 
     attachRoom(scene: Object3D) {
@@ -170,7 +191,25 @@ export function createRoomRuntime() {
       statuses: Partial<Record<RoomItemKey, RoomItemStatus>>,
       reducedMotion: boolean,
     ) {
-      view.copy(camera.position).sub(TARGET).setY(0).normalize();
+      // Ease the orbit target and zoom; OrbitControls keeps the camera's angle around the target.
+      const perspective = camera as PerspectiveCamera;
+      const goalZoom = focused ? FOCUS_ZOOM : 1;
+      if (controls) {
+        if (reducedMotion) controls.target.copy(goalTarget);
+        else controls.target.lerp(goalTarget, FOCUS_EASE);
+      }
+      if (Math.abs(perspective.zoom - goalZoom) > 0.001) {
+        perspective.zoom = reducedMotion
+          ? goalZoom
+          : perspective.zoom + (goalZoom - perspective.zoom) * FOCUS_EASE;
+        perspective.updateProjectionMatrix();
+      }
+
+      view
+        .copy(camera.position)
+        .sub(controls?.target ?? TARGET)
+        .setY(0)
+        .normalize();
       for (const wall of walls) {
         const goal = wallOpacity(wall.normal, view);
         // The first frame snaps so the room never opens behind a fading wall.
@@ -199,7 +238,12 @@ export function createRoomRuntime() {
         if (!label) continue;
         screen.copy(item.top).project(camera);
         const known = statuses[key] === 'todo' || statuses[key] === 'done';
-        const visible = known && isShown(item.object) && screen.z < 1 && hovered !== key;
+        const visible =
+          known &&
+          isShown(item.object) &&
+          screen.z < 1 &&
+          hovered !== key &&
+          (focused === null || focused === key);
         label.style.transform = `translate(${((screen.x + 1) / 2) * width}px, ${((1 - screen.y) / 2) * height}px) translate(-50%, -100%)`;
         label.style.opacity = visible ? '1' : '0';
       }

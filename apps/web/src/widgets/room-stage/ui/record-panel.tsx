@@ -11,6 +11,7 @@ import { CaffeineRecordForm } from '@/features/record-caffeine';
 import { MealPanel } from '@/features/record-meal';
 import { SleepRecordForm } from '@/features/record-sleep';
 import { ROOM_ITEMS, type RoomItemKey } from '@/features/room-viewer';
+import { cn } from '@/shared/lib';
 
 const ICONS: Record<RoomItemKey, string> = {
   sleep: '/room/rec-sleep.svg',
@@ -142,12 +143,17 @@ export function RecordPanel({
   recordKey,
   userId,
   profile,
+  closing,
   onClose,
+  onClosed,
 }: {
   recordKey: RoomItemKey;
   userId: string;
   profile: Profile;
+  /** True while the exit animation plays; the panel is removed after it ends. */
+  closing: boolean;
   onClose: () => void;
+  onClosed: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), [recordKey]);
@@ -162,7 +168,13 @@ export function RecordPanel({
   return (
     <aside
       aria-labelledby="record-panel-title"
-      className="absolute top-6 right-6 bottom-6 z-10 flex w-[min(520px,calc(100%-3rem))] flex-col rounded-[28px] bg-white text-[#1f2d3a] shadow-[-8px_0_20px_rgb(15_31_46/0.14)]"
+      onAnimationEnd={(event) => {
+        if (closing && event.target === event.currentTarget) onClosed();
+      }}
+      className={cn(
+        'absolute top-6 right-6 bottom-6 z-10 flex w-[min(520px,calc(100%-3rem))] flex-col rounded-[28px] bg-white text-[#1f2d3a] shadow-[-8px_0_20px_rgb(15_31_46/0.14)] motion-reduce:animate-none',
+        closing ? 'pointer-events-none animate-panel-out' : 'animate-panel-in',
+      )}
     >
       <div className="flex items-center gap-3 px-8 pt-8 pb-5">
         <span className="rounded-xl bg-[#d4e8ed] p-2.5">

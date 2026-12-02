@@ -7,6 +7,7 @@ import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNo
 
 import { createAvatar, loadAvatarAssets, type Avatar, type AvatarAssets } from '@/entities/profile';
 import { cn } from '@/shared/lib';
+import type { Vector3 } from 'three';
 
 import {
   ROOM_CAMERA,
@@ -21,6 +22,7 @@ type Statuses = Partial<Record<RoomItemKey, RoomItemStatus>>;
 
 function RoomScene({
   runtime,
+  focused,
   statuses,
   avatar,
   onHoverChange,
@@ -28,6 +30,7 @@ function RoomScene({
   onReady,
 }: {
   runtime: RoomRuntime;
+  focused: RoomItemKey | null;
   statuses: Statuses;
   avatar?: Avatar;
   onHoverChange: (key: RoomItemKey | null) => void;
@@ -39,6 +42,9 @@ function RoomScene({
   const camera = useThree((state) => state.camera);
   const scene3d = useThree((state) => state.scene);
   const size = useThree((state) => state.size);
+  const controls = useThree((state) => state.controls) as unknown as {
+    target: Vector3;
+  } | null;
   const [avatarAssets, setAvatarAssets] = useState<AvatarAssets>();
   const reducedMotion = useMemo(
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -50,6 +56,8 @@ function RoomScene({
     onReady();
   }, [runtime, scene, onReady]);
   useEffect(() => runtime.setupComposer(gl, scene3d, camera), [runtime, gl, scene3d, camera]);
+  useEffect(() => runtime.setControls(controls), [runtime, controls]);
+  useEffect(() => runtime.focus(focused), [runtime, focused]);
   useEffect(
     () => runtime.resize(size.width, size.height, camera, gl.getPixelRatio()),
     [runtime, camera, gl, size.width, size.height],
@@ -144,10 +152,13 @@ const POLAR = Math.acos(ROOM_CAMERA.direction[1] / Math.hypot(...ROOM_CAMERA.dir
 
 /** The 3D room: glowing objects for today's records; hover shows a tooltip, click selects. */
 export function RoomViewer({
+  focused = null,
   statuses,
   avatar,
   onSelect,
 }: {
+  /** Record object the camera zooms toward while its panel is open. */
+  focused?: RoomItemKey | null;
   statuses: Statuses;
   avatar?: Avatar;
   onSelect: (key: RoomItemKey) => void;
@@ -196,6 +207,7 @@ export function RoomViewer({
           <Suspense fallback={null}>
             <RoomScene
               runtime={runtime}
+              focused={focused}
               statuses={statuses}
               avatar={avatar}
               onHoverChange={setHovered}
@@ -204,6 +216,7 @@ export function RoomViewer({
             />
           </Suspense>
           <OrbitControls
+            makeDefault
             target={[...ROOM_CAMERA.target]}
             enableDamping
             dampingFactor={0.08}
