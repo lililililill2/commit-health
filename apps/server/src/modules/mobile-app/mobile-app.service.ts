@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 
 import type { AppDeviceIdentity } from '../../auth/auth-context.js';
 import { koreanDay } from '../../common/korean-day.js';
@@ -13,6 +13,8 @@ const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
 @Injectable()
 export class MobileAppService {
+  private readonly logger = new Logger(MobileAppService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly google: GoogleOidcService,
@@ -38,7 +40,10 @@ export class MobileAppService {
       const used = await tx.appSignInNonce.deleteMany({
         where: { nonceHash: hashToken(input.nonce), expiresAt: { gt: now } },
       });
-      if (used.count !== 1) throw new BadRequestException('로그인을 다시 시도해 주세요.');
+      if (used.count !== 1) {
+        this.logger.warn('App sign-in rejected: nonce unknown, used or expired');
+        throw new BadRequestException('로그인을 다시 시도해 주세요.');
+      }
       const user = await tx.user.upsert({
         where: { googleSub },
         create: { googleSub },

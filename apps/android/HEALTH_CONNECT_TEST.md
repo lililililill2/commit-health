@@ -1,117 +1,68 @@
-# Commit Health 건강 데이터 조회 검증
+# Commit Health Android 앱
 
-Android 14(API 34) 이상, Kotlin + Compose, Health Connect 안정 버전 1.1.0을 유지합니다.
-기존 한 화면에서 걸음 수·거리·달리기 기록을 확인합니다.
+Android 14(API 34) 이상, Kotlin + Compose, Health Connect 1.1.0을 사용합니다.
+웹과 같은 Google 계정으로 로그인하면 걸음 수와 이동 거리의 하루 합계를 서버로 보냅니다.
+서버 API와 보안 정책은 [docs/auth.md](../../docs/auth.md#android-앱-로그인)를 따릅니다.
 
-## 표시되는 값
+## 동작
 
-| 항목 | 읽는 기록 | 범위와 처리 |
-| --- | --- | --- |
-| 오늘의 걸음 수 | StepsRecord.COUNT_TOTAL | 현재 기기 시간대의 오늘 자정부터 조회 시각까지 aggregate |
-| 오늘의 이동 거리 | DistanceRecord.DISTANCE_TOTAL | 같은 오늘 범위를 aggregate한 실제 km 값 |
-| 최근 달리기 | ExerciseSessionRecord | 같은 최근 30일 범위에서 달리기 또는 트레드밀 달리기인 가장 최근 종료 세션 |
-
-- 모든 원시 기록 조회는 pageToken으로 끝 페이지까지 읽습니다.
-- 걸음 수와 오늘 거리는 출처를 제한하지 않고 Health Connect의 중복 처리 및 출처 우선순위를 적용합니다.
-- 달리기는 EXERCISE_TYPE_RUNNING 및 EXERCISE_TYPE_RUNNING_TREADMILL만 포함합니다. 걸음 수 증가로 운동 종류를 추측하지 않습니다.
-- 달리기 운동 시간은 선택한 세션의 시작·종료 차이에서 기록된 PAUSE/REST 구간을 제외합니다.
-- 기록의 시각은 현재 기기 시간대로 표시하며 날짜를 함께 표시합니다. 진행 중이거나 미래에 종료되는 세션은 표시하지 않습니다.
-- 조회 범위 밖 기록을 찾기 위한 과거 데이터 추가 권한은 요청하지 않습니다.
-
-## 달리기 거리의 연결 기준
-
-ExerciseSessionRecord 자체에는 일반적인 총거리 필드가 없으므로 다음 기준을 사용합니다.
-
-1. 세션에 직접 포함된 모든 랩에 길이가 있으면 해당 랩 거리 합계를 표시합니다. 이것은 READ_EXERCISE로 읽은 세션의 일부이며, 일일 거리와 합산하지 않습니다.
-2. 랩 거리로 확인할 수 없으면 READ_DISTANCE를 별도로 확인하고 세션의 출처와 시간 범위로 DistanceRecord를 읽습니다.
-3. 같은 출처·같은 기기에서 세션 구간에 완전히 포함된 거리 기록만 사용합니다. 기기 정보가 없어 일치를 확인할 수 없으면 거리 연결을 추측하지 않습니다.
-4. 같은 출처·기기의 다른 운동 세션이 겹치거나, 거리 기록이 세션 밖까지 이어지거나, 서로 다른 거리 기록이 겹치면 연관성을 확정하지 않고 —로 표시합니다.
-5. 정확히 같은 시간과 값의 거리 기록은 한 번만 셉니다.
-6. 조건이 맞는 기록의 합계는 ‘운동 구간의 기록 거리’로 표시합니다. 전 구간 거리의 존재를 보장하지 않으며, 하루 전체 거리를 달리기 구간에 비례 배분하지 않습니다.
-
-거리 권한이 없어도 달리기 날짜와 운동 시간은 볼 수 있습니다.
-직접 연결된 랩 길이가 있으면 운동 권한만으로 해당 랩 거리를 볼 수 있습니다.
-기기 메타데이터가 다르면 동일 운동으로 추측해서 거리를 연결하지 않습니다.
-
-## 권한과 미기록 상태
-
-READ_STEPS, READ_DISTANCE, READ_EXERCISE 세 읽기 권한만 선언합니다.
-
-- 사용자가 권한 요청 버튼을 누르면 아직 없는 권한만 요청합니다.
-- 일부 항목만 허용해도 해당 항목을 조회합니다.
-- 각 항목을 읽기 직전에 실제 허용 권한을 다시 확인합니다.
-- 조회 도중 권한이 해제되면 해당 항목을 미허용으로 처리합니다.
-- 한 항목의 조회 오류가 다른 항목의 조회를 막지 않습니다.
-- 설정에서 돌아올 때 다시 조회하며, 화면을 벗어나면 조회 취소 및 이전 값 제거를 수행합니다.
-
-**—는 실제 숫자 0과 다릅니다.** 각 항목 아래의 ‘미기록’, ‘미허용’, ‘조회 실패’ 안내로 이유를 확인합니다.
-실제 집계값이 0이면 0걸음 또는 0 km를 표시합니다. 아주 작은 양의 거리는 0으로 보이지 않도록 0.001 km 미만으로 표시합니다.
-달리기는 최근 30일의 기록만 찾으므로 오래된 기록만 있는 경우에도 미기록으로 표시합니다.
-
-서버 통신·로그인·파일/DB 저장·건강 기록 쓰기·직접 센서 수집·백그라운드 동기화는 추가하지 않았습니다.
-Google Fit이나 삼성 헬스 설치는 필수가 아닙니다.
-거리·달리기가 Health Connect에 저장되어 있지 않으면 이 앱이 임의로 만들지 않습니다.
-
-## 갤럭시에서 쉽게 실행하기
-
-1. 갤럭시를 PC에 USB로 연결합니다. ‘USB 디버깅 허용’이 나오면 허용합니다.
-2. Android Studio 위쪽 기기 목록에서 갤럭시 이름을 선택합니다.
-3. 초록색 ▶ 버튼을 눌러 새 버전의 앱을 실행합니다.
-4. 앱의 **건강 데이터 읽기 권한 요청**을 누릅니다.
-5. 시스템 화면에서 읽고 싶은 항목을 켜고 허용합니다.
-6. 앱에서 위아래로 스크롤하여 세 항목을 확인합니다. 다시 읽으려면 **데이터 새로고침**을 누릅니다.
-
-기기 목록에 갤럭시가 안 보이면 설정 → 개발자 옵션 → USB 디버깅을 확인합니다.
-개발자 옵션은 설정 → 휴대전화 정보 → 소프트웨어 정보 → 빌드번호를 7번 눌러 켤 수 있습니다.
-
-## 갤럭시 확인 항목
-
-| 해볼 일 | 기대 결과 |
+| 항목 | 처리 |
 | --- | --- |
-| 기존 걸음 권한만 유지하고 추가 권한은 거부 | 걸음 수는 계속 조회되고 나머지는 미허용 안내 |
-| 거리만 추가 허용 | 실제 저장된 오늘의 거리 또는 미기록 표시. 운동 거부가 방해하지 않음 |
-| 운동만 허용하고 거리는 거부 | 달리기 날짜·시간 표시 가능. 랩 길이가 없으면 거리 권한 안내 |
-| 걸음 수만 증가하거나 걷기/자전거 운동만 존재 | 달리기 기록으로 표시하지 않음 |
-| 달리기 또는 트레드밀 달리기 기록이 존재 | 최근 종료 기록 날짜와 시간 표시 |
-| 달리기와 무관한 하루 전체 거리만 존재 | 그 값을 달리기 거리로 표시하지 않음 |
-| Health Connect 권한 설정에서 항목 하나만 해제 후 복귀 | 해당 항목 값이 사라지고 나머지는 계속 표시 |
-| 데이터가 없는 권한을 허용 | 0을 만들지 않고 —와 미기록 안내 |
-| 회전 또는 설정 화면에서 복귀 후 새로고침 | 새 날짜·시간대와 권한을 기준으로 다시 조회 |
+| 로그인 | 서버 nonce → Credential Manager "Google로 로그인"(`serverClientId` = 웹 클라이언트 ID) → 서버가 ID 토큰 검증 후 앱 토큰 발급 |
+| 토큰 저장 | Android Keystore AES-GCM으로 암호화해 SharedPreferences에 저장, 백업·기기 이전에서 제외 |
+| 읽는 기록 | StepsRecord.COUNT_TOTAL, DistanceRecord.DISTANCE_TOTAL을 한국 날짜별(24시간 단위)로 aggregate |
+| 보내는 범위 | 연결한 날부터, 오늘 포함 최근 8일 이내. 같은 날짜는 서버에서 덮어씀 |
+| 동기화 시점 | 앱을 열거나 다시 돌아올 때, "지금 동기화" 버튼 |
+| 연결 해제 | 앱의 "연결 해제" 또는 웹 설정. 웹에서 해제하면 다음 동기화 때 401을 받고 로그아웃 |
 
-실제 기록이 있다면 휴대폰 설정에서 Health Connect를 검색해 해당 기록의 날짜와 출처를 비교합니다.
-기록 제공 앱의 자체 화면은 공유된 기록/출처 우선순위가 달라 수치가 다를 수 있습니다.
-테스트용 값을 앱 화면에 넣거나 운영 Health Connect에 쓰는 기능은 없습니다.
+- aggregate를 사용하므로 폰과 워치가 같은 걸음을 기록해도 Health Connect의 중복 처리와 출처 우선순위가 적용됩니다.
+- 기록이 없는 날은 `null`로 보내 실제 0과 구분합니다.
+- 읽기 권한은 READ_STEPS, READ_DISTANCE만 선언합니다. 과거 기록 추가 권한과 백그라운드 동기화는 아직 없습니다.
+- 수동 입력 기록 제외는 aggregate의 중복 처리와 함께 쓸 수 없어 아직 적용하지 않았습니다.
 
-## 기기 자체 걸음 기록
+## 빌드 설정
 
-이전 걸음 수 기능의 지원 조건을 유지합니다.
+`apps/android/local.properties`(Git 제외)에 설정합니다. 클라이언트 ID는 비밀 값이 아니지만 저장소에 넣지 않습니다.
 
-- Android 14 이상
-- SDK Extension(U) 20 이상
-- 기기의 걸음 수 센서
-- Health Connect 사용 가능 및 READ_STEPS 허용
+```properties
+# 각 빌드가 대화하는 서버의 GOOGLE_CLIENT_ID와 같은 웹 OAuth 클라이언트 ID
+commitHealth.debugGoogleWebClientId=<개발 웹 클라이언트 ID>
+commitHealth.releaseGoogleWebClientId=<운영 웹 클라이언트 ID>
+# 기본값은 http://localhost:8080/api (adb reverse 사용)
+# commitHealth.debugApiBaseUrl=http://localhost:8080/api
+commitHealth.releaseApiBaseUrl=https://<운영 API 호스트>/api
+```
 
-지원 기기에서는 권한 허용 뒤 휴대폰을 지니고 걸은 후 1분 이상 기다려 새로고침합니다. 반영은 지연될 수 있습니다.
-조건이 부족해도 이미 Health Connect에 저장된 걸음 기록은 읽을 수 있습니다.
-자체 걸음 기록 지원이 거리·달리기 자동 생성을 보장하는 것은 아닙니다.
+값이 없으면 앱이 설정 안내만 표시합니다. 디버그 빌드만 `localhost`·`127.0.0.1` HTTP를 허용합니다.
 
-## 빌드 및 단위 테스트
+Google Cloud의 같은 프로젝트에 **Android OAuth 클라이언트**가 필요합니다.
+패키지 이름은 `com.commithealth.mobile`이고, 서명 인증서 SHA-1은 디버그·배포 키마다 따로 등록합니다.
 
-```powershell
-.\gradlew.bat :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
+```bash
+keytool -J-Duser.language=en -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android
+```
+
+## 빌드와 테스트
+
+```bash
+export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr" ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ```
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-단위 테스트는 부분 권한, 권한 해제, 취소, 항목별 오류 격리, null/0 구분,
-운동 종류/조회 범위, 휴식 제외, 랩 거리,
-다른 운동·다른 기기·구간 밖 거리 제외 및 중복 거리 처리를 검증합니다.
-시스템 권한 화면, 실제 데이터 생성, 시스템의 거리 중복 집계 결과는 실기기에서 확인해야 합니다.
+## 폰에서 확인 (무선 디버깅)
 
-## 공식 문서
+1. PC와 폰을 같은 Wi-Fi에 연결하고 폰의 개발자 옵션 → 무선 디버깅 → "페어링 코드로 기기 페어링"을 엽니다.
+2. `adb pair <IP:포트>` 후 코드를 입력하고 `adb connect <IP:포트>`로 연결합니다.
+3. 로컬 서버를 켠 뒤 `adb reverse tcp:8080 tcp:8080`으로 폰의 localhost를 PC 서버로 연결합니다.
+4. `adb install -r app/build/outputs/apk/debug/app-debug.apk`로 설치합니다.
+5. 앱에서 "Google로 로그인" → 권한 허용 → 웹의 커밋하기 화면과 설정에서 걸음 수와 연결 상태를 확인합니다.
 
-- [시작 및 읽기 권한](https://developer.android.com/health-and-fitness/health-connect/get-started)
-- [집계 및 중복 처리](https://developer.android.com/health-and-fitness/health-connect/aggregate-data)
-- [운동 세션 API](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/ExerciseSessionRecord)
-- [운동 세션과 연관 데이터 읽기](https://developer.android.com/codelabs/health-connect)
-- [기기 자체 걸음 수](https://developer.android.com/health-and-fitness/health-connect/features/steps)
+| 해볼 일 | 기대 결과 |
+| --- | --- |
+| 처음 로그인 | 웹 설정에 기기 이름과 연결한 날 표시 |
+| 권한 허용 후 걷고 "지금 동기화" | 웹 커밋하기 화면의 걸음 수·이동 거리 갱신 |
+| 권한 거부 | 앱에 권한 안내, 서버로 아무것도 보내지 않음 |
+| 웹 설정에서 연결 해제 후 앱 열기 | 앱이 "웹에서 연결이 해제" 안내와 함께 로그아웃 |
+| 오늘 기록이 없음 | 앱과 웹 모두 0이 아닌 — 표시 |
