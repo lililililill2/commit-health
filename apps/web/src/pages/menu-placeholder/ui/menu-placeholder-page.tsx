@@ -5,7 +5,7 @@ export function MenuPlaceholderPage({ title }: { title: string }) {
     <main className="mx-auto w-full max-w-6xl">
       <Link
         href="/"
-        className="inline-flex min-h-11 cursor-pointer items-center text-sm text-white/70 transition-colors hover:text-[#7db8ff] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#7db8ff]"
+        className="inline-flex min-h-11 cursor-pointer items-center text-sm text-[#4a5f69] transition-colors hover:text-[#397ea9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
       >
         ← 메인으로
       </Link>

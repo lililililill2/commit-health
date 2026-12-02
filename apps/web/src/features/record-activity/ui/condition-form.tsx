@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { csrfHeaders, useSession } from '@/entities/session';
 import { activityQueryKey, useTodayActivity, type ActivityDay } from '@/entities/activity';
 import { apiClient } from '@/shared/api';
@@ -10,8 +9,7 @@ import { activityError } from '../model/activity-api';
 
 function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | undefined }) {
   const [score, setScore] = useState(day.condition?.score ?? 50);
-  const queryClient = useQueryClient(),
-    router = useRouter();
+  const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: async () =>
       (
@@ -25,7 +23,6 @@ function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | u
       const queryKey = activityQueryKey(userId);
       await queryClient.cancelQueries({ queryKey });
       queryClient.setQueryData(queryKey, data);
-      router.replace('/commit');
     },
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: activityQueryKey(userId) });
@@ -37,13 +34,13 @@ function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | u
   }
   return (
     <form onSubmit={submit} className="space-y-6">
-      <p className="text-sm text-white/60">{day.recordDate} · 한국 시간</p>
+      <p className="text-sm text-[#4a5f69]">{day.recordDate} · 한국 시간</p>
       <label htmlFor="condition-score" className="block text-sm">
         오늘 하루의 전체적인 컨디션
       </label>
       <output htmlFor="condition-score" className="block text-center text-5xl tabular-nums">
         {score}
-        <span className="ml-2 text-base text-white/50">/ 100</span>
+        <span className="ml-2 text-base text-[#6d828b]">/ 100</span>
       </output>
       <input
         id="condition-score"
@@ -52,26 +49,34 @@ function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | u
         max={100}
         step={1}
         value={score}
-        onChange={(event) => setScore(Number(event.target.value))}
+        onChange={(event) => {
+          setScore(Number(event.target.value));
+          save.reset();
+        }}
         disabled={save.isPending}
-        className="min-h-11 w-full cursor-pointer accent-sky-300"
+        className="min-h-11 w-full cursor-pointer accent-[#397ea9]"
       />
-      <div className="flex justify-between text-xs text-white/60">
+      <div className="flex justify-between text-xs text-[#4a5f69]">
         <span>0 · 매우 낮음</span>
         <span>100 · 매우 좋음</span>
       </div>
-      <p className="text-sm text-white/60">
+      <p className="text-sm text-[#4a5f69]">
         오늘은 언제든 수정할 수 있어요. 자정이 지나면 이전 날짜의 기록은 수정할 수 없어요.
       </p>
+      {save.isSuccess && (
+        <p role="status" className="text-sm text-[#2f7d57]">
+          ✓ 오늘의 기록에 저장했어요.
+        </p>
+      )}
       {save.isError && (
-        <p role="alert" className="text-sm text-red-300">
+        <p role="alert" className="text-sm text-[#9a3324]">
           {activityError(save.error)}
         </p>
       )}
       <button
         type="submit"
         disabled={save.isPending}
-        className="min-h-11 rounded-lg border border-white/30 px-5 py-2.5 text-sm hover:bg-white/10 disabled:opacity-50"
+        className="min-h-11 rounded-lg border border-[#d9e3e6] px-5 py-2.5 text-sm hover:bg-[#e8f0f2] disabled:opacity-50"
       >
         {save.isPending ? '저장 중…' : day.condition ? '수정사항 저장하기' : '저장하기'}
       </button>
@@ -84,7 +89,7 @@ export function ConditionForm() {
     today = useTodayActivity(userId);
   if (today.isPending)
     return (
-      <p role="status" className="mt-8 text-sm text-white/60">
+      <p role="status" className="mt-8 text-sm text-[#4a5f69]">
         오늘 기록을 불러오는 중…
       </p>
     );
@@ -98,7 +103,7 @@ export function ConditionForm() {
       </p>
     );
   return (
-    <section className="mt-8 max-w-xl rounded-xl border border-white/20 bg-white/5 p-6">
+    <section className="mt-8 max-w-xl rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-6">
       <ConditionEditor key={today.data.recordDate} day={today.data} userId={userId} />
     </section>
   );

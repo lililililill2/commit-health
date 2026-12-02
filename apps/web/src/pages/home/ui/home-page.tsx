@@ -12,7 +12,7 @@ import {
 } from '@/features/auth';
 import { OnboardingFlow } from '@/features/onboarding';
 import { cn } from '@/shared/lib';
-import { DormStage } from '@/widgets/dorm-stage';
+import { RoomStage } from '@/widgets/room-stage';
 
 const retryButtonClass = cn(
   loginButtonClass,
@@ -27,7 +27,7 @@ export function HomePage() {
   if (session.data && userId) {
     // A missing profile means the first login has not finished onboarding yet.
     if (profile.data === null) return <OnboardingFlow userId={userId} />;
-    if (profile.data) return <DormStage title="나의 기숙사" />;
+    if (profile.data) return <RoomStage userId={userId} profile={profile.data} />;
     return (
       <LoginShell>
         <h1 className="sr-only">Commit Health</h1>

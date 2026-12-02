@@ -31,15 +31,14 @@ Read manifests/lockfile for exact versions instead of maintaining duplicate vers
 4. [ESLint](../apps/web/eslint.config.mjs) restricts upward/same-layer imports and slice deep imports by alias.
    Use `index.ts` public APIs. Keep [pages/README.md](../apps/web/pages/README.md) to prevent router conflicts.
 
-| Route                           | Current behavior                                                   | Source                                                                                     |
-| ------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `/`                             | Session lookup: loading, connection error, Google login, or dorm   | [HomePage](../apps/web/src/pages/home/ui/home-page.tsx)                                    |
-| `/3d-preview`                   | Public 3D preview                                                  | [Route](../apps/web/app/3d-preview/page.tsx)                                               |
-| `/auth/error`                   | Auth failure guidance                                              | [Route](../apps/web/app/auth/error/page.tsx)                                               |
-| `/download`                     | Public Android APK download (QR on wide screens) and install steps | [AppDownloadPage](../apps/web/src/pages/app-download/ui/app-download-page.tsx)             |
-| `/settings`                     | Protected settings, phone connection, and logout                   | [SettingsPage](../apps/web/src/pages/settings/ui/settings-page.tsx)                        |
-| `/commit`, `/commit/[category]` | Protected daily records, phone steps/distance, and category forms  | [Health commit](../apps/web/src/pages/health-commit/index.ts)                              |
-| `/records`, `/achievements`     | Protected placeholders with a title and back link                  | [MenuPlaceholderPage](../apps/web/src/pages/menu-placeholder/ui/menu-placeholder-page.tsx) |
+| Route                       | Current behavior                                                    | Source                                                                                     |
+| --------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `/`                         | Session lookup: login, onboarding, or the 3D room with record panel | [HomePage](../apps/web/src/pages/home/ui/home-page.tsx)                                    |
+| `/3d-preview`               | Public 3D preview                                                   | [Route](../apps/web/app/3d-preview/page.tsx)                                               |
+| `/auth/error`               | Auth failure guidance                                               | [Route](../apps/web/app/auth/error/page.tsx)                                               |
+| `/download`                 | Public Android APK download (QR on wide screens) and install steps  | [AppDownloadPage](../apps/web/src/pages/app-download/ui/app-download-page.tsx)             |
+| `/settings`                 | Protected settings, phone connection, and logout                    | [SettingsPage](../apps/web/src/pages/settings/ui/settings-page.tsx)                        |
+| `/records`, `/achievements` | Protected placeholders with a title and back link                   | [MenuPlaceholderPage](../apps/web/src/pages/menu-placeholder/ui/menu-placeholder-page.tsx) |
 
 [DormStage](../apps/web/src/widgets/dorm-stage/ui/dorm-stage.tsx) overlays menus, a clock, and glass header/footer on 3D,
 hiding UI during rotation. [DormHud](../apps/web/src/widgets/dorm-stage/ui/dorm-hud.tsx) shows static quests with no completion API.
