@@ -201,8 +201,10 @@ export function RoomViewer({
         <Canvas
           shadows
           flat
-          dpr={[1, 2]}
-          gl={{ alpha: true, antialias: true }}
+          // Capped: on high-DPI screens the outline passes cost grows with every pixel.
+          dpr={[1, 1.5]}
+          // The outline composer renders off-screen, so canvas MSAA would only cost memory.
+          gl={{ alpha: true, antialias: false }}
           camera={{
             fov: ROOM_CAMERA.fov,
             near: 0.5,
