@@ -1,0 +1,127 @@
+'use client';
+
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+
+import { useTodayActivity } from '@/entities/activity';
+import { useAppDevice, useTodayAppMetrics } from '@/entities/app-device';
+import { useTodayCaffeine } from '@/entities/caffeine';
+import { useTodayMealProgress } from '@/entities/meal';
+import type { Profile } from '@/entities/profile';
+import { useTodaySleep } from '@/entities/sleep';
+import { RoomViewer, type RoomItemKey, type RoomItemStatus } from '@/features/room-viewer';
+
+/** Where each room object leads until the side panels replace the record pages. */
+const RECORD_ROUTES: Record<RoomItemKey, string> = {
+  sleep: '/commit/sleep',
+  caffeine: '/commit/caffeine',
+  condition: '/commit/condition',
+  meal: '/commit/meals',
+  stretch: '/commit/stretching',
+  meditate: '/commit/meditation',
+  steps: '/commit',
+};
+
+const MENU = [
+  { href: '/records', label: '마이페이지', icon: '/room/menu-user.svg' },
+  { href: '/achievements', label: '업적', icon: '/room/menu-star.svg' },
+  { href: '/settings', label: '설정', icon: '/room/menu-cog.svg' },
+];
+
+const chipClass = 'bg-white shadow-[0_8px_12px_rgb(31_51_71/0.1)]';
+const today = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  month: 'long',
+  day: 'numeric',
+  weekday: 'long',
+});
+
+const status = (loaded: boolean, done: boolean): RoomItemStatus =>
+  loaded ? (done ? 'done' : 'todo') : 'unknown';
+
+/** Main screen: the 3D room with today's progress and the text menu beside it. */
+export function RoomStage({ userId, profile }: { userId: string; profile: Profile }) {
+  const router = useRouter();
+  const sleep = useTodaySleep(userId);
+  const caffeine = useTodayCaffeine(userId);
+  const meals = useTodayMealProgress(userId);
+  const activity = useTodayActivity(userId);
+  const device = useAppDevice(userId);
+  const steps = useTodayAppMetrics(userId, Boolean(device.data));
+
+  const statuses: Partial<Record<RoomItemKey, RoomItemStatus>> = {
+    sleep: status(Boolean(sleep.data), Boolean(sleep.data?.record)),
+    caffeine: status(
+      Boolean(caffeine.data),
+      Boolean(caffeine.data?.records.length || caffeine.data?.caffeineFree),
+    ),
+    meal: status(Boolean(meals.data), Boolean(meals.data?.mainMeals)),
+    meditate: status(Boolean(activity.data), Boolean(activity.data?.meditation.count)),
+    stretch: status(Boolean(activity.data), Boolean(activity.data?.stretching.count)),
+    condition: status(Boolean(activity.data), Boolean(activity.data?.condition)),
+    // Steps come from the phone; without a linked phone the shoes invite the user to connect one.
+    steps: device.data === null ? 'todo' : status(Boolean(steps.data), steps.data?.steps != null),
+  };
+  const doneToday = (
+    ['sleep', 'caffeine', 'meal', 'meditate', 'stretch', 'condition'] as const
+  ).filter((key) => statuses[key] === 'done').length;
+
+  return (
+    <main
+      aria-labelledby="room-heading"
+      className="relative h-dvh overflow-hidden bg-[radial-gradient(ellipse_720px_450px_at_50%_48%,rgb(255_255_255/0.55),transparent),linear-gradient(180deg,#f8fbfa,#dcebee)] text-[#1f2d3a]"
+    >
+      <h1 id="room-heading" className="sr-only">
+        {profile.nickname}님의 방
+      </h1>
+      <div className="absolute inset-0">
+        <RoomViewer
+          statuses={statuses}
+          avatar={profile.avatar}
+          onSelect={(key) => router.push(RECORD_ROUTES[key])}
+        />
+      </div>
+
+      <div className="pointer-events-none absolute top-7 left-8 flex flex-col items-start gap-5">
+        <Link
+          href="/records"
+          className={`${chipClass} pointer-events-auto flex items-center gap-3 rounded-full py-2.5 pr-4.5 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
+        >
+          <span aria-hidden="true" className="size-11 rounded-full bg-[#d4e8ed]" />
+          <span className="text-[15px] font-bold">{profile.nickname}</span>
+          <span className="flex gap-1 border-l border-[#e3ebed] pl-3 text-[13px]">
+            <span className="text-[#55656f]">오늘</span>
+            <span className="font-bold text-[#1f2e3b]">
+              {doneToday} / {profile.goals.dailyRecordTarget}
+            </span>
+          </span>
+        </Link>
+        <nav aria-label="메뉴" className="pointer-events-auto">
+          <ul className="flex flex-col items-start gap-1.5">
+            {MENU.map((item) => (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  className="flex items-center gap-2.5 rounded-[14px] bg-white/72 py-2.5 pr-4.5 pl-3 text-[15px] font-medium text-[#1f2e3b] shadow-[0_4px_12px_rgb(31_51_71/0.06)] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
+                >
+                  <Image src={item.icon} alt="" width={18} height={18} />
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+
+      <p
+        className={`${chipClass} pointer-events-none absolute top-8 right-8 rounded-full px-4.5 py-3 text-sm font-medium`}
+      >
+        {today.format(new Date())}
+      </p>
+      <p className="pointer-events-none absolute inset-x-0 bottom-12 text-center text-[13px] text-[#55656f]">
+        드래그해서 방을 돌려 보세요 · 빛나는 물건을 누르면 기록해요
+      </p>
+    </main>
+  );
+}

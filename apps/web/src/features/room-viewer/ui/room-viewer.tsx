@@ -1,0 +1,263 @@
+'use client';
+
+import { OrbitControls, useGLTF } from '@react-three/drei';
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import Image from 'next/image';
+import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+
+import { createAvatar, loadAvatarAssets, type Avatar, type AvatarAssets } from '@/entities/profile';
+import { cn } from '@/shared/lib';
+
+import {
+  ROOM_CAMERA,
+  ROOM_ITEMS,
+  ROOM_MODEL_URL,
+  type RoomItemKey,
+  type RoomItemStatus,
+} from '../model/room-config';
+import { createRoomRuntime, isShown, itemKeyOf, type RoomRuntime } from '../model/room-runtime';
+
+type Statuses = Partial<Record<RoomItemKey, RoomItemStatus>>;
+
+function RoomScene({
+  runtime,
+  statuses,
+  avatar,
+  onHoverChange,
+  onSelect,
+  onReady,
+}: {
+  runtime: RoomRuntime;
+  statuses: Statuses;
+  avatar?: Avatar;
+  onHoverChange: (key: RoomItemKey | null) => void;
+  onSelect: (key: RoomItemKey) => void;
+  onReady: () => void;
+}) {
+  const { scene } = useGLTF(ROOM_MODEL_URL);
+  const gl = useThree((state) => state.gl);
+  const camera = useThree((state) => state.camera);
+  const scene3d = useThree((state) => state.scene);
+  const size = useThree((state) => state.size);
+  const [avatarAssets, setAvatarAssets] = useState<AvatarAssets>();
+  const reducedMotion = useMemo(
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    [],
+  );
+
+  useEffect(() => {
+    runtime.attachRoom(scene);
+    onReady();
+  }, [runtime, scene, onReady]);
+  useEffect(() => runtime.setupComposer(gl, scene3d, camera), [runtime, gl, scene3d, camera]);
+  useEffect(
+    () => runtime.resize(size.width, size.height, camera, gl.getPixelRatio()),
+    [runtime, camera, gl, size.width, size.height],
+  );
+  useEffect(() => {
+    let active = true;
+    // The room still works without the character if its models fail to load.
+    loadAvatarAssets()
+      .then((assets) => active && setAvatarAssets(assets))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+  const character = useMemo(
+    () => (avatarAssets && avatar ? createAvatar(avatarAssets, avatar) : null),
+    [avatarAssets, avatar],
+  );
+  useEffect(() => {
+    runtime.setCharacter(character);
+    return () => {
+      runtime.setCharacter(null);
+      character?.dispose();
+    };
+  }, [runtime, character]);
+
+  // Priority 1: the runtime renders through its outline composer instead of R3F's render.
+  useFrame((state, delta) => {
+    runtime.frame(state.camera, state.clock.elapsedTime, delta, statuses, reducedMotion);
+  }, 1);
+
+  const hitKey = (event: ThreeEvent<PointerEvent | MouseEvent>) => {
+    const hit = event.intersections.find((intersection) => isShown(intersection.object));
+    return hit ? itemKeyOf(hit.object) : null;
+  };
+
+  return (
+    <>
+      <hemisphereLight args={[0xfffaf3, 0xe2d8ca, 1.9]} />
+      <directionalLight color={0xf3f7ff} intensity={0.7} position={[-8, 10, -9]} />
+      <directionalLight
+        color={0xfff0dc}
+        intensity={2.2}
+        position={[7, 14, 9]}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
+        shadow-camera-left={-9}
+        shadow-camera-right={9}
+        shadow-camera-top={9}
+        shadow-camera-bottom={-9}
+        shadow-camera-near={1}
+        shadow-camera-far={45}
+      />
+      <primitive
+        object={scene}
+        onPointerMove={(event: ThreeEvent<PointerEvent>) => {
+          event.stopPropagation();
+          const key = hitKey(event);
+          if (runtime.hover(key)) onHoverChange(key);
+        }}
+        onPointerOut={() => {
+          if (runtime.hover(null)) onHoverChange(null);
+        }}
+        onClick={(event: ThreeEvent<MouseEvent>) => {
+          // A drag that turned the room is not a click.
+          if (event.delta > 6) return;
+          const key = hitKey(event);
+          if (key) onSelect(key);
+        }}
+      />
+      {character && <primitive object={character.object} />}
+    </>
+  );
+}
+
+class RoomErrorBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+const POLAR = Math.acos(ROOM_CAMERA.direction[1] / Math.hypot(...ROOM_CAMERA.direction));
+
+/** The 3D room: glowing objects for today's records; hover shows a tooltip, click selects. */
+export function RoomViewer({
+  statuses,
+  avatar,
+  onSelect,
+}: {
+  statuses: Statuses;
+  avatar?: Avatar;
+  onSelect: (key: RoomItemKey) => void;
+}) {
+  const [runtime] = useState(createRoomRuntime);
+  const [hovered, setHovered] = useState<RoomItemKey | null>(null);
+  const [ready, setReady] = useState(false);
+  const tooltip = useRef<HTMLDivElement>(null);
+  const markReady = useMemo(() => () => setReady(true), []);
+
+  return (
+    <div
+      className={cn(
+        'relative size-full',
+        hovered ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing',
+      )}
+      onPointerMove={(event) => {
+        const box = event.currentTarget.getBoundingClientRect();
+        if (tooltip.current)
+          tooltip.current.style.transform = `translate(${event.clientX - box.left + 14}px, ${event.clientY - box.top + 14}px)`;
+      }}
+    >
+      <RoomErrorBoundary
+        fallback={
+          <p
+            role="alert"
+            className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-[#4a5f69]"
+          >
+            방을 표시할 수 없어요. 새로고침하거나 다른 브라우저에서 열어 주세요.
+          </p>
+        }
+      >
+        <Canvas
+          shadows
+          flat
+          dpr={[1, 2]}
+          gl={{ alpha: true, antialias: true }}
+          camera={{
+            fov: ROOM_CAMERA.fov,
+            near: 0.5,
+            far: 300,
+            position: [...ROOM_CAMERA.direction],
+          }}
+          aria-label="내 방. 드래그해서 돌리고, 빛나는 물건을 누르면 기록해요."
+        >
+          <Suspense fallback={null}>
+            <RoomScene
+              runtime={runtime}
+              statuses={statuses}
+              avatar={avatar}
+              onHoverChange={setHovered}
+              onSelect={onSelect}
+              onReady={markReady}
+            />
+          </Suspense>
+          <OrbitControls
+            target={[...ROOM_CAMERA.target]}
+            enableDamping
+            dampingFactor={0.08}
+            enablePan={false}
+            enableZoom={false}
+            rotateSpeed={0.6}
+            minPolarAngle={POLAR}
+            maxPolarAngle={POLAR}
+          />
+        </Canvas>
+      </RoomErrorBoundary>
+      {!ready && (
+        <p
+          role="status"
+          className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-[#4a5f69]"
+        >
+          방을 불러오는 중…
+        </p>
+      )}
+      {(Object.keys(ROOM_ITEMS) as RoomItemKey[]).map((key) => (
+        <div
+          key={key}
+          ref={(element) => runtime.setLabel(key, element)}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-0 opacity-0 transition-opacity duration-200"
+        >
+          {statuses[key] === 'done' ? (
+            <Image src="/room/check.svg" alt="" width={48} height={48} className="translate-y-2" />
+          ) : (
+            <span className="rounded-full bg-white/94 px-2.5 py-0.75 text-xs font-bold whitespace-nowrap text-[#397ea9] shadow-[0_2px_8px_rgb(31_51_71/0.12)]">
+              {ROOM_ITEMS[key].title}
+            </span>
+          )}
+        </div>
+      ))}
+      <div
+        ref={tooltip}
+        role="tooltip"
+        className={cn(
+          'pointer-events-none absolute top-0 left-0 rounded-xl bg-[#1b2a31] px-3 py-2 text-white shadow-lg transition-opacity duration-150',
+          hovered ? 'opacity-100' : 'opacity-0',
+        )}
+      >
+        {hovered && (
+          <>
+            <p className="text-[13px] font-bold">{ROOM_ITEMS[hovered].title}</p>
+            <p className="text-xs text-white/80">
+              {statuses[hovered] === 'done' ? '기록 완료 · 눌러서 보기' : '눌러서 기록하기'}
+            </p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+useGLTF.preload(ROOM_MODEL_URL);
