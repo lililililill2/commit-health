@@ -79,7 +79,8 @@ export function createRoomRuntime() {
   let fromAmount = 0;
   let toAmount = 0;
   let amount = 0;
-  let startedAt = -Infinity;
+  // Milliseconds of rendered frames since the focus changed (not wall-clock time).
+  let elapsedMs = 0;
   let animating = false;
   let onAmount: ((amount: number) => void) | null = null;
   let width = 1;
@@ -115,7 +116,7 @@ export function createRoomRuntime() {
       toZoom = key ? FOCUS_ZOOM : 1;
       fromAmount = amount;
       toAmount = key ? 1 : 0;
-      startedAt = performance.now();
+      elapsedMs = 0;
       animating = true;
     },
     /** Called every animation frame with the focus amount (0–1) while the camera moves. */
@@ -219,9 +220,10 @@ export function createRoomRuntime() {
       // camera's angle around the target, so the camera glides toward the object.
       if (animating) {
         const perspective = camera as PerspectiveCamera;
-        const progress = reducedMotion
-          ? 1
-          : Math.min(1, (performance.now() - startedAt) / FOCUS_DURATION_MS);
+        // Count at most 50ms per frame: when opening the panel stalls the page, the motion
+        // continues from where it was instead of jumping straight to the end.
+        elapsedMs += Math.min(delta, 0.05) * 1000;
+        const progress = reducedMotion ? 1 : Math.min(1, elapsedMs / FOCUS_DURATION_MS);
         const eased = easeInOutCubic(progress);
         controls?.target.lerpVectors(fromTarget, toTarget, eased);
         perspective.zoom = fromZoom + (toZoom - fromZoom) * eased;
