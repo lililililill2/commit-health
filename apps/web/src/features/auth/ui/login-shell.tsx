@@ -2,21 +2,21 @@ import Image from 'next/image';
 import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib';
+import { ErrorAlert, PatternBackdrop, backdropCardClass } from '@/shared/ui';
 
-/** Shared full-screen background and card for the login and login-failure screens. */
+/** Shared background and card for the login and login-failure screens. */
 export function LoginShell({ children }: { children: ReactNode }) {
   return (
-    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_720px_450px_at_50%_48%,rgb(255_255_255/0.55),transparent),linear-gradient(180deg,#f8fbfa,#dcebee)] px-4 py-12 text-[#1b2a31]">
-      {/* Tiles repeat vertically; the layer is one tile taller than the screen and rises by
-          exactly one tile per loop, so icons leave the top and re-enter from the bottom. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[calc(100%+62.5vw)] bg-[url(/login/pattern.svg)] bg-size-[100%_auto] bg-repeat-y motion-safe:animate-pattern-rise"
-      />
-      <section className="relative flex w-full max-w-120 flex-col items-center rounded-[28px] bg-white px-6 pt-12 pb-9 shadow-[0_16px_48px_rgb(27_42_49/0.08),0_1px_2px_rgb(27_42_49/0.05)] sm:px-11">
+    <PatternBackdrop>
+      <section
+        className={cn(
+          backdropCardClass,
+          'flex max-w-120 flex-col items-center px-6 pt-12 pb-9 sm:px-11',
+        )}
+      >
         {children}
       </section>
-    </main>
+    </PatternBackdrop>
   );
 }
 
@@ -54,17 +54,5 @@ export function LoginStatusButton({ label }: { label: string }) {
   );
 }
 
-export function LoginAlert({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div
-      role="alert"
-      className="flex w-full gap-3 rounded-xl border border-[#f0c7c0] bg-[#fdf0ee] px-4 py-3.5 leading-normal"
-    >
-      <Image src="/login/alert.svg" alt="" width={20} height={20} className="mt-0.5 shrink-0" />
-      <div className="space-y-0.5">
-        <p className="text-sm font-bold text-[#9a3324]">{title}</p>
-        <p className="text-[13px] text-[#6b3a33]">{children}</p>
-      </div>
-    </div>
-  );
-}
+/** Kept for existing callers; the alert now lives in shared/ui. */
+export const LoginAlert = ErrorAlert;
