@@ -36,9 +36,11 @@ interface Wall {
 const AVATAR_SCALE = 3.2;
 const AVATAR_POSITION = new Vector3(0.6, 0, 1.6);
 const TARGET = new Vector3(...ROOM_CAMERA.target);
-/** Camera zoom while a record object is focused, and how fast the camera eases there. */
+/** Camera zoom while a record object is focused. */
 const FOCUS_ZOOM = 1.75;
-const FOCUS_EASE = 0.1;
+/** One timeline drives the camera and the record panel so they start and stop together. */
+export const FOCUS_DURATION_MS = 700;
+const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 interface OrbitTarget {
   target: Vector3;
@@ -69,7 +71,17 @@ export function createRoomRuntime() {
   let firstFrame = true;
   let focused: RoomItemKey | null = null;
   let controls: OrbitTarget | null = null;
-  const goalTarget = TARGET.clone();
+  // Focus timeline: target, zoom and "amount" (0 = whole room, 1 = focused) move together.
+  const fromTarget = TARGET.clone();
+  const toTarget = TARGET.clone();
+  let fromZoom = 1;
+  let toZoom = 1;
+  let fromAmount = 0;
+  let toAmount = 0;
+  let amount = 0;
+  let startedAt = -Infinity;
+  let animating = false;
+  let onAmount: ((amount: number) => void) | null = null;
   let width = 1;
   let height = 1;
   const view = new Vector3();
@@ -92,11 +104,23 @@ export function createRoomRuntime() {
       controls = next;
     },
     /** Eases the camera toward a record object (null returns to the whole room). */
-    focus(key: RoomItemKey | null) {
+    focus(key: RoomItemKey | null, camera: PerspectiveCamera) {
+      if (key === focused) return;
       focused = key;
       const item = key ? items.get(key) : undefined;
-      if (item) item.object.getWorldPosition(goalTarget).setY(0.9);
-      else goalTarget.copy(TARGET);
+      fromTarget.copy(controls?.target ?? TARGET);
+      if (item) item.object.getWorldPosition(toTarget).setY(0.9);
+      else toTarget.copy(TARGET);
+      fromZoom = camera.zoom;
+      toZoom = key ? FOCUS_ZOOM : 1;
+      fromAmount = amount;
+      toAmount = key ? 1 : 0;
+      startedAt = performance.now();
+      animating = true;
+    },
+    /** Called every animation frame with the focus amount (0–1) while the camera moves. */
+    onFocusAmount(listener: ((amount: number) => void) | null) {
+      onAmount = listener;
     },
 
     attachRoom(scene: Object3D) {
@@ -191,18 +215,20 @@ export function createRoomRuntime() {
       statuses: Partial<Record<RoomItemKey, RoomItemStatus>>,
       reducedMotion: boolean,
     ) {
-      // Ease the orbit target and zoom; OrbitControls keeps the camera's angle around the target.
-      const perspective = camera as PerspectiveCamera;
-      const goalZoom = focused ? FOCUS_ZOOM : 1;
-      if (controls) {
-        if (reducedMotion) controls.target.copy(goalTarget);
-        else controls.target.lerp(goalTarget, FOCUS_EASE);
-      }
-      if (Math.abs(perspective.zoom - goalZoom) > 0.001) {
-        perspective.zoom = reducedMotion
-          ? goalZoom
-          : perspective.zoom + (goalZoom - perspective.zoom) * FOCUS_EASE;
+      // Move the orbit target and zoom along the focus timeline; OrbitControls keeps the
+      // camera's angle around the target, so the camera glides toward the object.
+      if (animating) {
+        const perspective = camera as PerspectiveCamera;
+        const progress = reducedMotion
+          ? 1
+          : Math.min(1, (performance.now() - startedAt) / FOCUS_DURATION_MS);
+        const eased = easeInOutCubic(progress);
+        controls?.target.lerpVectors(fromTarget, toTarget, eased);
+        perspective.zoom = fromZoom + (toZoom - fromZoom) * eased;
         perspective.updateProjectionMatrix();
+        amount = fromAmount + (toAmount - fromAmount) * eased;
+        animating = progress < 1;
+        onAmount?.(amount);
       }
 
       view

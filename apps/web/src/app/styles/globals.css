@@ -9,22 +9,6 @@
   /* One pattern tile is 100vw wide and 62.5vw tall (1440×900). */
   --animate-pattern-rise: pattern-rise 45s linear infinite;
 
-  /* Room record panel: eases in from the right, eases back out on close. */
-  --animate-panel-in: panel-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-panel-out: panel-out 280ms cubic-bezier(0.4, 0, 1, 1) both;
-
-  @keyframes panel-in {
-    from {
-      transform: translateX(calc(100% + 2rem));
-    }
-  }
-
-  @keyframes panel-out {
-    to {
-      transform: translateX(calc(100% + 2rem));
-    }
-  }
-
   @keyframes pattern-rise {
     to {
       transform: translate3d(0, -62.5vw, 0);

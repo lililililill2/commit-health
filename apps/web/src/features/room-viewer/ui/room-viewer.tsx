@@ -7,7 +7,7 @@ import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNo
 
 import { createAvatar, loadAvatarAssets, type Avatar, type AvatarAssets } from '@/entities/profile';
 import { cn } from '@/shared/lib';
-import type { Vector3 } from 'three';
+import type { PerspectiveCamera, Vector3 } from 'three';
 
 import {
   ROOM_CAMERA,
@@ -57,7 +57,7 @@ function RoomScene({
   }, [runtime, scene, onReady]);
   useEffect(() => runtime.setupComposer(gl, scene3d, camera), [runtime, gl, scene3d, camera]);
   useEffect(() => runtime.setControls(controls), [runtime, controls]);
-  useEffect(() => runtime.focus(focused), [runtime, focused]);
+  useEffect(() => runtime.focus(focused, camera as PerspectiveCamera), [runtime, focused, camera]);
   useEffect(
     () => runtime.resize(size.width, size.height, camera, gl.getPixelRatio()),
     [runtime, camera, gl, size.width, size.height],
@@ -153,12 +153,15 @@ const POLAR = Math.acos(ROOM_CAMERA.direction[1] / Math.hypot(...ROOM_CAMERA.dir
 /** The 3D room: glowing objects for today's records; hover shows a tooltip, click selects. */
 export function RoomViewer({
   focused = null,
+  onFocusAmount,
   statuses,
   avatar,
   onSelect,
 }: {
   /** Record object the camera zooms toward while its panel is open. */
   focused?: RoomItemKey | null;
+  /** Each frame while the camera moves: 0 = whole room, 1 = fully focused. */
+  onFocusAmount?: (amount: number) => void;
   statuses: Statuses;
   avatar?: Avatar;
   onSelect: (key: RoomItemKey) => void;
@@ -168,6 +171,10 @@ export function RoomViewer({
   const [ready, setReady] = useState(false);
   const tooltip = useRef<HTMLDivElement>(null);
   const markReady = useMemo(() => () => setReady(true), []);
+  useEffect(() => {
+    runtime.onFocusAmount(onFocusAmount ?? null);
+    return () => runtime.onFocusAmount(null);
+  }, [runtime, onFocusAmount]);
 
   return (
     <div

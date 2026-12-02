@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 
 import { useAppDevice, useTodayAppMetrics } from '@/entities/app-device';
 import { formatSleepGoal, type Profile } from '@/entities/profile';
@@ -144,16 +144,17 @@ export function RecordPanel({
   userId,
   profile,
   closing,
+  panelRef,
   onClose,
-  onClosed,
 }: {
   recordKey: RoomItemKey;
   userId: string;
   profile: Profile;
-  /** True while the exit animation plays; the panel is removed after it ends. */
+  /** True while the panel slides out; the stage removes it when the camera is back. */
   closing: boolean;
+  /** The stage slides the panel in step with the camera by setting its transform. */
+  panelRef: RefObject<HTMLElement | null>;
   onClose: () => void;
-  onClosed: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), [recordKey]);
@@ -167,13 +168,13 @@ export function RecordPanel({
 
   return (
     <aside
+      ref={panelRef}
       aria-labelledby="record-panel-title"
-      onAnimationEnd={(event) => {
-        if (closing && event.target === event.currentTarget) onClosed();
-      }}
+      // Starts off-screen; the stage moves it with the camera's focus timeline.
+      style={{ transform: 'translateX(calc(100% + 2rem))' }}
       className={cn(
-        'absolute top-6 right-6 bottom-6 z-10 flex w-[min(520px,calc(100%-3rem))] flex-col rounded-[28px] bg-white text-[#1f2d3a] shadow-[-8px_0_20px_rgb(15_31_46/0.14)] motion-reduce:animate-none',
-        closing ? 'pointer-events-none animate-panel-out' : 'animate-panel-in',
+        'absolute top-6 right-6 bottom-6 z-10 flex w-[min(520px,calc(100%-3rem))] flex-col rounded-[28px] bg-white text-[#1f2d3a] shadow-[-8px_0_20px_rgb(15_31_46/0.14)] will-change-transform',
+        closing && 'pointer-events-none',
       )}
     >
       <div className="flex items-center gap-3 px-8 pt-8 pb-5">

@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { useTodayActivity } from '@/entities/activity';
 import { useAppDevice, useTodayAppMetrics } from '@/entities/app-device';
@@ -34,12 +34,17 @@ const status = (loaded: boolean, done: boolean): RoomItemStatus =>
 /** Main screen: the 3D room with today's progress and the text menu beside it. */
 export function RoomStage({ userId, profile }: { userId: string; profile: Profile }) {
   const [panel, setPanel] = useState<{ key: RoomItemKey; closing: boolean } | null>(null);
-  const closePanel = useCallback(() => {
-    // Without motion there is no exit animation to wait for.
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPanel(null);
-    else setPanel((current) => current && { ...current, closing: true });
+  const closePanel = useCallback(
+    () => setPanel((current) => current && { ...current, closing: true }),
+    [],
+  );
+  const panelRef = useRef<HTMLElement>(null);
+  // The camera's focus timeline also slides the panel, so both move as one.
+  const slidePanel = useCallback((amount: number) => {
+    const element = panelRef.current;
+    if (element) element.style.transform = `translateX(calc((100% + 2rem) * ${1 - amount}))`;
+    if (amount <= 0) setPanel((current) => (current?.closing ? null : current));
   }, []);
-  const removePanel = useCallback(() => setPanel(null), []);
   const openRecord = panel && !panel.closing ? panel.key : null;
   const sleep = useTodaySleep(userId);
   const caffeine = useTodayCaffeine(userId);
@@ -76,6 +81,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       <div className="absolute inset-0">
         <RoomViewer
           focused={openRecord}
+          onFocusAmount={slidePanel}
           statuses={statuses}
           avatar={profile.avatar}
           onSelect={(key) => setPanel({ key, closing: false })}
@@ -124,13 +130,12 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       </p>
       {panel && (
         <RecordPanel
-          key={panel.key}
           recordKey={panel.key}
           userId={userId}
           profile={profile}
           closing={panel.closing}
+          panelRef={panelRef}
           onClose={closePanel}
-          onClosed={removePanel}
         />
       )}
     </main>
