@@ -44,7 +44,7 @@ export function AppActivitySummary() {
       <section
         aria-labelledby="app-activity-heading"
         aria-busy={!today}
-        className="mt-8 rounded-xl border border-white/20 bg-white/5 p-6"
+        className="mt-8 rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-6"
       >
         <h2 id="app-activity-heading" className="sr-only">
           오늘 걸음 수와 이동 거리
@@ -55,7 +55,7 @@ export function AppActivitySummary() {
             km={today?.distanceMeters == null ? '—' : (today.distanceMeters / 1_000).toFixed(1)}
           />
         </dl>
-        <p className="mt-6 text-sm text-white/60">
+        <p className="mt-6 text-sm text-[#4a5f69]">
           {today?.syncedAt
             ? `${time.format(new Date(today.syncedAt))}에 폰에서 동기화했어요.`
             : today
@@ -69,7 +69,7 @@ export function AppActivitySummary() {
   return (
     <section
       aria-labelledby="app-activity-heading"
-      className="relative mt-8 overflow-hidden rounded-xl border border-white/20 bg-white/5"
+      className="relative mt-8 overflow-hidden rounded-xl border border-[#d9e3e6] bg-[#f2f6f5]"
     >
       <h2 id="app-activity-heading" className="sr-only">
         걸음 수와 이동 거리
@@ -80,7 +80,7 @@ export function AppActivitySummary() {
       >
         <Metrics steps="—" km="—" />
       </dl>
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#111113]/35 p-6 text-center">
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-white/60 p-6 text-center">
         {failed ? (
           <p role="alert" className="text-sm font-medium sm:text-base">
             걸음 수를 불러오지 못했어요.{' '}
@@ -93,7 +93,7 @@ export function AppActivitySummary() {
             </button>
           </p>
         ) : device.isPending ? (
-          <p role="status" className="text-sm text-white/70">
+          <p role="status" className="text-sm text-[#4a5f69]">
             폰 연결을 확인하는 중…
           </p>
         ) : (
@@ -103,7 +103,7 @@ export function AppActivitySummary() {
             </p>
             <Link
               href="/download"
-              className="inline-flex min-h-11 items-center rounded-lg bg-[#7db8ff] px-6 py-2.5 text-sm font-medium text-[#111113] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#7db8ff]"
+              className="inline-flex min-h-11 items-center rounded-lg bg-[#397ea9] px-6 py-2.5 text-sm font-medium text-[#1b2a31] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
             >
               앱 연결하기
             </Link>

@@ -202,9 +202,9 @@ function DayMeals({ userId, date }: { userId: string; date: string }) {
               );
             })}
           </ul>
-          <div className="space-y-2 border-t border-white/15 pt-4">
+          <div className="space-y-2 border-t border-[#d9e3e6] pt-4">
             {message && (
-              <p role="status" className="text-sm text-emerald-300">
+              <p role="status" className="text-sm text-[#2f7d57]">
                 {message}
               </p>
             )}
@@ -256,7 +256,7 @@ export function MealPanel() {
   const date = selectedDate ?? today;
 
   return (
-    <div className="mt-8 max-w-2xl space-y-6 scheme-dark">
+    <div className="mt-8 max-w-2xl space-y-6 scheme-light">
       <label className="inline-flex flex-wrap items-center gap-3 text-sm font-medium">
         기록 날짜
         <input

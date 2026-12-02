@@ -14,12 +14,12 @@ export function HealthCommitDetailPage({ category }: { category: CommitCategory 
     <main className="mx-auto w-full max-w-6xl">
       <Link
         href="/commit"
-        className="inline-flex min-h-11 items-center text-sm text-white/70 hover:text-[#7db8ff] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#7db8ff]"
+        className="inline-flex min-h-11 items-center text-sm text-[#4a5f69] hover:text-[#397ea9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
       >
         ← 커밋하기 목록으로
       </Link>
       <h1 className="mt-8 text-2xl font-medium">{category.title}</h1>
-      <p className="mt-3 text-sm text-white/60">{category.description}</p>
+      <p className="mt-3 text-sm text-[#4a5f69]">{category.description}</p>
       {category.id === 'sleep' ? (
         <SleepRecordForm />
       ) : category.id === 'caffeine' ? (
@@ -31,8 +31,8 @@ export function HealthCommitDetailPage({ category }: { category: CommitCategory 
       ) : category.id === 'stretching' ? (
         <StretchingPanel />
       ) : (
-        <div className="mt-8 rounded-xl border border-white/20 bg-white/5 p-6">
-          <p className="text-sm text-white/70">기록 입력을 준비하고 있어요.</p>
+        <div className="mt-8 rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-6">
+          <p className="text-sm text-[#4a5f69]">기록 입력을 준비하고 있어요.</p>
         </div>
       )}
     </main>

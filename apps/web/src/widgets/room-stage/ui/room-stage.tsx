@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useCallback, useState } from 'react';
 
 import { useTodayActivity } from '@/entities/activity';
 import { useAppDevice, useTodayAppMetrics } from '@/entities/app-device';
@@ -12,16 +12,7 @@ import type { Profile } from '@/entities/profile';
 import { useTodaySleep } from '@/entities/sleep';
 import { RoomViewer, type RoomItemKey, type RoomItemStatus } from '@/features/room-viewer';
 
-/** Where each room object leads until the side panels replace the record pages. */
-const RECORD_ROUTES: Record<RoomItemKey, string> = {
-  sleep: '/commit/sleep',
-  caffeine: '/commit/caffeine',
-  condition: '/commit/condition',
-  meal: '/commit/meals',
-  stretch: '/commit/stretching',
-  meditate: '/commit/meditation',
-  steps: '/commit',
-};
+import { RecordPanel } from './record-panel';
 
 const MENU = [
   { href: '/records', label: '마이페이지', icon: '/room/menu-user.svg' },
@@ -42,7 +33,8 @@ const status = (loaded: boolean, done: boolean): RoomItemStatus =>
 
 /** Main screen: the 3D room with today's progress and the text menu beside it. */
 export function RoomStage({ userId, profile }: { userId: string; profile: Profile }) {
-  const router = useRouter();
+  const [openRecord, setOpenRecord] = useState<RoomItemKey | null>(null);
+  const closePanel = useCallback(() => setOpenRecord(null), []);
   const sleep = useTodaySleep(userId);
   const caffeine = useTodayCaffeine(userId);
   const meals = useTodayMealProgress(userId);
@@ -76,11 +68,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         {profile.nickname}님의 방
       </h1>
       <div className="absolute inset-0">
-        <RoomViewer
-          statuses={statuses}
-          avatar={profile.avatar}
-          onSelect={(key) => router.push(RECORD_ROUTES[key])}
-        />
+        <RoomViewer statuses={statuses} avatar={profile.avatar} onSelect={setOpenRecord} />
       </div>
 
       <div className="pointer-events-none absolute top-7 left-8 flex flex-col items-start gap-5">
@@ -115,6 +103,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       </div>
 
       <p
+        hidden={openRecord !== null}
         className={`${chipClass} pointer-events-none absolute top-8 right-8 rounded-full px-4.5 py-3 text-sm font-medium`}
       >
         {today.format(new Date())}
@@ -122,6 +111,15 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       <p className="pointer-events-none absolute inset-x-0 bottom-12 text-center text-[13px] text-[#55656f]">
         드래그해서 방을 돌려 보세요 · 빛나는 물건을 누르면 기록해요
       </p>
+      {openRecord && (
+        <RecordPanel
+          key={openRecord}
+          recordKey={openRecord}
+          userId={userId}
+          profile={profile}
+          onClose={closePanel}
+        />
+      )}
     </main>
   );
 }

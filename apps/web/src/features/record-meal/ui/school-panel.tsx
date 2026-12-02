@@ -97,7 +97,7 @@ export function SchoolPanel({
               <span className="font-medium">{school.data.name}</span>{' '}
               <span className={mealMuted}>{school.data.region}</span>
             </p>
-            <span className="text-sm text-emerald-300" role="status">
+            <span className="text-sm text-[#2f7d57]" role="status">
               학교 연결됨
             </span>
             <button
@@ -156,7 +156,7 @@ export function SchoolPanel({
             <p className={mealMuted}>이 날짜에 등록된 {mealLabels[kind]} 급식이 없어요.</p>
           )}
           {menus.data?.school && menu && (
-            <div className="space-y-2 border-t border-white/15 pt-3">
+            <div className="space-y-2 border-t border-[#d9e3e6] pt-3">
               <p className="font-medium">{mealLabels[kind]} 식단</p>
               <p className={mealMuted}>{menu.items.join(' · ')}</p>
               <p className={mealMuted}>
@@ -184,7 +184,7 @@ export function SchoolPanel({
                 href="https://open.neis.go.kr/"
                 target="_blank"
                 rel="noreferrer"
-                className="block w-fit text-xs text-white/65 underline"
+                className="block w-fit text-xs text-[#4a5f69] underline"
               >
                 출처 · NEIS 교육정보 개방 포털
               </a>

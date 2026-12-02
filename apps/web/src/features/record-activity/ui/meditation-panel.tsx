@@ -18,11 +18,17 @@ import { createMeditationPlayer } from '../model/meditation-player';
 
 const panel = 'rounded-xl border border-current/20 bg-current/5 p-5 sm:p-6';
 const button =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-current/25 px-4 py-2 text-sm hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#7db8ff] disabled:cursor-default disabled:opacity-50';
+  'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-current/25 px-4 py-2 text-sm hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:opacity-50';
 const quiet = 'text-sm text-current/70';
-const link = 'underline underline-offset-4 hover:text-[#7db8ff]';
+const link = 'underline underline-offset-4 hover:text-[#397ea9]';
 
-function MeditationPlayer({ content }: { content: MeditationContent }) {
+function MeditationPlayer({
+  content,
+  embedded = false,
+}: {
+  content: MeditationContent;
+  embedded?: boolean;
+}) {
   const audio = useRef<HTMLAudioElement>(null);
   const [volume, setVolume] = useState(100);
   const [muted, setMuted] = useState(false);
@@ -108,7 +114,7 @@ function MeditationPlayer({ content }: { content: MeditationContent }) {
             </div>
             <progress
               aria-label="명상 목표 진행률"
-              className="block h-2 w-full accent-sky-300"
+              className="block h-2 w-full accent-[#397ea9]"
               max={content.minimumSeconds}
               value={Math.min(state.seconds, content.minimumSeconds)}
             />
@@ -145,7 +151,7 @@ function MeditationPlayer({ content }: { content: MeditationContent }) {
                 min={0}
                 max={100}
                 value={volume}
-                className="w-24 cursor-pointer accent-sky-300"
+                className="w-24 cursor-pointer accent-[#397ea9]"
                 onChange={(event) => {
                   const value = Number(event.currentTarget.value);
                   if (audio.current) audio.current.volume = value / 100;
@@ -186,11 +192,11 @@ function MeditationPlayer({ content }: { content: MeditationContent }) {
       )}
       {state.record === 'saved' && (
         <div className="space-y-2" role="status">
-          <p className="font-medium text-emerald-300">명상 완료 · 오늘의 기록에 저장했어요.</p>
+          <p className="font-medium text-[#2f7d57]">명상 완료 · 오늘의 기록에 저장했어요.</p>
           {active && <p className={quiet}>이어서 듣거나 여기서 마칠 수 있어요.</p>}
         </div>
       )}
-      {!active && state.record === 'saved' && (
+      {!active && state.record === 'saved' && !embedded && (
         <Link href="/commit" className={button}>
           커밋하기로 돌아가기
         </Link>
@@ -210,7 +216,7 @@ function MeditationPlayer({ content }: { content: MeditationContent }) {
           )}
           <button
             type="button"
-            className={cn(button, 'border-sky-300/60 text-sky-100')}
+            className={cn(button, 'border-[#397ea9]/60 text-[#2f6c92]')}
             disabled={!today.data || Boolean(today.data.activeSession)}
             onClick={() => {
               if (audio.current) void player.start(audio.current);
@@ -241,10 +247,12 @@ function MeditationPlayer({ content }: { content: MeditationContent }) {
   );
 }
 
-export function MeditationPanel() {
+/** `embedded` renders the single default meditation inside the room's side panel. */
+export function MeditationPanel({ embedded = false }: { embedded?: boolean }) {
   const [selected, setSelected] = useState<MeditationContent>();
+  if (embedded) return <MeditationPlayer content={meditationContents[0]} embedded />;
   return (
-    <main className="mx-auto w-full max-w-2xl scheme-dark">
+    <main className="mx-auto w-full max-w-2xl scheme-light">
       <div className="mx-auto max-w-2xl">
         <Link href="/commit" className={cn(quiet, link, 'inline-flex min-h-11 items-center')}>
           ← 커밋하기 목록으로
@@ -261,7 +269,7 @@ export function MeditationPanel() {
                   onClick={() => setSelected(content)}
                   className={cn(
                     panel,
-                    'flex w-full cursor-pointer items-start justify-between gap-4 text-left hover:border-sky-300/60 hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#7db8ff]',
+                    'flex w-full cursor-pointer items-start justify-between gap-4 text-left hover:border-[#397ea9]/60 hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]',
                   )}
                 >
                   <span className="space-y-2">

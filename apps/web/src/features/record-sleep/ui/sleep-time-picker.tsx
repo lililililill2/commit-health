@@ -105,12 +105,12 @@ function TimeWheel({
   }
 
   return (
-    <div className="relative min-w-0 flex-1 rounded-xl border border-white/15 bg-[#17171a]">
+    <div className="relative min-w-0 flex-1 rounded-xl border border-[#d9e3e6] bg-white">
       <div
         aria-hidden="true"
         className={cn(
           'pointer-events-none absolute inset-x-1 top-11 h-11 rounded-lg border',
-          index < 0 ? 'border-dashed border-white/25' : 'border-[#7db8ff]/40 bg-[#7db8ff]/10',
+          index < 0 ? 'border-dashed border-[#d9e3e6]' : 'border-[#397ea9]/40 bg-[#397ea9]/10',
         )}
       />
       <div
@@ -141,7 +141,7 @@ function TimeWheel({
         }}
         className={cn(
           'relative h-[8.25rem] snap-y snap-mandatory rounded-xl py-11 select-none [scrollbar-width:none]',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7db8ff]',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]',
           disabled
             ? 'overflow-hidden opacity-50'
             : 'touch-pan-y cursor-grab overflow-y-auto overscroll-y-contain data-[dragging=true]:cursor-grabbing data-[dragging=true]:snap-none',
@@ -158,7 +158,7 @@ function TimeWheel({
             }}
             className={cn(
               'flex h-11 snap-center items-center justify-center text-sm tabular-nums',
-              i === index ? 'font-semibold text-white' : 'text-white/60',
+              i === index ? 'font-semibold text-[#1b2a31]' : 'text-[#4a5f69]',
             )}
           >
             {option}
@@ -186,9 +186,9 @@ export function SleepTimePicker({
   const hour = value.slice(0, 2),
     minute = value.slice(3);
   return (
-    <fieldset className="space-y-3 rounded-lg border border-white/15 p-4">
+    <fieldset className="space-y-3 rounded-lg border border-[#d9e3e6] p-4">
       <legend className="px-1 text-sm">{label}</legend>
-      <p className="text-sm text-white/70">{date ?? '시각을 선택하면 날짜가 표시돼요.'}</p>
+      <p className="text-sm text-[#4a5f69]">{date ?? '시각을 선택하면 날짜가 표시돼요.'}</p>
       <div className="flex items-center gap-2">
         <TimeWheel
           label={label}
@@ -216,7 +216,7 @@ export function SleepTimePicker({
             disabled={!value}
             onClick={() => onChange(shiftSleepTime(value, delta))}
             aria-label={`${label} 15분 ${delta < 0 ? '앞당기기' : '늦추기'}`}
-            className="min-h-11 rounded-lg border border-white/20 px-3 text-sm hover:bg-white/10 disabled:opacity-40"
+            className="min-h-11 rounded-lg border border-[#d9e3e6] px-3 text-sm hover:bg-[#e8f0f2] disabled:opacity-40"
           >
             {delta < 0 ? '−' : '+'}15분
           </button>
