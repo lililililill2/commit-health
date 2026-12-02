@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 
 import {
   activityQueryKey,
@@ -22,13 +21,7 @@ const button =
 const quiet = 'text-sm text-current/70';
 const link = 'underline underline-offset-4 hover:text-[#397ea9]';
 
-function MeditationPlayer({
-  content,
-  embedded = false,
-}: {
-  content: MeditationContent;
-  embedded?: boolean;
-}) {
+function MeditationPlayer({ content }: { content: MeditationContent }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [volume, setVolume] = useState(100);
   const [muted, setMuted] = useState(false);
@@ -196,11 +189,6 @@ function MeditationPlayer({
           {active && <p className={quiet}>이어서 듣거나 여기서 마칠 수 있어요.</p>}
         </div>
       )}
-      {!active && state.record === 'saved' && !embedded && (
-        <Link href="/commit" className={button}>
-          커밋하기로 돌아가기
-        </Link>
-      )}
       {mayStart && (
         <>
           {today.isError && !today.data && (
@@ -247,44 +235,7 @@ function MeditationPlayer({
   );
 }
 
-/** `embedded` renders the single default meditation inside the room's side panel. */
-export function MeditationPanel({ embedded = false }: { embedded?: boolean }) {
-  const [selected, setSelected] = useState<MeditationContent>();
-  if (embedded) return <MeditationPlayer content={meditationContents[0]} embedded />;
-  return (
-    <main className="mx-auto w-full max-w-2xl scheme-light">
-      <div className="mx-auto max-w-2xl">
-        <Link href="/commit" className={cn(quiet, link, 'inline-flex min-h-11 items-center')}>
-          ← 커밋하기 목록으로
-        </Link>
-        <h1 className="mt-6 text-2xl font-medium">명상</h1>
-        {selected ? (
-          <MeditationPlayer key={selected.id} content={selected} />
-        ) : (
-          <ul className="mt-6 space-y-3">
-            {meditationContents.map((content) => (
-              <li key={content.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelected(content)}
-                  className={cn(
-                    panel,
-                    'flex w-full cursor-pointer items-start justify-between gap-4 text-left hover:border-[#397ea9]/60 hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]',
-                  )}
-                >
-                  <span className="space-y-2">
-                    <span className="block font-medium">{content.title}</span>
-                    <span className={cn(quiet, 'block')}>{content.description}</span>
-                  </span>
-                  <span className={cn(quiet, 'shrink-0')}>
-                    {formatActivityDuration(content.minimumSeconds)} 이상
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </main>
-  );
+/** Plays the single default meditation inside the room's side panel. */
+export function MeditationPanel() {
+  return <MeditationPlayer content={meditationContents[0]} />;
 }

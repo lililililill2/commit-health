@@ -1,7 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import Link from 'next/link';
+import { useRef } from 'react';
 
 import { cn } from '@/shared/lib';
 import { stretchExercises, type StretchExercise } from '../model/stretch-config';
@@ -12,13 +11,7 @@ const panel = 'rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-5 sm:p-6';
 const button =
   'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-[#d9e3e6] px-4 py-2 text-sm hover:bg-[#e8f0f2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:opacity-50';
 
-function StretchExercisePanel({
-  exercise,
-  embedded = false,
-}: {
-  exercise: StretchExercise;
-  embedded?: boolean;
-}) {
+function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
   const video = useRef<HTMLVideoElement>(null);
   const { status, progress, message, start, retry, stop } = useStretching();
   const usingCamera = status === 'loading' || status === 'running';
@@ -48,11 +41,6 @@ function StretchExercisePanel({
           스트레칭 완료
         </h2>
         <p className="text-sm text-[#4a5f69]">{exercise.title} · 왼쪽 10초 · 오른쪽 10초</p>
-        {!embedded && (
-          <Link href="/" className={button}>
-            대시보드로 돌아가기
-          </Link>
-        )}
       </section>
     );
   }
@@ -151,40 +139,7 @@ function StretchExercisePanel({
   );
 }
 
-/** `embedded` starts the single default stretch inside the room's side panel. */
-export function StretchingPanel({ embedded = false }: { embedded?: boolean }) {
-  const [selected, setSelected] = useState<StretchExercise>();
-  if (embedded) return <StretchExercisePanel exercise={stretchExercises[0]} embedded />;
-  if (selected)
-    return (
-      <div className="mt-8 max-w-3xl">
-        <StretchExercisePanel exercise={selected} />
-      </div>
-    );
-  return (
-    <section className="mt-8 max-w-3xl space-y-4" aria-labelledby="stretch-selection-title">
-      <h2 id="stretch-selection-title" className="text-lg font-medium">
-        스트레칭 종류 선택
-      </h2>
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {stretchExercises.map((exercise) => (
-          <li key={exercise.kind}>
-            <button
-              type="button"
-              className={cn(
-                panel,
-                'flex w-full cursor-pointer items-center justify-between gap-3 text-left hover:border-[#397ea9]/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]',
-              )}
-              onClick={() => setSelected(exercise)}
-            >
-              <span>{exercise.title}</span>
-              <span aria-hidden="true" className="text-[#6d828b]">
-                →
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+/** Starts the single default stretch inside the room's side panel. */
+export function StretchingPanel() {
+  return <StretchExercisePanel exercise={stretchExercises[0]} />;
 }

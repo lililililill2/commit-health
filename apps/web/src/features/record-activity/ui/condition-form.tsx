@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { csrfHeaders, useSession } from '@/entities/session';
 import { activityQueryKey, useTodayActivity, type ActivityDay } from '@/entities/activity';
 import { apiClient } from '@/shared/api';
@@ -10,8 +9,7 @@ import { activityError } from '../model/activity-api';
 
 function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | undefined }) {
   const [score, setScore] = useState(day.condition?.score ?? 50);
-  const queryClient = useQueryClient(),
-    router = useRouter();
+  const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: async () =>
       (
@@ -25,7 +23,6 @@ function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | u
       const queryKey = activityQueryKey(userId);
       await queryClient.cancelQueries({ queryKey });
       queryClient.setQueryData(queryKey, data);
-      router.replace('/commit');
     },
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: activityQueryKey(userId) });
@@ -52,7 +49,10 @@ function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | u
         max={100}
         step={1}
         value={score}
-        onChange={(event) => setScore(Number(event.target.value))}
+        onChange={(event) => {
+          setScore(Number(event.target.value));
+          save.reset();
+        }}
         disabled={save.isPending}
         className="min-h-11 w-full cursor-pointer accent-[#397ea9]"
       />
@@ -63,6 +63,11 @@ function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | u
       <p className="text-sm text-[#4a5f69]">
         오늘은 언제든 수정할 수 있어요. 자정이 지나면 이전 날짜의 기록은 수정할 수 없어요.
       </p>
+      {save.isSuccess && (
+        <p role="status" className="text-sm text-[#2f7d57]">
+          ✓ 오늘의 기록에 저장했어요.
+        </p>
+      )}
       {save.isError && (
         <p role="alert" className="text-sm text-[#9a3324]">
           {activityError(save.error)}

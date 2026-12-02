@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
 
 import { useSession } from '@/entities/session';
 import {
@@ -31,7 +30,6 @@ export function SleepRecordForm() {
   const session = useSession();
   const today = useTodaySleep(session.data?.user.id);
   const save = useRecordSleep(session.data?.user.id);
-  const router = useRouter();
   const [bedtime, setBedtime] = useState('');
   const [wakeTime, setWakeTime] = useState('');
   const [confirmation, setConfirmation] = useState<SleepInput | null>(null);
@@ -58,7 +56,7 @@ export function SleepRecordForm() {
     if (!confirmation || save.isPending) return;
     try {
       await save.mutateAsync(confirmation);
-      router.replace('/commit');
+      setConfirmation(null);
     } catch {
       // The mutation state keeps the failure visible without discarding the input.
     }

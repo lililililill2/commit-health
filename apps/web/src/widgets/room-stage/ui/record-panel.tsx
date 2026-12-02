@@ -130,9 +130,9 @@ function PanelBody({
     case 'condition':
       return <ConditionForm />;
     case 'stretch':
-      return <StretchingPanel embedded />;
+      return <StretchingPanel />;
     case 'meditate':
-      return <MeditationPanel embedded />;
+      return <MeditationPanel />;
     case 'steps':
       return <StepsSummary userId={userId} goal={profile.goals.stepsGoal} />;
   }

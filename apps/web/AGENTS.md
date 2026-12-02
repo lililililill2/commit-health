@@ -13,7 +13,7 @@ Apply alongside the root [AGENTS.md](../../AGENTS.md).
 
 ## Visual consistency
 
-- Use the nearest existing screen as the visual reference before editing UI. Match its layout shell, page title, spacing, surfaces, form controls, focus states, and color palette. For daily records, start from the shared health-commit detail page and compare with the caffeine and sleep screens.
+- Use the nearest existing screen as the visual reference before editing UI. Match its layout shell, page title, spacing, surfaces, form controls, focus states, and color palette. For daily records, start from the room record panel (`widgets/room-stage`) and compare with the caffeine and sleep forms.
 - Inherit the parent theme and Pretendard. Do not add a separate page background, theme override, accent palette, or decorative styles without a request for a redesign. Keep later features out of the current navigation and screen.
 - Compare the edited screen with the reference on desktop and mobile in a browser when available. Report any visual check that could not be run.
 
