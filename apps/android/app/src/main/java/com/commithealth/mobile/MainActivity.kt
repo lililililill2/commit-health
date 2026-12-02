@@ -6,6 +6,7 @@ import android.health.connect.HealthConnectManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -61,6 +62,8 @@ private data class UiState(
     val message: String? = null
 )
 
+private const val TAG = "CommitHealth"
+
 class MainActivity : ComponentActivity() {
     private val configured =
         BuildConfig.API_BASE_URL.isNotBlank() && BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
@@ -69,6 +72,8 @@ class MainActivity : ComponentActivity() {
     private var uiState by mutableStateOf(UiState())
     private var showPermissionRationale by mutableStateOf(false)
     private var job: Job? = null
+    /** The Google account sheet pauses this activity; sign-in must survive that. */
+    private var signingIn = false
 
     private val permissionLauncher = registerForActivityResult(
         PermissionController.createRequestPermissionResultContract()
@@ -117,11 +122,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // Sync whenever the app is opened or comes back to the foreground.
-        refresh()
+        if (!signingIn) refresh()
     }
 
     override fun onPause() {
-        job?.cancel()
+        if (!signingIn) job?.cancel()
         showPermissionRationale = false
         super.onPause()
     }
@@ -162,32 +167,51 @@ class MainActivity : ComponentActivity() {
 
     private fun signIn() {
         if (!configured) return
+        signingIn = true
         launchExclusive {
             try {
-                val nonce = withContext(Dispatchers.IO) { api.createNonce() }
-                val idToken = requestGoogleIdToken(this, BuildConfig.GOOGLE_WEB_CLIENT_ID, nonce)
-                val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
-                val link = withContext(Dispatchers.IO) { api.signIn(idToken, nonce, deviceName) }
-                withContext(Dispatchers.IO) { store.save(link) }
-            } catch (_: GetCredentialCancellationException) {
-                return@launchExclusive
-            } catch (_: NoCredentialException) {
-                message(R.string.no_google_account)
-                return@launchExclusive
-            } catch (_: GetCredentialException) {
-                message(R.string.google_sign_in_failed)
-                return@launchExclusive
-            } catch (_: ApiException) {
-                message(R.string.sign_in_rejected)
-                return@launchExclusive
-            } catch (_: IOException) {
-                message(R.string.server_unreachable)
-                return@launchExclusive
+                signInAndSync()
+            } finally {
+                signingIn = false
             }
-            syncNow()
-            if (uiState.message == null) message(R.string.signed_in)
-            if (uiState.permissionsMissing) showPermissionRationale = true
         }
+    }
+
+    private suspend fun signInAndSync() {
+        try {
+            val nonce = withContext(Dispatchers.IO) { api.createNonce() }
+            val idToken = requestGoogleIdToken(this, BuildConfig.GOOGLE_WEB_CLIENT_ID, nonce)
+            val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+            val link = withContext(Dispatchers.IO) { api.signIn(idToken, nonce, deviceName) }
+            withContext(Dispatchers.IO) { store.save(link) }
+        } catch (error: GetCredentialCancellationException) {
+            logSignInFailure(error)
+            return
+        } catch (error: NoCredentialException) {
+            logSignInFailure(error)
+            message(R.string.no_google_account)
+            return
+        } catch (error: GetCredentialException) {
+            logSignInFailure(error)
+            message(R.string.google_sign_in_failed)
+            return
+        } catch (error: ApiException) {
+            Log.w(TAG, "Sign-in rejected by server: HTTP ${error.status}")
+            message(R.string.sign_in_rejected)
+            return
+        } catch (error: IOException) {
+            Log.w(TAG, "Sign-in could not reach the server: ${error.javaClass.simpleName}")
+            message(R.string.server_unreachable)
+            return
+        }
+        syncNow()
+        if (uiState.message == null) message(R.string.signed_in)
+        if (uiState.permissionsMissing) showPermissionRationale = true
+    }
+
+    /** Logs only the error type and Google's message; credentials are never logged. */
+    private fun logSignInFailure(error: GetCredentialException) {
+        Log.w(TAG, "Google sign-in failed: ${error.type} ${error.errorMessage}")
     }
 
     private fun disconnect() {
