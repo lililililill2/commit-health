@@ -1,11 +1,14 @@
 import {
   Box3,
+  Matrix4,
+  Mesh,
   Vector2,
   Vector3,
+  type BufferGeometry,
   type Camera,
   type PerspectiveCamera,
   type Material,
-  type Mesh,
+  type MeshStandardMaterial,
   type Object3D,
   type Scene,
   type WebGLRenderer,
@@ -14,6 +17,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutlinePass } from 'three/examples/jsm/postprocessing/OutlinePass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import type { AvatarInstance } from '@/entities/profile';
 
@@ -31,6 +35,8 @@ interface Wall {
   object: Object3D;
   normal: { x: number; z: number };
   opacity: number;
+  /** Opacity last written to the materials, so unchanged walls are skipped. */
+  applied: number;
 }
 
 const AVATAR_SCALE = 3.2;
@@ -38,6 +44,25 @@ const AVATAR_POSITION = new Vector3(0.6, 0, 1.6);
 const TARGET = new Vector3(...ROOM_CAMERA.target);
 /** Camera zoom while a record object is focused. */
 const FOCUS_ZOOM = 1.75;
+/**
+ * The room never moves, so its shadows are redrawn every frame only while something changes
+ * (walls fading, the camera gliding); otherwise every 4th frame keeps up with the character.
+ */
+const SHADOW_EVERY_FRAMES = 4;
+/** The glow is blurred anyway, so its passes run at a fraction of the canvas resolution. */
+const OUTLINE_SCALE = 0.5;
+
+/** An outline pass whose buffers stay at OUTLINE_SCALE of the size the composer gives it. */
+function scaledOutline(width: number, height: number, scene: Scene, camera: Camera) {
+  const pass = new OutlinePass(new Vector2(width, height), scene, camera);
+  const setSize = pass.setSize.bind(pass);
+  pass.setSize = (nextWidth: number, nextHeight: number) =>
+    setSize(
+      Math.max(1, Math.round(nextWidth * OUTLINE_SCALE)),
+      Math.max(1, Math.round(nextHeight * OUTLINE_SCALE)),
+    );
+  return pass;
+}
 /** One timeline drives the camera and the record panel so they start and stop together. */
 export const FOCUS_DURATION_MS = 700;
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -55,6 +80,65 @@ export function itemKeyOf(object: Object3D | null): RoomItemKey | null {
   for (let node = object; node; node = node.parent)
     if (isRoomItemKey(node.userData.key)) return node.userData.key;
   return null;
+}
+
+const isOwner = (node: Object3D) =>
+  node.name.startsWith('wall_') || node.name.startsWith('record_');
+
+/** The wall or record object a mesh belongs to (it fades or glows as one), else the room. */
+const ownerOf = (object: Object3D, room: Object3D) => {
+  for (let node: Object3D | null = object.parent; node && node !== room; node = node.parent)
+    if (isOwner(node)) return node;
+  return room;
+};
+
+const materialKey = (material: MeshStandardMaterial, geometry: BufferGeometry) =>
+  [
+    material.color?.getHexString(),
+    material.emissive?.getHexString(),
+    material.emissiveIntensity,
+    material.roughness,
+    material.metalness,
+    material.map?.uuid,
+    material.transparent,
+    material.opacity,
+    material.side,
+    Object.keys(geometry.attributes).sort().join(','),
+  ].join('|');
+
+/**
+ * Merges meshes that share a material within each wall, each record object and the rest of
+ * the room: about 120 draw calls become a few dozen, so the shadow map and both outline
+ * passes redraw far less every frame. Clicks and glows still work per wall or record object.
+ */
+function mergeMeshes(room: Object3D) {
+  if (room.userData.merged) return;
+  room.userData.merged = true;
+  room.updateMatrixWorld(true);
+  const groups = new Map<string, { owner: Object3D; material: Material; meshes: Mesh[] }>();
+  room.traverse((object) => {
+    const mesh = object as Mesh;
+    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+    const owner = ownerOf(mesh, room);
+    const key = `${owner.uuid}|${materialKey(mesh.material as MeshStandardMaterial, mesh.geometry)}`;
+    const group = groups.get(key) ?? { owner, material: mesh.material, meshes: [] };
+    group.meshes.push(mesh);
+    groups.set(key, group);
+  });
+  for (const { owner, material, meshes } of groups.values()) {
+    if (meshes.length < 2) continue;
+    const toOwner = new Matrix4().copy(owner.matrixWorld).invert();
+    const indexed = meshes.every((mesh) => mesh.geometry.index);
+    const geometries = meshes.map((mesh) => {
+      const geometry = indexed ? mesh.geometry.clone() : mesh.geometry.toNonIndexed();
+      return geometry.applyMatrix4(new Matrix4().multiplyMatrices(toOwner, mesh.matrixWorld));
+    });
+    const merged = mergeGeometries(geometries);
+    for (const geometry of geometries) geometry.dispose();
+    if (!merged) continue;
+    for (const mesh of meshes) mesh.removeFromParent();
+    owner.add(new Mesh(merged, material));
+  }
 }
 
 /**
@@ -83,6 +167,8 @@ export function createRoomRuntime() {
   let elapsedMs = 0;
   let animating = false;
   let onAmount: ((amount: number) => void) | null = null;
+  let renderer: WebGLRenderer | null = null;
+  let frameCount = 0;
   let width = 1;
   let height = 1;
   const view = new Vector3();
@@ -127,6 +213,7 @@ export function createRoomRuntime() {
     attachRoom(scene: Object3D) {
       walls.length = 0;
       items.clear();
+      mergeMeshes(scene);
       scene.traverse((object) => {
         const mesh = object as Mesh;
         if (mesh.isMesh) {
@@ -145,7 +232,7 @@ export function createRoomRuntime() {
               wallMesh.userData.ownMaterial = true;
             }
           });
-          if (n) walls.push({ object, normal: { x: n.x, z: n.z }, opacity: 1 });
+          if (n) walls.push({ object, normal: { x: n.x, z: n.z }, opacity: 1, applied: -1 });
         }
         if (object.name.startsWith('record_') && isRoomItemKey(object.userData.key)) {
           const box = new Box3().setFromObject(object);
@@ -162,13 +249,16 @@ export function createRoomRuntime() {
     },
 
     setupComposer(gl: WebGLRenderer, scene: Scene, camera: Camera) {
+      renderer = gl;
+      gl.shadowMap.autoUpdate = false;
+      gl.shadowMap.needsUpdate = true;
       const composer = new EffectComposer(gl);
       composer.addPass(new RenderPass(scene, camera));
-      const todo = new OutlinePass(new Vector2(width, height), scene, camera);
+      const todo = scaledOutline(width, height, scene, camera);
       Object.assign(todo, { edgeStrength: 2.2, edgeGlow: 0.8, edgeThickness: 1.6 });
       todo.visibleEdgeColor.set(0x7fd0df);
       todo.hiddenEdgeColor.set(0x000000);
-      const hot = new OutlinePass(new Vector2(width, height), scene, camera);
+      const hot = scaledOutline(width, height, scene, camera);
       Object.assign(hot, { edgeStrength: 4, edgeGlow: 0.4, edgeThickness: 1.2 });
       hot.visibleEdgeColor.set(0x397ea9);
       hot.hiddenEdgeColor.set(0x000000);
@@ -181,6 +271,8 @@ export function createRoomRuntime() {
       return () => {
         composer.dispose();
         passes = null;
+        gl.shadowMap.autoUpdate = true;
+        renderer = null;
       };
     },
 
@@ -200,6 +292,7 @@ export function createRoomRuntime() {
 
     setCharacter(next: AvatarInstance | null) {
       character = next;
+      if (renderer) renderer.shadowMap.needsUpdate = true;
       if (!next) return;
       next.object.scale.setScalar(AVATAR_SCALE);
       next.object.position.copy(AVATAR_POSITION);
@@ -218,6 +311,7 @@ export function createRoomRuntime() {
     ) {
       // Move the orbit target and zoom along the focus timeline; OrbitControls keeps the
       // camera's angle around the target, so the camera glides toward the object.
+      let changed = animating || firstFrame;
       if (animating) {
         const perspective = camera as PerspectiveCamera;
         // Count at most 50ms per frame: when opening the panel stalls the page, the motion
@@ -243,6 +337,9 @@ export function createRoomRuntime() {
         // The first frame snaps so the room never opens behind a fading wall.
         wall.opacity =
           reducedMotion || firstFrame ? goal : wall.opacity + (goal - wall.opacity) * 0.22;
+        if (Math.abs(wall.opacity - wall.applied) < 0.001) continue;
+        wall.applied = wall.opacity;
+        changed = true;
         wall.object.visible = wall.opacity > 0.02;
         wall.object.traverse((child) => {
           const mesh = child as Mesh;
@@ -276,10 +373,16 @@ export function createRoomRuntime() {
         label.style.opacity = visible ? '1' : '0';
       }
       if (walls.length) firstFrame = false;
+      frameCount += 1;
+      if (renderer && (changed || (character && frameCount % SHADOW_EVERY_FRAMES === 0)))
+        renderer.shadowMap.needsUpdate = true;
       character?.update(Math.min(delta, 0.05));
       if (!passes) return;
       passes.todo.selectedObjects = todo;
       passes.hot.selectedObjects = hot;
+      // An outline pass with nothing selected would still cost a full-screen copy.
+      passes.todo.enabled = todo.length > 0;
+      passes.hot.enabled = hot.length > 0;
       passes.todo.edgeStrength = reducedMotion
         ? 2.4
         : 1.6 + 1.2 * (0.5 + 0.5 * Math.sin(elapsed * 1.8));
