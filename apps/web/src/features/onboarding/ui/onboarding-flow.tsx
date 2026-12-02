@@ -8,13 +8,15 @@ import { useEffect, useState } from 'react';
 import {
   AGE_GROUP_LABEL,
   AvatarPreview,
+  CAFFEINE_BASIS,
   DAILY_TARGETS,
   DEFAULT_AVATAR,
   DEFAULT_CAFFEINE_LIMIT,
   NICKNAME_PATTERN,
   formatSleepGoal,
   profileKey,
-  type AgeGroup,
+  stepGoal,
+  type GoalField,
   type Profile,
   type ProfileInput,
 } from '@/entities/profile';
@@ -25,9 +27,7 @@ import { ErrorAlert, PatternBackdrop } from '@/shared/ui';
 import {
   DEFAULT_GOALS,
   readStoredDraft,
-  stepGoal,
   writeStoredDraft,
-  type GoalField,
   type OnboardingDraft,
 } from '../model/onboarding-draft';
 import { CharacterEditor } from './character-editor';
@@ -69,10 +69,6 @@ const GOALS: { field: GoalField; title: string; caption: string; format: (v: num
       format: (v) => `하루 ${v.toLocaleString('ko-KR')}보`,
     },
   ];
-const CAFFEINE_BASIS: Record<AgeGroup, string> = {
-  TEEN: '청소년 기준 · 체중 1kg당 2.5mg',
-  ADULT: '성인 기준 · 하루 최대 400mg',
-};
 
 const initialDraft = (): OnboardingDraft => ({
   nickname: '',

@@ -31,14 +31,15 @@ Read manifests/lockfile for exact versions instead of maintaining duplicate vers
 4. [ESLint](../apps/web/eslint.config.mjs) restricts upward/same-layer imports and slice deep imports by alias.
    Use `index.ts` public APIs. Keep [pages/README.md](../apps/web/pages/README.md) to prevent router conflicts.
 
-| Route                       | Current behavior                                                    | Source                                                                                     |
-| --------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `/`                         | Session lookup: login, onboarding, or the 3D room with record panel | [HomePage](../apps/web/src/pages/home/ui/home-page.tsx)                                    |
-| `/3d-preview`               | Public 3D preview                                                   | [Route](../apps/web/app/3d-preview/page.tsx)                                               |
-| `/auth/error`               | Auth failure guidance                                               | [Route](../apps/web/app/auth/error/page.tsx)                                               |
-| `/download`                 | Public Android APK download (QR on wide screens) and install steps  | [AppDownloadPage](../apps/web/src/pages/app-download/ui/app-download-page.tsx)             |
-| `/settings`                 | Protected settings, phone connection, and logout                    | [SettingsPage](../apps/web/src/pages/settings/ui/settings-page.tsx)                        |
-| `/records`, `/achievements` | Protected placeholders with a title and back link                   | [MenuPlaceholderPage](../apps/web/src/pages/menu-placeholder/ui/menu-placeholder-page.tsx) |
+| Route           | Current behavior                                                            | Source                                                                                     |
+| --------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `/`             | Session lookup: login, onboarding, or the 3D room with record panel         | [HomePage](../apps/web/src/pages/home/ui/home-page.tsx)                                    |
+| `/3d-preview`   | Public 3D preview                                                           | [Route](../apps/web/app/3d-preview/page.tsx)                                               |
+| `/auth/error`   | Auth failure guidance                                                       | [Route](../apps/web/app/auth/error/page.tsx)                                               |
+| `/download`     | Public Android APK download (QR on wide screens) and install steps          | [AppDownloadPage](../apps/web/src/pages/app-download/ui/app-download-page.tsx)             |
+| `/settings`     | Protected settings, phone connection, and logout                            | [SettingsPage](../apps/web/src/pages/settings/ui/settings-page.tsx)                        |
+| `/records`      | Protected my page: profile and goal edits, a year heatmap, record summaries | [MyPage](../apps/web/src/pages/my-page/ui/my-page.tsx)                                     |
+| `/achievements` | Protected placeholder with a title and back link                            | [MenuPlaceholderPage](../apps/web/src/pages/menu-placeholder/ui/menu-placeholder-page.tsx) |
 
 [DormStage](../apps/web/src/widgets/dorm-stage/ui/dorm-stage.tsx) overlays menus, a clock, and glass header/footer on 3D,
 hiding UI during rotation. [DormHud](../apps/web/src/widgets/dorm-stage/ui/dorm-hud.tsx) shows static quests with no completion API.
@@ -81,6 +82,8 @@ User stores Google sub, an internal ID, and timestamps. Migration files describe
 [prisma.config.ts](../apps/server/prisma.config.ts) prefers the direct connection for the normal CLI.
 [Test configuration](../apps/server/prisma.test.config.ts) uses a separate connection and validates the DB name,
 which does not establish host safety or replace target approval.
+
+The my page reads `GET /api/records/overview` from the `records` module: per-day counts of the six hand-entered records (steps excluded) over 53 Monday-first weeks, the streak of days with any record, and 7-day averages.
 
 Meal records use the protected `meals` module, `MealRecord` and `UserSchool`, and the web `meal` entity and `record-meal` feature. See the [meal record guide](meals.md) for configuration and catalog versioning.
 Constrain ownership using server-validated identity. Quest completion, health analysis, and app linking

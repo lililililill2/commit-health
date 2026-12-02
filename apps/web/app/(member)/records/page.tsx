@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 
-import { MenuPlaceholderPage } from '@/pages/menu-placeholder';
+import { MyPage } from '@/pages/my-page';
 
-export const metadata: Metadata = { title: '기록 | Commit Health' };
+export const metadata: Metadata = { title: '마이페이지 | Commit Health' };
 
 export default function RecordsPage() {
-  return <MenuPlaceholderPage title="기록" />;
+  return <MyPage />;
 }

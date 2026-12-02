@@ -23,4 +23,12 @@ export {
   useProfile,
 } from './model/profile';
 export type { AgeGroup, Profile, ProfileGoals, ProfileInput } from './model/profile';
+export {
+  CAFFEINE_BASIS,
+  GOAL_LIMITS,
+  SLEEP_RECOMMENDATION,
+  daysTogether,
+  stepGoal,
+} from './model/profile-goals';
+export type { GoalField } from './model/profile-goals';
 export { AvatarPreview } from './ui/avatar-preview';
