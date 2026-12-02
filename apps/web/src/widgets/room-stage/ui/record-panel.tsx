@@ -157,7 +157,8 @@ export function RecordPanel({
   onClose: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), [recordKey]);
+  // preventScroll: focusing the off-screen panel would otherwise scroll the stage and show it at once.
+  useEffect(() => heading.current?.focus({ preventScroll: true }), [recordKey]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
