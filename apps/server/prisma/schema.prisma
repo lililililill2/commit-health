@@ -22,6 +22,7 @@ model User {
   mealRecords      MealRecord[]
   school           UserSchool?
   appDevice        AppDevice?
+  profile          UserProfile?
   appMetrics       DailyAppMetric[]
 }
 
@@ -181,4 +182,26 @@ model DailyAppMetric {
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, recordDate])
+}
+
+enum AgeGroup {
+  TEEN
+  ADULT
+}
+
+// Filled once by onboarding; editable later from settings. Missing row = onboarding not done.
+model UserProfile {
+  userId            String   @id @db.Uuid
+  nickname          String   @unique @db.VarChar(10)
+  ageGroup          AgeGroup
+  dailyRecordTarget Int
+  sleepGoalMinutes  Int
+  caffeineLimitMg   Int
+  stretchingPerWeek Int
+  meditationPerWeek Int
+  stepsGoal         Int
+  avatar            Json
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

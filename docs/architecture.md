@@ -51,7 +51,7 @@ centers and measures `public/models/dorm.glb`, fits the camera, and disables zoo
 
 [main.ts](../apps/server/src/main.ts), [AppModule](../apps/server/src/app.module.ts), and
 [configureApp](../apps/server/src/config/configure-app.ts) configure startup, `/api`, ValidationPipe, and CORS.
-Feature modules include `health`, `auth`, `sleep`, `caffeine`, `activity`, `meals`, and `mobile-app`. [AuthModule](../apps/server/src/modules/auth/auth.module.ts)
+Feature modules include `health`, `auth`, `sleep`, `caffeine`, `activity`, `meals`, `mobile-app`, and `profile` (`GET`/`PUT /api/profile`). [AuthModule](../apps/server/src/modules/auth/auth.module.ts)
 registers SessionGuard as `APP_GUARD`, requiring authentication by default.
 
 See [auth.md](auth.md) for the auth contract and cookie policy. Relevant implementation:
@@ -71,7 +71,7 @@ This policy is separate from investigating concurrent login starts or DB latency
 
 ## Database and extension points
 
-[schema.prisma](../apps/server/prisma/schema.prisma) defines `User`, `Session`, `OAuthAttempt`, `AppSignInNonce`, and user-owned sleep, caffeine, caffeine-free day, condition, activity, meal, linked phone (`AppDevice`), and daily phone step/distance (`DailyAppMetric`) records.
+[schema.prisma](../apps/server/prisma/schema.prisma) defines `User`, `Session`, `OAuthAttempt`, `AppSignInNonce`, `UserProfile` (onboarding answers, goals, and character parts; a missing row means onboarding is not done), and user-owned sleep, caffeine, caffeine-free day, condition, activity, meal, linked phone (`AppDevice`), and daily phone step/distance (`DailyAppMetric`) records.
 User stores Google sub, an internal ID, and timestamps. Migration files describe the schema changes for each feature.
 
 [ActivityService](../apps/server/src/modules/activity/activity.service.ts) shares `ActivitySession` across meditation and shoulder stretching. Legacy `FOCUS` rows stay in the enum for existing data, but new focus sessions are rejected. Stretching checks both client-reported durations and the session lifetime. [StretchCamera](../apps/web/src/features/record-activity/model/stretch-camera.ts) runs pose analysis in the browser and releases the webcam when the user leaves or completes the exercise.
