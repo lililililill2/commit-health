@@ -2,7 +2,6 @@ import {
   Box3,
   Matrix4,
   Mesh,
-  Vector2,
   Vector3,
   type BufferGeometry,
   type Camera,
@@ -10,13 +9,8 @@ import {
   type Material,
   type MeshStandardMaterial,
   type Object3D,
-  type Scene,
   type WebGLRenderer,
 } from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { OutlinePass } from 'three/examples/jsm/postprocessing/OutlinePass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import type { AvatarInstance } from '@/entities/profile';
@@ -49,19 +43,21 @@ const FOCUS_ZOOM = 1.75;
  * (walls fading, the camera gliding); otherwise every 4th frame keeps up with the character.
  */
 const SHADOW_EVERY_FRAMES = 4;
-/** The glow is blurred anyway, so its passes run at a fraction of the canvas resolution. */
-const OUTLINE_SCALE = 0.5;
-
-/** An outline pass whose buffers stay at OUTLINE_SCALE of the size the composer gives it. */
-function scaledOutline(width: number, height: number, scene: Scene, camera: Camera) {
-  const pass = new OutlinePass(new Vector2(width, height), scene, camera);
-  const setSize = pass.setSize.bind(pass);
-  pass.setSize = (nextWidth: number, nextHeight: number) =>
-    setSize(
-      Math.max(1, Math.round(nextWidth * OUTLINE_SCALE)),
-      Math.max(1, Math.round(nextHeight * OUTLINE_SCALE)),
-    );
-  return pass;
+/**
+ * Record objects hung on a wall (the condition mirror) would fade out with it when the room
+ * turns; moving them to the room root keeps them visible and clickable.
+ */
+function detachRecordsFromWalls(room: Object3D) {
+  const hung: Object3D[] = [];
+  room.traverse((object) => {
+    if (!object.name.startsWith('record_')) return;
+    for (let node = object.parent; node && node !== room; node = node.parent)
+      if (node.name.startsWith('wall_')) {
+        hung.push(object);
+        return;
+      }
+  });
+  for (const object of hung) room.attach(object);
 }
 /** One timeline drives the camera and the record panel so they start and stop together. */
 export const FOCUS_DURATION_MS = 700;
@@ -85,7 +81,7 @@ export function itemKeyOf(object: Object3D | null): RoomItemKey | null {
 const isOwner = (node: Object3D) =>
   node.name.startsWith('wall_') || node.name.startsWith('record_');
 
-/** The wall or record object a mesh belongs to (it fades or glows as one), else the room. */
+/** The wall or record object a mesh belongs to (it fades or is clicked as one), else the room. */
 const ownerOf = (object: Object3D, room: Object3D) => {
   for (let node: Object3D | null = object.parent; node && node !== room; node = node.parent)
     if (isOwner(node)) return node;
@@ -108,8 +104,8 @@ const materialKey = (material: MeshStandardMaterial, geometry: BufferGeometry) =
 
 /**
  * Merges meshes that share a material within each wall, each record object and the rest of
- * the room: about 120 draw calls become a few dozen, so the shadow map and both outline
- * passes redraw far less every frame. Clicks and glows still work per wall or record object.
+ * the room: about 120 draw calls become a few dozen, so each frame and the shadow map draw
+ * far less. Clicks still work per wall or record object.
  */
 function mergeMeshes(room: Object3D) {
   if (room.userData.merged) return;
@@ -142,14 +138,13 @@ function mergeMeshes(room: Object3D) {
 }
 
 /**
- * Mutable three.js state for the room, kept outside React: walls, outlines, labels, the
+ * Mutable three.js state for the room, kept outside React: walls, labels, the
  * character and hover. React only calls these methods from effects and the frame loop.
  */
 export function createRoomRuntime() {
   const walls: Wall[] = [];
   const items = new Map<RoomItemKey, { object: Object3D; top: Vector3 }>();
   const labels: Partial<Record<RoomItemKey, HTMLElement | null>> = {};
-  let passes: { composer: EffectComposer; todo: OutlinePass; hot: OutlinePass } | null = null;
   let character: AvatarInstance | null = null;
   let hovered: RoomItemKey | null = null;
   let firstFrame = true;
@@ -213,6 +208,7 @@ export function createRoomRuntime() {
     attachRoom(scene: Object3D) {
       walls.length = 0;
       items.clear();
+      detachRecordsFromWalls(scene);
       mergeMeshes(scene);
       scene.traverse((object) => {
         const mesh = object as Mesh;
@@ -248,40 +244,21 @@ export function createRoomRuntime() {
       });
     },
 
-    setupComposer(gl: WebGLRenderer, scene: Scene, camera: Camera) {
+    /** Takes over shadow-map updates so the static room is not redrawn into it every frame. */
+    setRenderer(gl: WebGLRenderer) {
       renderer = gl;
       gl.shadowMap.autoUpdate = false;
       gl.shadowMap.needsUpdate = true;
-      const composer = new EffectComposer(gl);
-      composer.addPass(new RenderPass(scene, camera));
-      const todo = scaledOutline(width, height, scene, camera);
-      Object.assign(todo, { edgeStrength: 2.2, edgeGlow: 0.8, edgeThickness: 1.6 });
-      todo.visibleEdgeColor.set(0x7fd0df);
-      todo.hiddenEdgeColor.set(0x000000);
-      const hot = scaledOutline(width, height, scene, camera);
-      Object.assign(hot, { edgeStrength: 4, edgeGlow: 0.4, edgeThickness: 1.2 });
-      hot.visibleEdgeColor.set(0x397ea9);
-      hot.hiddenEdgeColor.set(0x000000);
-      composer.addPass(todo);
-      composer.addPass(hot);
-      composer.addPass(new OutputPass());
-      composer.setPixelRatio(gl.getPixelRatio());
-      composer.setSize(width, height);
-      passes = { composer, todo, hot };
       return () => {
-        composer.dispose();
-        passes = null;
         gl.shadowMap.autoUpdate = true;
         renderer = null;
       };
     },
 
     /** Keeps the whole room in frame for the canvas size; the horizontal angle is kept. */
-    resize(nextWidth: number, nextHeight: number, camera: Camera, pixelRatio: number) {
+    resize(nextWidth: number, nextHeight: number, camera: Camera) {
       width = Math.max(nextWidth, 1);
       height = Math.max(nextHeight, 1);
-      passes?.composer.setPixelRatio(pixelRatio);
-      passes?.composer.setSize(width, height);
       const direction = camera.position.clone().sub(TARGET);
       if (direction.lengthSq() < 1e-6) direction.set(...ROOM_CAMERA.direction);
       camera.position
@@ -304,7 +281,6 @@ export function createRoomRuntime() {
 
     frame(
       camera: Camera,
-      elapsed: number,
       delta: number,
       statuses: Partial<Record<RoomItemKey, RoomItemStatus>>,
       reducedMotion: boolean,
@@ -352,14 +328,10 @@ export function createRoomRuntime() {
         });
       }
 
-      const todo: Object3D[] = [];
-      const hot: Object3D[] = [];
       for (const key of Object.keys(ROOM_ITEMS) as RoomItemKey[]) {
         const item = items.get(key);
         const label = labels[key];
         if (!item) continue;
-        if (hovered === key) hot.push(item.object);
-        else if (statuses[key] === 'todo' && isShown(item.object)) todo.push(item.object);
         if (!label) continue;
         screen.copy(item.top).project(camera);
         const known = statuses[key] === 'todo' || statuses[key] === 'done';
@@ -377,16 +349,6 @@ export function createRoomRuntime() {
       if (renderer && (changed || (character && frameCount % SHADOW_EVERY_FRAMES === 0)))
         renderer.shadowMap.needsUpdate = true;
       character?.update(Math.min(delta, 0.05));
-      if (!passes) return;
-      passes.todo.selectedObjects = todo;
-      passes.hot.selectedObjects = hot;
-      // An outline pass with nothing selected would still cost a full-screen copy.
-      passes.todo.enabled = todo.length > 0;
-      passes.hot.enabled = hot.length > 0;
-      passes.todo.edgeStrength = reducedMotion
-        ? 2.4
-        : 1.6 + 1.2 * (0.5 + 0.5 * Math.sin(elapsed * 1.8));
-      passes.composer.render(delta);
     },
   };
 }
