@@ -83,7 +83,7 @@ User stores Google sub, an internal ID, and timestamps. Migration files describe
 [Test configuration](../apps/server/prisma.test.config.ts) uses a separate connection and validates the DB name,
 which does not establish host safety or replace target approval.
 
-The my page reads `GET /api/records/overview` from the `records` module: per-day counts of the six hand-entered records (steps excluded) over 53 Monday-first weeks, the streak of days with any record, and 7-day averages.
+The my page reads `GET /api/records/overview` from the `records` module: per-day counts of the six hand-entered records (steps excluded) over 53 Monday-first weeks, the streak of days with any record, and 7-day averages. Picking a record card (`/records?view=<record>`) folds the profile and heatmap away and shows that record's graph from `GET /api/records/daily/:kind` (one value per day from the 1st of last month; meals count main meals, not calories). The [record-graph](../apps/web/src/widgets/record-graph/index.ts) widget compares this month with the same days of last month.
 
 Meal records use the protected `meals` module, `MealRecord` and `UserSchool`, and the web `meal` entity and `record-meal` feature. See the [meal record guide](meals.md) for configuration and catalog versioning.
 Constrain ownership using server-validated identity. Quest completion, health analysis, and app linking

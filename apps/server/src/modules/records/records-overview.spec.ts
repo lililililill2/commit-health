@@ -1,12 +1,24 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { average, dailyCounts, heatmapStart, mondayOf, recordStreak } from './records-overview.js';
+import {
+  average,
+  dailyCounts,
+  heatmapStart,
+  mondayOf,
+  previousMonthStart,
+  recordStreak,
+} from './records-overview.js';
 
 describe('records overview', () => {
   it('starts weeks on Monday', () => {
     expect(mondayOf('2026-12-02')).toBe('2026-11-30'); // Wednesday
     expect(mondayOf('2026-11-30')).toBe('2026-11-30');
     expect(mondayOf('2026-12-06')).toBe('2026-11-30'); // Sunday
+  });
+
+  it('starts graphs on the 1st of last month, across the new year', () => {
+    expect(previousMonthStart('2026-12-04')).toBe('2026-11-01');
+    expect(previousMonthStart('2027-01-31')).toBe('2026-12-01');
   });
 
   it('shows the current week and the 52 weeks before it', () => {

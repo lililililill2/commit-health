@@ -65,7 +65,7 @@ export function RecordHeatmap({
                 key={cell.date}
                 title={cell.future ? undefined : dayLabel(cell.date, cell.count)}
                 className={cn(
-                  'aspect-square rounded-[3px]',
+                  'aspect-square rounded-[3px] transition-transform duration-150 hover:scale-125',
                   cell.future ? 'invisible' : LEVEL_CLASS[cell.level],
                   cell.date === today && 'outline-2 outline-offset-1 outline-[#397ea9]',
                 )}

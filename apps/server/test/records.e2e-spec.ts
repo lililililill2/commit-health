@@ -62,6 +62,47 @@ describe('Records overview', () => {
   });
   afterAll(() => app?.close());
 
+  const daily = (kind: string) =>
+    request(app.getHttpServer())
+      .get(`/api/records/daily/${kind}`)
+      .set('Cookie', `commit_health_session=${sessionToken}`)
+      .set('Origin', origin);
+
+  it('lists one value per day for a graph, from the 1st of last month', async () => {
+    db.activitySession.findMany.mockResolvedValue([
+      { recordDate: day(0), durationSeconds: 300 },
+      { recordDate: day(0), durationSeconds: 330 },
+      { recordDate: day(-1), durationSeconds: 600 },
+    ]);
+    const { body } = (await daily('meditation').expect(200)) as {
+      body: { from: string; days: unknown[] };
+    };
+    expect(body.from).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(body.days).toEqual([
+      { date: addDays(today, -1), value: 10, count: 1 },
+      { date: today, value: 11, count: 2 },
+    ]);
+    expect(db.activitySession.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ userId, kind: 'MEDITATION', status: 'COMPLETED' }),
+      }),
+    );
+  });
+
+  it('counts caffeine-free days as 0mg and rejects unknown records', async () => {
+    db.caffeineFreeDay.findMany.mockResolvedValue([{ recordDate: day(-1) }]);
+    db.caffeineRecord.findMany.mockResolvedValue([
+      { recordDate: day(0), caffeineMg: new Prisma.Decimal(62.5) },
+    ]);
+    const { body } = (await daily('caffeine').expect(200)) as { body: { days: unknown[] } };
+    expect(body.days).toEqual([
+      { date: addDays(today, -1), value: 0 },
+      { date: today, value: 63 },
+    ]);
+    await daily('weight').expect(400);
+    await request(app.getHttpServer()).get('/api/records/daily/sleep').expect(401);
+  });
+
   it('requires a session', async () => {
     await request(app.getHttpServer()).get('/api/records/overview').expect(401);
     expect(db.sleepRecord.findMany).not.toHaveBeenCalled();

@@ -32,6 +32,25 @@ export const heatmapStart = (today: string) => addDays(mondayOf(today), -7 * (HE
 
 export const monthStart = (today: string) => `${today.slice(0, 8)}01`;
 
+/** The 1st of the month before `today`'s month; graphs compare this month with that one. */
+export function previousMonthStart(today: string) {
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  return month === 1 ? `${year - 1}-12-01` : `${year}-${String(month - 1).padStart(2, '0')}-01`;
+}
+
+/** Records with a graph on the my page. */
+export const DAILY_RECORDS = [
+  'sleep',
+  'condition',
+  'meal',
+  'caffeine',
+  'stretching',
+  'meditation',
+  'steps',
+] as const;
+export type DailyRecord = (typeof DAILY_RECORDS)[number];
+
 /** Days in a row with at least one record, ending today (or yesterday while today is empty). */
 export function recordStreak(recorded: ReadonlySet<string>, today: string) {
   let day = recorded.has(today) ? today : addDays(today, -1);

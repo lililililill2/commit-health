@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 import {
   AGE_GROUP_LABEL,
@@ -10,76 +11,39 @@ import {
   useProfile,
   type Profile,
 } from '@/entities/profile';
-import { RecordHeatmap, useRecordOverview, type RecordOverview } from '@/entities/record-overview';
+import {
+  DAILY_RECORD_KINDS,
+  RecordHeatmap,
+  isDailyRecordKind,
+  useRecordOverview,
+  type DailyRecordKind,
+  type RecordOverview,
+} from '@/entities/record-overview';
 import { useSession } from '@/entities/session';
 import { formatSleepDuration } from '@/entities/sleep';
 import { GoalChip, NicknameButton } from '@/features/edit-profile';
+import { cn } from '@/shared/lib';
+import { RECORD_META, RecordGraph } from '@/widgets/record-graph';
 
 const surface = 'rounded-[28px] bg-white shadow-[0_8px_24px_rgb(31_51_71/0.06)]';
+const ease = 'ease-[cubic-bezier(0.22,1,0.36,1)]';
 
 type Summary = RecordOverview['summary'];
 
-const SUMMARY_CARDS: {
-  key: string;
-  title: string;
-  icon: string;
-  value: (summary: Summary, profile: Profile) => string | null;
-  caption: string;
-}[] = [
-  {
-    key: 'sleep',
-    title: '수면',
-    icon: '/room/rec-sleep.svg',
-    value: ({ sleep }) =>
-      sleep.averageMinutes === null ? null : `평균 ${formatSleepDuration(sleep.averageMinutes)}`,
-    caption: '최근 7일',
-  },
-  {
-    key: 'condition',
-    title: '컨디션',
-    icon: '/room/rec-condition.svg',
-    value: ({ condition }) =>
-      condition.averageScore === null ? null : `평균 ${condition.averageScore}점`,
-    caption: '최근 7일',
-  },
-  {
-    key: 'meal',
-    title: '식사',
-    icon: '/room/rec-meal.svg',
-    value: ({ meal }) => (meal.mealsPerDay === null ? null : `하루 ${meal.mealsPerDay}끼`),
-    caption: '최근 7일 · 간식 빼고',
-  },
-  {
-    key: 'caffeine',
-    title: '카페인',
-    icon: '/room/rec-caffeine.svg',
-    value: ({ caffeine }) => (caffeine.averageMg === null ? null : `평균 ${caffeine.averageMg}mg`),
-    caption: '최근 7일',
-  },
-  {
-    key: 'stretching',
-    title: '스트레칭',
-    icon: '/room/rec-stretch.svg',
-    value: ({ stretching }, profile) =>
-      `이번 주 ${stretching.thisWeek}/${profile.goals.stretchingPerWeek}회`,
-    caption: '월요일부터',
-  },
-  {
-    key: 'meditation',
-    title: '명상',
-    icon: '/room/rec-meditate.svg',
-    value: ({ meditation }) => `이번 달 ${meditation.thisMonthMinutes}분`,
-    caption: '1일부터',
-  },
-  {
-    key: 'steps',
-    title: '걸음 수',
-    icon: '/room/rec-steps.svg',
-    value: ({ steps }) =>
-      steps.averageSteps === null ? null : `하루 ${steps.averageSteps.toLocaleString('ko-KR')}보`,
-    caption: '최근 7일 · 폰 앱',
-  },
-];
+/** One-line summary on each record card; null means nothing recorded in that period. */
+const CARD_VALUE: Record<DailyRecordKind, (summary: Summary, profile: Profile) => string | null> = {
+  sleep: ({ sleep }) =>
+    sleep.averageMinutes === null ? null : `평균 ${formatSleepDuration(sleep.averageMinutes)}`,
+  condition: ({ condition }) =>
+    condition.averageScore === null ? null : `평균 ${condition.averageScore}점`,
+  meal: ({ meal }) => (meal.mealsPerDay === null ? null : `하루 ${meal.mealsPerDay}끼`),
+  caffeine: ({ caffeine }) => (caffeine.averageMg === null ? null : `평균 ${caffeine.averageMg}mg`),
+  stretching: ({ stretching }, profile) =>
+    `이번 주 ${stretching.thisWeek}/${profile.goals.stretchingPerWeek}회`,
+  meditation: ({ meditation }) => `이번 달 ${meditation.thisMonthMinutes}분`,
+  steps: ({ steps }) =>
+    steps.averageSteps === null ? null : `하루 ${steps.averageSteps.toLocaleString('ko-KR')}보`,
+};
 
 function ProfileCard({ userId, profile }: { userId: string; profile: Profile }) {
   return (
@@ -150,7 +114,7 @@ function HeatmapCard({ userId }: { userId: string }) {
             <button
               type="button"
               onClick={() => void overview.refetch()}
-              className="mt-1 h-10 cursor-pointer rounded-xl bg-[#397ea9] px-5 text-sm font-bold text-white hover:bg-[#2f6c92] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]"
+              className="mt-1 h-10 cursor-pointer rounded-xl bg-[#397ea9] px-5 text-sm font-bold text-white transition hover:bg-[#2f6c92] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]"
             >
               다시 시도
             </button>
@@ -165,65 +129,163 @@ function HeatmapCard({ userId }: { userId: string }) {
   );
 }
 
-function SummaryCards({ userId, profile }: { userId: string; profile: Profile }) {
-  const summary = useRecordOverview(userId).data?.summary;
+/**
+ * A slanted record card. The first and last cards keep a straight outer edge: a straight
+ * half is laid over the slanted shape there, so the row reads as one block like the design.
+ */
+function RecordCard({
+  kind,
+  value,
+  selected,
+  position,
+  onSelect,
+}: {
+  kind: DailyRecordKind;
+  value: string | null | undefined;
+  selected: boolean;
+  position: 'first' | 'middle' | 'last';
+  onSelect: () => void;
+}) {
+  const meta = RECORD_META[kind];
+  const shape = cn(
+    'absolute inset-y-0 rounded-[20px] border transition-[background,border-color,box-shadow] duration-300',
+    selected
+      ? 'border-transparent bg-[linear-gradient(180deg,#5ba8d0,#3a7fab)]'
+      : 'border-[#d5e8ee] bg-[linear-gradient(180deg,#fbfdfe,#e4f2f7)] group-hover:border-white group-hover:bg-[linear-gradient(180deg,#ffffff,#ecf6fa)]',
+  );
   return (
-    <section aria-labelledby="summary-title" className="space-y-4">
-      <h2 id="summary-title" className="text-lg font-bold">
-        상세 기록
-      </h2>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-        {SUMMARY_CARDS.map((card) => {
-          const value = summary ? card.value(summary, profile) : undefined;
-          return (
-            <li
-              key={card.key}
-              className="flex min-h-44 flex-col rounded-[22px] border border-white bg-[linear-gradient(160deg,#ffffff,#eef6f9)] p-5 shadow-[0_8px_24px_rgb(31_51_71/0.06)]"
-            >
-              <Image src={card.icon} alt="" width={24} height={24} />
-              <h3 className="mt-4 text-[17px] font-bold">{card.title}</h3>
-              <p className="mt-1 text-sm text-[#2f4350]">
-                {value === undefined ? '—' : (value ?? '기록 없음')}
-              </p>
-              <p className="mt-auto pt-4 text-xs text-[#6d828b]">{card.caption}</p>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={cn(
+        'group relative flex h-[228px] w-full cursor-pointer flex-col px-6 pt-8 pb-6 text-left transition-transform duration-300',
+        ease,
+        selected ? '-translate-y-1' : 'hover:-translate-y-1.5',
+        'focus-visible:outline-none [&:focus-visible>span:first-child]:ring-2 [&:focus-visible>span:first-child]:ring-[#397ea9]',
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          shape,
+          '-skew-x-6',
+          position === 'first'
+            ? 'right-0 left-[30%]'
+            : position === 'last'
+              ? 'right-[30%] left-0'
+              : 'inset-x-0',
+          selected
+            ? 'shadow-[0_14px_28px_rgb(58_127_171/0.35)]'
+            : 'shadow-[0_6px_16px_rgb(31_51_71/0.06)] group-hover:shadow-[0_14px_28px_rgb(31_51_71/0.12)]',
+        )}
+      />
+      {position !== 'middle' && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            shape,
+            'w-[60%]',
+            position === 'first'
+              ? 'left-0 rounded-r-none border-r-0'
+              : 'right-0 rounded-l-none border-l-0',
+          )}
+        />
+      )}
+      <span
+        className={cn(
+          'relative grid size-9 place-items-center rounded-xl transition-colors duration-300',
+          selected ? 'bg-white/90' : 'bg-transparent',
+        )}
+      >
+        <Image src={meta.icon} alt="" width={24} height={24} />
+      </span>
+      <span
+        className={cn(
+          'relative mt-4 text-lg font-bold transition-colors duration-300',
+          selected ? 'text-white' : 'text-[#1b2a31]',
+        )}
+      >
+        {meta.title}
+      </span>
+      <span
+        className={cn(
+          'relative mt-1 text-[13px] transition-colors duration-300',
+          selected ? 'text-white/85' : 'text-[#55656f]',
+        )}
+      >
+        {value === undefined ? '—' : (value ?? '기록 없음')}
+      </span>
+      <span
+        className={cn(
+          'relative mt-auto flex items-center gap-1 text-xs font-bold transition-colors duration-300',
+          selected ? 'text-white' : 'text-[#2f6c92]',
+        )}
+      >
+        그래프 보기
+        <span
+          aria-hidden="true"
+          className={cn('transition-transform duration-300 group-hover:translate-x-1', ease)}
+        >
+          →
+        </span>
+      </span>
+    </button>
   );
 }
 
-/** My page: profile and goals, a year of records as a heatmap, and per-record summaries. */
+/**
+ * My page. Picking a record card folds the profile and heatmap away upward and the record's
+ * graph rises underneath the cards; `?view=<record>` keeps the choice in the URL.
+ */
 export function MyPage() {
   const userId = useSession().data?.user.id;
   const profile = useProfile(userId);
+  const overview = useRecordOverview(userId);
+  const router = useRouter();
+  const pathname = usePathname() ?? '/records';
+  const view = useSearchParams()?.get('view');
+  const selected = isDailyRecordKind(view) ? view : null;
+  const open = (kind: DailyRecordKind | null) => {
+    router.push(kind ? `${pathname}?view=${kind}` : pathname, { scroll: false });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
-    <main className="mx-auto w-full max-w-[1120px] space-y-6 pb-10">
-      <Link
-        href="/"
-        className="inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-5 text-sm font-medium shadow-[0_4px_14px_rgb(31_51_71/0.08)] hover:text-[#397ea9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]"
-      >
-        <span aria-hidden="true">‹</span> 방으로
-      </Link>
+    <main className="mx-auto w-full max-w-[1120px] pb-10">
+      {selected ? (
+        <button
+          type="button"
+          onClick={() => open(null)}
+          className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full bg-white px-5 text-sm font-medium shadow-[0_4px_14px_rgb(31_51_71/0.08)] transition hover:-translate-x-0.5 hover:text-[#397ea9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]"
+        >
+          <span aria-hidden="true">‹</span> 마이페이지
+        </button>
+      ) : (
+        <Link
+          href="/"
+          className="inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-5 text-sm font-medium shadow-[0_4px_14px_rgb(31_51_71/0.08)] transition hover:-translate-x-0.5 hover:text-[#397ea9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]"
+        >
+          <span aria-hidden="true">‹</span> 방으로
+        </Link>
+      )}
       {!userId || profile.isPending ? (
         <p role="status" className="py-20 text-center text-sm text-[#55656f]">
           마이페이지를 불러오는 중…
         </p>
       ) : profile.isError ? (
-        <div role="alert" className={`${surface} space-y-3 p-10 text-center`}>
+        <div role="alert" className={`${surface} mt-6 space-y-3 p-10 text-center`}>
           <p className="font-bold">마이페이지를 불러오지 못했어요</p>
           <button
             type="button"
             onClick={() => void profile.refetch()}
-            className="h-10 cursor-pointer rounded-xl bg-[#397ea9] px-5 text-sm font-bold text-white hover:bg-[#2f6c92]"
+            className="h-10 cursor-pointer rounded-xl bg-[#397ea9] px-5 text-sm font-bold text-white transition hover:bg-[#2f6c92]"
           >
             다시 시도
           </button>
         </div>
       ) : !profile.data ? (
-        <div className={`${surface} space-y-3 p-10 text-center`}>
+        <div className={`${surface} mt-6 space-y-3 p-10 text-center`}>
           <p className="font-bold">아직 내 방이 없어요</p>
           <Link href="/" className="text-sm font-bold text-[#397ea9] underline">
             처음 설정하러 가기
@@ -231,9 +293,52 @@ export function MyPage() {
         </div>
       ) : (
         <>
-          <ProfileCard userId={userId} profile={profile.data} />
-          <HeatmapCard userId={userId} />
-          <SummaryCards userId={userId} profile={profile.data} />
+          {/* Folds up (height, fade and a lift) while a graph is open. */}
+          <div
+            inert={Boolean(selected)}
+            className={cn(
+              'grid transition-all duration-500',
+              ease,
+              selected ? 'grid-rows-[0fr] -translate-y-6 opacity-0' : 'grid-rows-[1fr]',
+            )}
+          >
+            <div className="min-h-0 overflow-hidden">
+              <div className="space-y-6 pt-6">
+                <ProfileCard userId={userId} profile={profile.data} />
+                <HeatmapCard userId={userId} />
+                <h2 className="pt-2 text-lg font-bold">상세 기록</h2>
+              </div>
+            </div>
+          </div>
+          <ul className="mt-4 grid grid-cols-7 gap-3">
+            {DAILY_RECORD_KINDS.map((kind, index) => (
+              <li key={kind}>
+                <RecordCard
+                  kind={kind}
+                  value={
+                    overview.data
+                      ? CARD_VALUE[kind](overview.data.summary, profile.data!)
+                      : undefined
+                  }
+                  selected={selected === kind}
+                  position={
+                    index === 0
+                      ? 'first'
+                      : index === DAILY_RECORD_KINDS.length - 1
+                        ? 'last'
+                        : 'middle'
+                  }
+                  onSelect={() => open(kind)}
+                />
+              </li>
+            ))}
+          </ul>
+          {selected && (
+            // Keyed by record so switching cards replays the rise and the chart animations.
+            <div key={selected} className="mt-6 animate-graph-rise motion-reduce:animate-none">
+              <RecordGraph kind={selected} userId={userId} goals={profile.data.goals} />
+            </div>
+          )}
         </>
       )}
     </main>

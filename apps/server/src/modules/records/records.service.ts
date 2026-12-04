@@ -10,10 +10,21 @@ import {
   heatmapStart,
   mondayOf,
   monthStart,
+  previousMonthStart,
   recordStreak,
+  type DailyRecord,
 } from './records-overview.js';
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+
+interface DailyValue {
+  date: string;
+  value: number;
+  /** Meditation sessions that day. */
+  count?: number;
+  /** Phone distance that day. */
+  distanceMeters?: number;
+}
 
 const addTo = (totals: Map<string, number>, day: string, value: number) =>
   totals.set(day, (totals.get(day) ?? 0) + value);
@@ -121,5 +132,87 @@ export class RecordsService {
         steps: { averageSteps: average(steps.map((row) => row.steps ?? 0)) },
       },
     };
+  }
+
+  /**
+   * One record's value per day from the 1st of last month to today, for the my page graphs.
+   * Only days with a record are listed.
+   */
+  async daily(userId: string, kind: DailyRecord) {
+    const today = koreanDay(new Date()).recordDate;
+    const from = previousMonthStart(today);
+    const where = { userId, recordDate: { gte: new Date(from) } };
+    const db = this.prisma.client;
+    const totals = new Map<string, DailyValue>();
+    const add = (date: Date, value: number, extra: Omit<DailyValue, 'date' | 'value'> = {}) => {
+      const day = dayOf(date);
+      const current = totals.get(day);
+      totals.set(day, {
+        date: day,
+        value: (current?.value ?? 0) + value,
+        ...(extra.count !== undefined && { count: (current?.count ?? 0) + extra.count }),
+        ...(extra.distanceMeters !== undefined && { distanceMeters: extra.distanceMeters }),
+      });
+    };
+
+    switch (kind) {
+      case 'sleep':
+        for (const row of await db.sleepRecord.findMany({
+          where,
+          select: { recordDate: true, durationMinutes: true },
+        }))
+          add(row.recordDate, row.durationMinutes);
+        break;
+      case 'condition':
+        for (const row of await db.conditionRecord.findMany({
+          where,
+          select: { recordDate: true, score: true },
+        }))
+          add(row.recordDate, row.score);
+        break;
+      case 'meal':
+        // Main meals with food in them, as in the room; snacks are left out.
+        for (const row of await db.mealRecord.findMany({
+          where: { ...where, kind: { not: 'SNACK' } },
+          select: { recordDate: true, items: true },
+        }))
+          if (Array.isArray(row.items) && row.items.length > 0) add(row.recordDate, 1);
+        break;
+      case 'caffeine': {
+        const [records, freeDays] = await Promise.all([
+          db.caffeineRecord.findMany({ where, select: { recordDate: true, caffeineMg: true } }),
+          db.caffeineFreeDay.findMany({ where, select: { recordDate: true } }),
+        ]);
+        for (const row of freeDays) add(row.recordDate, 0);
+        for (const row of records) add(row.recordDate, row.caffeineMg.toNumber());
+        break;
+      }
+      case 'stretching':
+      case 'meditation':
+        for (const row of await db.activitySession.findMany({
+          where: {
+            ...where,
+            status: 'COMPLETED',
+            kind: kind === 'stretching' ? 'SHOULDER_CROSS_BODY' : 'MEDITATION',
+          },
+          select: { recordDate: true, durationSeconds: true },
+        }))
+          // Stretching counts sessions; meditation adds up minutes and keeps the count.
+          if (kind === 'stretching') add(row.recordDate, 1);
+          else add(row.recordDate, row.durationSeconds / 60, { count: 1 });
+        break;
+      case 'steps':
+        for (const row of await db.dailyAppMetric.findMany({
+          where: { ...where, steps: { not: null } },
+          select: { recordDate: true, steps: true, distanceMeters: true },
+        }))
+          add(row.recordDate, row.steps ?? 0, { distanceMeters: row.distanceMeters ?? 0 });
+        break;
+    }
+
+    const days = [...totals.values()]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((day) => ({ ...day, value: Math.round(day.value) }));
+    return { today, from, days };
   }
 }

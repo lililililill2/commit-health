@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { formatMinutes, longestStreak, splitPeriods, summarizeGraph } from './graph-summary.ts';
+
+const goals = {
+  sleepGoalMinutes: 450,
+  caffeineLimitMg: 125,
+  stretchingPerWeek: 3,
+  stepsGoal: 8000,
+};
+
+test('compares this month with the same days of last month', () => {
+  const periods = splitPeriods({
+    today: '2026-12-04',
+    from: '2026-11-01',
+    days: [
+      { date: '2026-11-03', value: 1 },
+      { date: '2026-11-20', value: 1 },
+      { date: '2026-12-01', value: 1 },
+    ],
+  });
+  assert.deepEqual(
+    periods.previous.map((day) => day.date),
+    ['2026-11-03'],
+  );
+  assert.deepEqual(
+    periods.current.map((day) => day.date),
+    ['2026-12-01'],
+  );
+  assert.deepEqual(periods.dates, ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']);
+});
+
+test('weeks run Monday to Sunday', () => {
+  // 2026-12-04 is a Friday: this week starts Nov 30, last week Nov 23.
+  const periods = splitPeriods({
+    today: '2026-12-04',
+    from: '2026-11-01',
+    days: [
+      { date: '2026-11-22', value: 1 },
+      { date: '2026-11-23', value: 1 },
+      { date: '2026-11-30', value: 1 },
+    ],
+  });
+  assert.deepEqual(
+    periods.lastWeek.map((day) => day.date),
+    ['2026-11-23'],
+  );
+  assert.deepEqual(
+    periods.thisWeek.map((day) => day.date),
+    ['2026-11-30'],
+  );
+});
+
+test('formats minutes and finds the longest run of days', () => {
+  assert.equal(formatMinutes(432), '7시간 12분');
+  assert.equal(formatMinutes(420), '7시간');
+  assert.equal(formatMinutes(28), '28분');
+  assert.equal(
+    longestStreak([
+      { date: '2026-12-01', value: 1 },
+      { date: '2026-12-02', value: 1 },
+      { date: '2026-12-04', value: 1 },
+    ]),
+    2,
+  );
+});
+
+test('sleep compares weeks and shows the gap to the goal', () => {
+  const summary = summarizeGraph(
+    'sleep',
+    {
+      today: '2026-12-04',
+      from: '2026-11-01',
+      days: [
+        { date: '2026-11-24', value: 400 },
+        { date: '2026-12-01', value: 420 },
+        { date: '2026-12-02', value: 416 },
+      ],
+    },
+    goals,
+  );
+  assert.equal(summary.insight.title, '지난주보다 평균 18분 더 잤어요');
+  assert.equal(summary.insight.detail, '목표까지 32분 남았어요');
+  assert.deepEqual(summary.stats.at(-1), { label: '기록한 날', value: '2일' });
+});
+
+test('caffeine counts days over the limit and the change from last month', () => {
+  const summary = summarizeGraph(
+    'caffeine',
+    {
+      today: '2026-12-04',
+      from: '2026-11-01',
+      days: [
+        { date: '2026-11-02', value: 200 },
+        { date: '2026-12-01', value: 150 },
+        { date: '2026-12-02', value: 0 },
+      ],
+    },
+    goals,
+  );
+  assert.equal(summary.insight.title, '지난달 이맘때보다 카페인을 63% 줄였어요');
+  assert.equal(summary.insight.detail, '한도 125mg을 넘긴 날은 1일이에요');
+  assert.deepEqual(summary.stats[2], { label: '이번 달 총', value: '150mg' });
+});
+
+test('stretching counts what is left for this week', () => {
+  const summary = summarizeGraph(
+    'stretching',
+    {
+      today: '2026-12-04',
+      from: '2026-11-01',
+      days: [{ date: '2026-12-01', value: 1 }],
+    },
+    goals,
+  );
+  assert.equal(summary.insight.title, '이번 주 2번만 더 하면 목표 달성이에요');
+  assert.equal(summary.insight.detail, '이번 달 1번 했어요');
+});
