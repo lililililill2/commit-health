@@ -11,6 +11,7 @@ import { MealModule } from './modules/meals/meal.module.js';
 import { DevRecordsModule } from './modules/dev-records/dev-records.module.js';
 import { MobileAppModule } from './modules/mobile-app/mobile-app.module.js';
 import { ProfileModule } from './modules/profile/profile.module.js';
+import { RecordsModule } from './modules/records/records.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { ProfileModule } from './modules/profile/profile.module.js';
     DevRecordsModule,
     MobileAppModule,
     ProfileModule,
+    RecordsModule,
   ],
 })
 export class AppModule {}

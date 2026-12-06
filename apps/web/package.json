@@ -8,7 +8,7 @@
     "start": "next start --port 3000",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --test src/features/dorm-viewer/model/view-config.test.mjs src/features/auth/model/session-activity.test.mjs src/entities/sleep/model/sleep-time.test.mjs src/features/record-activity/model/stretch-progress.test.mjs src/features/record-activity/model/meditation-player.test.mjs src/entities/meal/model/catalog-search.test.mjs src/features/record-meal/model/meal-draft.test.mjs src/shared/lib/day-refetch.test.mjs src/features/onboarding/model/onboarding-draft.test.mjs src/features/room-viewer/model/room-config.test.mjs"
+    "test": "node --test src/features/dorm-viewer/model/view-config.test.mjs src/features/auth/model/session-activity.test.mjs src/entities/sleep/model/sleep-time.test.mjs src/features/record-activity/model/stretch-progress.test.mjs src/features/record-activity/model/meditation-player.test.mjs src/entities/meal/model/catalog-search.test.mjs src/features/record-meal/model/meal-draft.test.mjs src/shared/lib/day-refetch.test.mjs src/features/onboarding/model/onboarding-draft.test.mjs src/features/room-viewer/model/room-config.test.mjs src/entities/profile/model/profile-goals.test.mjs src/entities/record-overview/model/heatmap.test.mjs src/widgets/record-graph/model/graph-summary.test.mjs"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",

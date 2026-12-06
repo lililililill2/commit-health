@@ -1,21 +1,10 @@
 import type { AgeGroup, Avatar, ProfileGoals } from '@/entities/profile';
 
-export type GoalField = Exclude<keyof ProfileGoals, 'dailyRecordTarget'>;
-
 export interface OnboardingDraft extends ProfileGoals {
   nickname: string;
   ageGroup: AgeGroup | null;
   avatar: Avatar;
 }
-
-/** Stepper limits; they match the server validation in the profile module. */
-export const GOAL_LIMITS: Record<GoalField, { min: number; max: number; step: number }> = {
-  sleepGoalMinutes: { min: 240, max: 720, step: 30 },
-  caffeineLimitMg: { min: 0, max: 1000, step: 25 },
-  stretchingPerWeek: { min: 0, max: 7, step: 1 },
-  meditationPerWeek: { min: 0, max: 7, step: 1 },
-  stepsGoal: { min: 1_000, max: 30_000, step: 500 },
-};
 
 export const DEFAULT_GOALS: ProfileGoals = {
   dailyRecordTarget: 4,
@@ -25,12 +14,6 @@ export const DEFAULT_GOALS: ProfileGoals = {
   meditationPerWeek: 3,
   stepsGoal: 8_000,
 };
-
-/** Moves a goal one step up or down, staying inside its limits. */
-export function stepGoal(field: GoalField, value: number, direction: 1 | -1) {
-  const { min, max, step } = GOAL_LIMITS[field];
-  return Math.min(max, Math.max(min, value + direction * step));
-}
 
 export const ONBOARDING_STEPS = 6;
 
