@@ -40,7 +40,6 @@ function RoomScene({
   const { scene } = useGLTF(ROOM_MODEL_URL);
   const gl = useThree((state) => state.gl);
   const camera = useThree((state) => state.camera);
-  const scene3d = useThree((state) => state.scene);
   const size = useThree((state) => state.size);
   const controls = useThree((state) => state.controls) as unknown as {
     target: Vector3;
@@ -55,12 +54,12 @@ function RoomScene({
     runtime.attachRoom(scene);
     onReady();
   }, [runtime, scene, onReady]);
-  useEffect(() => runtime.setupComposer(gl, scene3d, camera), [runtime, gl, scene3d, camera]);
+  useEffect(() => runtime.setRenderer(gl), [runtime, gl]);
   useEffect(() => runtime.setControls(controls), [runtime, controls]);
   useEffect(() => runtime.focus(focused, camera as PerspectiveCamera), [runtime, focused, camera]);
   useEffect(
-    () => runtime.resize(size.width, size.height, camera, gl.getPixelRatio()),
-    [runtime, camera, gl, size.width, size.height],
+    () => runtime.resize(size.width, size.height, camera),
+    [runtime, camera, size.width, size.height],
   );
   useEffect(() => {
     let active = true;
@@ -84,10 +83,10 @@ function RoomScene({
     };
   }, [runtime, character]);
 
-  // Priority 1: the runtime renders through its outline composer instead of R3F's render.
+  // Runs before R3F renders the frame, so the camera and walls are already updated.
   useFrame((state, delta) => {
-    runtime.frame(state.camera, state.clock.elapsedTime, delta, statuses, reducedMotion);
-  }, 1);
+    runtime.frame(state.camera, delta, statuses, reducedMotion);
+  });
 
   const hitKey = (event: ThreeEvent<PointerEvent | MouseEvent>) => {
     const hit = event.intersections.find((intersection) => isShown(intersection.object));
@@ -150,7 +149,7 @@ class RoomErrorBoundary extends Component<
 
 const POLAR = Math.acos(ROOM_CAMERA.direction[1] / Math.hypot(...ROOM_CAMERA.direction));
 
-/** The 3D room: glowing objects for today's records; hover shows a tooltip, click selects. */
+/** The 3D room: an object for each of today's records; hover shows a tooltip, click selects. */
 export function RoomViewer({
   focused = null,
   onFocusAmount,
@@ -201,17 +200,16 @@ export function RoomViewer({
         <Canvas
           shadows
           flat
-          // Capped: on high-DPI screens the outline passes cost grows with every pixel.
+          // Capped: on high-DPI screens every extra pixel costs fill rate.
           dpr={[1, 1.5]}
-          // The outline composer renders off-screen, so canvas MSAA would only cost memory.
-          gl={{ alpha: true, antialias: false }}
+          gl={{ alpha: true, antialias: true }}
           camera={{
             fov: ROOM_CAMERA.fov,
             near: 0.5,
             far: 300,
             position: [...ROOM_CAMERA.direction],
           }}
-          aria-label="내 방. 드래그해서 돌리고, 빛나는 물건을 누르면 기록해요."
+          aria-label="내 방. 드래그해서 돌리고, 이름표가 붙은 물건을 누르면 기록해요."
         >
           <Suspense fallback={null}>
             <RoomScene

@@ -126,7 +126,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         {today.format(new Date())}
       </p>
       <p className="pointer-events-none absolute inset-x-0 bottom-12 text-center text-[13px] text-[#55656f]">
-        드래그해서 방을 돌려 보세요 · 빛나는 물건을 누르면 기록해요
+        드래그해서 방을 돌려 보세요 · 이름표가 붙은 물건을 누르면 기록해요
       </p>
       {panel && (
         <RecordPanel
