@@ -4,13 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
-import {
-  AGE_GROUP_LABEL,
-  AvatarPreview,
-  daysTogether,
-  useProfile,
-  type Profile,
-} from '@/entities/profile';
+import { AGE_GROUP_LABEL, daysTogether, useProfile, type Profile } from '@/entities/profile';
 import {
   DAILY_RECORD_KINDS,
   RecordHeatmap,
@@ -21,7 +15,7 @@ import {
 } from '@/entities/record-overview';
 import { useSession } from '@/entities/session';
 import { formatSleepDuration } from '@/entities/sleep';
-import { GoalChip, NicknameButton } from '@/features/edit-profile';
+import { CharacterButton, GoalChip, NicknameButton } from '@/features/edit-profile';
 import { cn } from '@/shared/lib';
 import { RECORD_META, RecordGraph } from '@/widgets/record-graph';
 
@@ -52,9 +46,7 @@ function ProfileCard({ userId, profile }: { userId: string; profile: Profile }) 
       className={`${surface} flex flex-wrap items-center gap-x-8 gap-y-6 p-7`}
     >
       <div className="flex min-w-60 items-center gap-5">
-        <div className="size-[84px] shrink-0 overflow-hidden rounded-full bg-[#d4e8ed]">
-          <AvatarPreview avatar={profile.avatar} label={`${profile.nickname}님의 캐릭터`} />
-        </div>
+        <CharacterButton userId={userId} profile={profile} />
         <div className="space-y-1">
           <div className="flex items-center gap-1">
             <h1 id="my-page-title" className="text-[22px] font-bold">

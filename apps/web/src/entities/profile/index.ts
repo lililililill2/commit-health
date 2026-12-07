@@ -32,3 +32,4 @@ export {
 } from './model/profile-goals';
 export type { GoalField } from './model/profile-goals';
 export { AvatarPreview } from './ui/avatar-preview';
+export { CharacterEditor } from './ui/character-editor';

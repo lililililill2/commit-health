@@ -3,22 +3,22 @@
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 
+import { cn } from '@/shared/lib';
+
+import { loadAvatarAssets } from '../model/avatar-builder';
 import {
   AVATAR_OPTIONS,
-  AvatarPreview,
   BOTTOM_PALETTE,
   HAIR_PALETTE,
   SKIN_PALETTE,
   TOP_PALETTE,
-  loadAvatarAssets,
   randomAvatar,
-  renderAvatarThumbnails,
   withBody,
   type Avatar,
-  type AvatarThumbnails,
   type PaletteCell,
-} from '@/entities/profile';
-import { cn } from '@/shared/lib';
+} from '../model/avatar-options';
+import { renderAvatarThumbnails, type AvatarThumbnails } from '../model/avatar-thumbnails';
+import { AvatarPreview } from './avatar-preview';
 
 type Tab =
   | {
