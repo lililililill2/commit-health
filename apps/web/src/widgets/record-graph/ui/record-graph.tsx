@@ -196,7 +196,7 @@ export function RecordGraph({
   return (
     <section
       aria-labelledby="record-graph-title"
-      className="rounded-[28px] bg-white p-8 shadow-[0_8px_24px_rgb(31_51_71/0.06)]"
+      className="rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgb(31_51_71/0.06)] sm:p-8"
     >
       <div className="flex flex-wrap items-start justify-between gap-5">
         <div className="min-w-36">
@@ -208,7 +208,7 @@ export function RecordGraph({
         </div>
         {!empty && (
           <>
-            <div className="flex animate-fade-in items-center gap-3.5 rounded-2xl border border-[#cfe5ec] bg-[#f3f9fb] py-3 pr-5 pl-3.5 [animation-delay:200ms]">
+            <div className="flex w-full animate-fade-in items-center gap-3.5 rounded-2xl sm:w-auto border border-[#cfe5ec] bg-[#f3f9fb] py-3 pr-5 pl-3.5 [animation-delay:200ms]">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[linear-gradient(160deg,#6cc3d6,#3a7fab)] shadow-[0_4px_10px_rgb(58_127_171/0.3)]">
                 <svg
                   viewBox="0 0 24 24"
@@ -225,14 +225,16 @@ export function RecordGraph({
                 )}
               </div>
             </div>
-            <dl className="flex gap-2.5">
+            <dl className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:gap-2.5">
               {summary.stats.map((stat) => (
                 <div
                   key={stat.label}
-                  className="rounded-[14px] bg-[#f2f7f8] px-4 py-2.5 text-right transition hover:bg-[#e8f1f4]"
+                  className="rounded-[14px] bg-[#f2f7f8] px-2.5 py-2.5 text-right transition hover:bg-[#e8f1f4] sm:px-4"
                 >
                   <dt className="text-xs text-[#55656f]">{stat.label}</dt>
-                  <dd className="text-lg font-bold">{stat.value}</dd>
+                  <dd className="text-[15px] font-bold whitespace-nowrap sm:text-lg">
+                    {stat.value}
+                  </dd>
                 </div>
               ))}
             </dl>

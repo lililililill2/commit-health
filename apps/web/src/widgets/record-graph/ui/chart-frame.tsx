@@ -33,7 +33,7 @@ export function ChartFrame({
   overlay?: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[3.5rem_1fr] grid-rows-[1fr_auto] gap-y-3">
+    <div className="grid grid-cols-[2.75rem_1fr] sm:grid-cols-[3.5rem_1fr] grid-rows-[1fr_auto] gap-y-3">
       <div aria-hidden="true" className="relative">
         {ticks.map((tick) => (
           <span
@@ -45,7 +45,7 @@ export function ChartFrame({
           </span>
         ))}
       </div>
-      <div className="relative h-80">
+      <div className="relative h-60 sm:h-80">
         {ticks.map((tick) => (
           <span
             key={tick.label}

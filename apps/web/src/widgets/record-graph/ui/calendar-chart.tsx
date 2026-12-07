@@ -24,14 +24,14 @@ export function CalendarChart({
 
   return (
     <div>
-      <div aria-hidden="true" className="grid grid-cols-7 gap-2.5 pb-3">
+      <div aria-hidden="true" className="grid grid-cols-7 gap-1.5 pb-3 sm:gap-2.5">
         {WEEKDAYS.map((label) => (
           <span key={label} className="text-center text-[13px] text-[#55656f]">
             {label}
           </span>
         ))}
       </div>
-      <ol className="grid grid-cols-7 gap-2.5">
+      <ol className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
         {Array.from({ length: offset }, (_, i) => (
           <li key={`blank-${i}`} aria-hidden="true" />
         ))}
@@ -44,7 +44,7 @@ export function CalendarChart({
             <li
               key={date}
               className={cn(
-                'relative flex h-[52px] animate-cell-pop flex-col justify-center rounded-[14px] px-3 transition duration-200 motion-reduce:animate-none',
+                'relative flex h-[52px] animate-cell-pop flex-col items-center justify-center rounded-xl px-1 transition sm:items-start sm:rounded-[14px] sm:px-3 duration-200 motion-reduce:animate-none',
                 day
                   ? 'bg-[linear-gradient(180deg,#6cc3d6,#3a7fab)] text-white shadow-[0_4px_12px_rgb(58_127_171/0.25)] hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgb(58_127_171/0.3)]'
                   : isToday
@@ -57,16 +57,20 @@ export function CalendarChart({
             >
               <span className="text-[13px] font-bold">{i + 1}</span>
               {day && detail && <span className="text-[11px] text-white/85">{detail(day)}</span>}
-              {!day && isToday && <span className="text-[11px]">오늘 아직</span>}
+              {!day && isToday && (
+                <span className="text-[11px] whitespace-nowrap">
+                  오늘<span className="hidden sm:inline"> 아직</span>
+                </span>
+              )}
               {day && (
                 <span
                   aria-label="완료"
-                  className="absolute top-1/2 right-3 grid size-6 -translate-y-1/2 place-items-center rounded-full bg-white/30"
+                  className="absolute top-1 right-1 grid size-4 place-items-center rounded-full bg-white/30 sm:top-1/2 sm:right-3 sm:size-6 sm:-translate-y-1/2"
                 >
                   <svg
                     viewBox="0 0 24 24"
                     aria-hidden="true"
-                    className="size-3.5 fill-none stroke-white stroke-[3] [stroke-linecap:round] [stroke-linejoin:round]"
+                    className="size-2.5 fill-none stroke-white sm:size-3.5 stroke-[3] [stroke-linecap:round] [stroke-linejoin:round]"
                   >
                     <path d="M5 12.5l4.5 4.5L19 7.5" />
                   </svg>

@@ -174,11 +174,11 @@ export function RecordPanel({
       // Starts off-screen; the stage moves it with the camera's focus timeline.
       style={{ transform: 'translateX(calc(100% + 2rem))' }}
       className={cn(
-        'absolute top-6 right-6 bottom-6 z-10 flex w-[min(520px,calc(100%-3rem))] flex-col rounded-[28px] bg-white text-[#1f2d3a] shadow-[-8px_0_20px_rgb(15_31_46/0.14)] will-change-transform',
+        'absolute top-3 right-3 bottom-3 z-10 flex w-[calc(100%-1.5rem)] flex-col sm:top-6 sm:right-6 sm:bottom-6 sm:w-[min(520px,calc(100%-3rem))] rounded-[28px] bg-white text-[#1f2d3a] shadow-[-8px_0_20px_rgb(15_31_46/0.14)] will-change-transform',
         closing && 'pointer-events-none',
       )}
     >
-      <div className="flex items-center gap-3 px-8 pt-8 pb-5">
+      <div className="flex items-center gap-3 px-5 pt-6 pb-4 sm:px-8 sm:pt-8 sm:pb-5">
         <span className="rounded-xl bg-[#d4e8ed] p-2.5">
           <Image src={ICONS[recordKey]} alt="" width={22} height={22} />
         </span>
@@ -202,7 +202,7 @@ export function RecordPanel({
           <Image src="/room/close.svg" alt="" width={20} height={20} />
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-8 pb-8">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 sm:px-8 sm:pb-8">
         <PanelBody recordKey={recordKey} userId={userId} profile={profile} />
       </div>
     </aside>
