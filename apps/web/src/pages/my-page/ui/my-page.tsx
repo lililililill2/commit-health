@@ -43,7 +43,7 @@ function ProfileCard({ userId, profile }: { userId: string; profile: Profile }) 
   return (
     <section
       aria-labelledby="my-page-title"
-      className={`${surface} flex flex-wrap items-center gap-x-8 gap-y-6 p-7`}
+      className={`${surface} flex flex-wrap items-center gap-x-8 gap-y-6 p-5 sm:p-7`}
     >
       <div className="flex min-w-60 items-center gap-5">
         <CharacterButton userId={userId} profile={profile} />
@@ -61,7 +61,7 @@ function ProfileCard({ userId, profile }: { userId: string; profile: Profile }) 
         </div>
       </div>
       <div aria-hidden="true" className="hidden h-24 w-px bg-[#e3ecee] lg:block" />
-      <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4 lg:w-auto lg:min-w-0 lg:flex-1">
         <GoalChip goal="dailyRecordTarget" userId={userId} profile={profile} />
         <GoalChip goal="sleepGoalMinutes" userId={userId} profile={profile} />
         <GoalChip goal="caffeineLimitMg" userId={userId} profile={profile} />
@@ -75,7 +75,7 @@ function HeatmapCard({ userId }: { userId: string }) {
   const overview = useRecordOverview(userId);
   const data = overview.data;
   return (
-    <section aria-labelledby="heatmap-title" className={`${surface} p-7`}>
+    <section aria-labelledby="heatmap-title" className={`${surface} p-5 sm:p-7`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-baseline gap-3">
           <h2 id="heatmap-title" className="text-lg font-bold">
@@ -151,7 +151,7 @@ function RecordCard({
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        'group relative flex h-[228px] w-full cursor-pointer flex-col px-6 pt-8 pb-6 text-left transition-transform duration-300',
+        'group relative flex h-[184px] w-full cursor-pointer flex-col px-5 pt-7 pb-5 text-left transition-transform duration-300 lg:h-[228px] lg:px-6 lg:pt-8 lg:pb-6',
         ease,
         selected ? '-translate-y-1' : 'hover:-translate-y-1.5',
         'focus-visible:outline-none [&:focus-visible>span:first-child]:ring-2 [&:focus-visible>span:first-child]:ring-[#397ea9]',
@@ -302,9 +302,10 @@ export function MyPage() {
               </div>
             </div>
           </div>
-          <ul className="mt-4 grid grid-cols-7 gap-3">
+          {/* Narrow screens scroll the cards sideways; the page padding is bled so they reach the edge. */}
+          <ul className="-mx-6 mt-2 flex snap-x scroll-px-6 gap-3 overflow-x-auto px-6 pt-2 pb-4 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-7 lg:overflow-visible lg:px-0 lg:pb-0">
             {DAILY_RECORD_KINDS.map((kind, index) => (
-              <li key={kind}>
+              <li key={kind} className="w-[150px] shrink-0 snap-start lg:w-auto">
                 <RecordCard
                   kind={kind}
                   value={
@@ -327,7 +328,10 @@ export function MyPage() {
           </ul>
           {selected && (
             // Keyed by record so switching cards replays the rise and the chart animations.
-            <div key={selected} className="mt-6 animate-graph-rise motion-reduce:animate-none">
+            <div
+              key={selected}
+              className="mt-4 animate-graph-rise lg:mt-6 motion-reduce:animate-none"
+            >
               <RecordGraph kind={selected} userId={userId} goals={profile.data.goals} />
             </div>
           )}

@@ -88,7 +88,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         />
       </div>
 
-      <div className="pointer-events-none absolute top-7 left-8 flex flex-col items-start gap-5">
+      <div className="pointer-events-none absolute top-5 left-5 flex flex-col items-start gap-4 sm:top-7 sm:left-8 sm:gap-5">
         <Link
           href="/records"
           className={`${chipClass} pointer-events-auto flex items-center gap-3 rounded-full py-2.5 pr-4.5 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
@@ -121,11 +121,11 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
 
       <p
         hidden={panel !== null}
-        className={`${chipClass} pointer-events-none absolute top-8 right-8 rounded-full px-4.5 py-3 text-sm font-medium`}
+        className={`${chipClass} pointer-events-none absolute top-8 right-8 hidden rounded-full sm:block px-4.5 py-3 text-sm font-medium`}
       >
         {today.format(new Date())}
       </p>
-      <p className="pointer-events-none absolute inset-x-0 bottom-12 text-center text-[13px] text-[#55656f]">
+      <p className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center sm:bottom-12 text-[13px] text-[#55656f]">
         드래그해서 방을 돌려 보세요 · 이름표가 붙은 물건을 누르면 기록해요
       </p>
       {panel && (
