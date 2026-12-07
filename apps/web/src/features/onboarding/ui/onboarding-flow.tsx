@@ -9,6 +9,7 @@ import {
   AGE_GROUP_LABEL,
   AvatarPreview,
   CAFFEINE_BASIS,
+  CharacterEditor,
   DAILY_TARGETS,
   DEFAULT_AVATAR,
   DEFAULT_CAFFEINE_LIMIT,
@@ -30,7 +31,6 @@ import {
   writeStoredDraft,
   type OnboardingDraft,
 } from '../model/onboarding-draft';
-import { CharacterEditor } from './character-editor';
 import { ChoiceCard, OnboardingFrame, primaryButtonClass } from './onboarding-frame';
 
 const STEP = { welcome: 0, nickname: 1, age: 2, daily: 3, goals: 4, character: 5, confirm: 6 };
@@ -337,7 +337,7 @@ export function OnboardingFlow({ userId }: { userId: string }) {
         wide
         onBack={back}
         title="나만의 캐릭터를 만들어요"
-        description="마음에 드는 모습으로 꾸며 보세요. 나중에 설정에서 다시 바꿀 수 있어요."
+        description="마음에 드는 모습으로 꾸며 보세요. 나중에 마이페이지에서 다시 바꿀 수 있어요."
         footer={
           <button type="button" className={primaryButtonClass} onClick={next}>
             다음
