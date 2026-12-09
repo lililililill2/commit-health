@@ -26,12 +26,12 @@ const koreanTime = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23',
 });
 
-const panel = 'rounded-xl border border-white/20 bg-white/5 p-5 sm:p-6';
+const panel = 'rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-5 sm:p-6';
 const field =
-  'min-h-11 w-full rounded-lg border border-white/25 bg-[#171717] px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-sky-300';
+  'min-h-11 w-full rounded-lg border border-[#d9e3e6] bg-[#171717] px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-[#397ea9]';
 const button =
-  'min-h-11 cursor-pointer rounded-lg border border-white/25 px-4 py-2 text-sm hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-sky-300 disabled:cursor-default disabled:opacity-50';
-const selected = 'border-sky-300 bg-sky-300/10';
+  'min-h-11 cursor-pointer rounded-lg border border-[#d9e3e6] px-4 py-2 text-sm hover:bg-[#e8f0f2] focus-visible:outline-2 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:opacity-50';
+const selected = 'border-[#397ea9] bg-[#397ea9]/10';
 const maxQuantity = 10;
 
 function drinkSearch(value: string) {
@@ -132,18 +132,18 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
   return (
     <div className="mt-8 max-w-3xl space-y-5">
       <section className={panel} aria-labelledby="caffeine-total-heading">
-        <h2 id="caffeine-total-heading" className="text-sm text-white/70">
+        <h2 id="caffeine-total-heading" className="text-sm text-[#4a5f69]">
           오늘 마신 카페인
         </h2>
         <p aria-live="polite" className="mt-2 text-3xl font-medium tabular-nums">
           {formatCaffeineMg(day.totalMg)}
         </p>
-        <p className="mt-2 text-sm text-white/60">{day.recordDate} · 한국 시간</p>
+        <p className="mt-2 text-sm text-[#4a5f69]">{day.recordDate} · 한국 시간</p>
         {day.caffeineFree ? (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#d9e3e6] pt-4">
             <p className="text-sm">
               오늘은 카페인을 마시지 않았어요.
-              <span className="mt-1 block text-xs text-white/60">
+              <span className="mt-1 block text-xs text-[#4a5f69]">
                 음료를 기록하면 이 표시는 사라져요.
               </span>
             </p>
@@ -158,7 +158,7 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
           </div>
         ) : (
           !day.records.length && (
-            <div className="mt-4 border-t border-white/15 pt-4">
+            <div className="mt-4 border-t border-[#d9e3e6] pt-4">
               <button
                 type="button"
                 disabled={change.isPending}
@@ -171,7 +171,7 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
           )
         )}
         {freeChange && change.isError && (
-          <p role="alert" className="mt-3 text-sm text-red-300">
+          <p role="alert" className="mt-3 text-sm text-[#9a3324]">
             {caffeineSaveError(change.error)}
           </p>
         )}
@@ -215,11 +215,11 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
                 onChange={(event) => setSearch(event.target.value)}
               />
               {catalog.isPending ? (
-                <p role="status" className="text-sm text-white/60">
+                <p role="status" className="text-sm text-[#4a5f69]">
                   제품 목록을 불러오는 중…
                 </p>
               ) : catalog.isError && !catalog.data ? (
-                <p role="alert" className="text-sm text-red-300">
+                <p role="alert" className="text-sm text-[#9a3324]">
                   제품 목록을 불러오지 못했어요. 직접 입력하거나{' '}
                   <button
                     type="button"
@@ -237,18 +237,18 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
                   onSelect={selectProduct}
                 />
               ) : (
-                <p className="text-sm text-white/60">
+                <p className="text-sm text-[#4a5f69]">
                   검색 결과가 없어요. 직접 입력으로 추가할 수 있어요.
                 </p>
               )}
               {product && (
-                <div className="space-y-3 rounded-xl border border-sky-300/30 bg-sky-300/5 p-4 text-sm">
+                <div className="space-y-3 rounded-xl border border-[#397ea9]/30 bg-[#397ea9]/5 p-4 text-sm">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="font-medium">
                         {product.brand} {product.name}
                       </p>
-                      <p className="mt-1 text-xs text-white/65">
+                      <p className="mt-1 text-xs text-[#4a5f69]">
                         {product.servingLabel}당 {formatCaffeineMg(product.caffeineMg)}
                       </p>
                     </div>
@@ -276,24 +276,24 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
                       </div>
                     )}
                   </div>
-                  <p className="flex flex-wrap items-baseline justify-between gap-2 border-t border-white/15 pt-3">
-                    <span className="text-white/70">
+                  <p className="flex flex-wrap items-baseline justify-between gap-2 border-t border-[#d9e3e6] pt-3">
+                    <span className="text-[#4a5f69]">
                       {editId ? '카페인 함량' : '추가할 카페인'}
                     </span>
                     <span
                       aria-live="polite"
-                      className="text-xl font-semibold text-sky-200 tabular-nums"
+                      className="text-xl font-semibold text-[#2f6c92] tabular-nums"
                     >
                       {formatCaffeineMg(product.caffeineMg * saveQuantity)}
                     </span>
                   </p>
-                  <p className="text-xs text-white/65">
+                  <p className="text-xs text-[#4a5f69]">
                     용량이나 샷을 바꿨다면 직접 입력해 주세요.{' '}
                     <a
                       href={product.sourceUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-sky-300 underline"
+                      className="text-[#2f6c92] underline"
                     >
                       공식 출처 보기<span className="sr-only"> (새 탭)</span>
                     </a>
@@ -328,7 +328,7 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
                   onChange={(event) => setMg(event.target.value)}
                 />
               </label>
-              <p className="text-xs text-white/60 sm:col-span-2">
+              <p className="text-xs text-[#4a5f69] sm:col-span-2">
                 포장지에 적힌 함량을 참고해서 실제 마신 양에 해당하는 mg을 입력해 주세요.
               </p>
             </div>
@@ -363,12 +363,12 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
           </div>
         </fieldset>
         {!freeChange && change.isError && (
-          <p role="alert" className="mt-3 text-sm text-red-300">
+          <p role="alert" className="mt-3 text-sm text-[#9a3324]">
             {caffeineSaveError(change.error)}
           </p>
         )}
         {!freeChange && change.isSuccess && (
-          <p role="status" className="mt-3 text-sm text-emerald-300">
+          <p role="status" className="mt-3 text-sm text-[#2f7d57]">
             {change.variables?.kind === 'remove'
               ? '음료 기록을 삭제했어요.'
               : change.variables?.kind === 'save' && change.variables.quantity > 1
@@ -382,11 +382,11 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
         <h2 id="caffeine-records-heading" className="text-lg font-medium">
           오늘의 음료 기록
         </h2>
-        <p className="mt-2 text-sm text-white/60">
+        <p className="mt-2 text-sm text-[#4a5f69]">
           한국 시간 자정까지 수정하거나 삭제할 수 있어요.
         </p>
         {day.records.length ? (
-          <ul className="mt-3 divide-y divide-white/15">
+          <ul className="mt-3 divide-y divide-[#d9e3e6]">
             {day.records.map((record) => (
               <li
                 key={record.id}
@@ -396,7 +396,9 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
                   <p className="break-words">
                     {record.drinkName} · {formatCaffeineMg(record.caffeineMg)}
                   </p>
-                  <p className="mt-1 text-sm text-white/60">{record.servingLabel ?? '직접 입력'}</p>
+                  <p className="mt-1 text-sm text-[#4a5f69]">
+                    {record.servingLabel ?? '직접 입력'}
+                  </p>
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -411,7 +413,7 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
                   <button
                     type="button"
                     disabled={change.isPending}
-                    className={cn(button, 'text-red-300')}
+                    className={cn(button, 'text-[#9a3324]')}
                     aria-label={`${record.drinkName} 기록 삭제`}
                     onClick={() => remove(record)}
                   >
@@ -422,7 +424,7 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
             ))}
           </ul>
         ) : (
-          <p className="mt-4 text-sm text-white/60">아직 오늘 기록한 음료가 없어요.</p>
+          <p className="mt-4 text-sm text-[#4a5f69]">아직 오늘 기록한 음료가 없어요.</p>
         )}
       </section>
     </div>
@@ -435,14 +437,14 @@ export function CaffeineRecordForm() {
   const today = useTodayCaffeine(userId);
   if (today.isPending || !userId) {
     return (
-      <p role="status" className="mt-8 text-sm text-white/60">
+      <p role="status" className="mt-8 text-sm text-[#4a5f69]">
         오늘 기록을 불러오는 중…
       </p>
     );
   }
   if (!today.data) {
     return (
-      <p role="alert" className="mt-8 text-sm text-red-300">
+      <p role="alert" className="mt-8 text-sm text-[#9a3324]">
         오늘 기록을 불러오지 못했어요.{' '}
         <button type="button" className="underline" onClick={() => void today.refetch()}>
           다시 시도

@@ -129,7 +129,7 @@ export function MealEditor({
 
   return (
     <section
-      className="space-y-4 rounded-xl border border-white/20 bg-white/5 p-5 sm:p-6"
+      className="space-y-4 rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-5 sm:p-6"
       aria-labelledby="meal-editor-title"
     >
       <h4 id="meal-editor-title" className="font-medium">
@@ -207,7 +207,7 @@ export function MealEditor({
             {catalog.data &&
               groups.length === 1 &&
               (groups[0].matches.length > 0 ? (
-                <ul className="max-h-48 divide-y divide-white/10 overflow-y-auto">
+                <ul className="max-h-48 divide-y divide-[#d9e3e6] overflow-y-auto">
                   {groups[0].matches.map((food) => (
                     <li key={food.id} className="flex items-center justify-between gap-2 py-1">
                       <p className="min-w-0 break-words text-sm">
@@ -362,7 +362,7 @@ export function MealEditor({
           </form>
         )}
 
-        <div className="border-t border-white/15 pt-3">
+        <div className="border-t border-[#d9e3e6] pt-3">
           {school && (
             <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
@@ -382,7 +382,7 @@ export function MealEditor({
             담은 음식 <span className={mealMuted}>{items.length}/40</span>
           </h3>
           {items.length ? (
-            <ul className="max-h-[min(34dvh,16rem)] divide-y divide-white/10 overflow-y-auto pr-1">
+            <ul className="max-h-[min(34dvh,16rem)] divide-y divide-[#d9e3e6] overflow-y-auto pr-1">
               {items.map((item, index) => (
                 <li key={item.key} className="space-y-1 py-2">
                   <div className="flex items-center justify-between gap-3">
@@ -458,7 +458,7 @@ export function MealEditor({
             kcal는 0~10,000 사이 숫자로 입력해 주세요.
           </p>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#d9e3e6] pt-3">
           <p className="text-sm font-medium" aria-live="polite">
             {calculated.length
               ? `합계 약 ${total} kcal (${calculated.length}/${items.length}개)`

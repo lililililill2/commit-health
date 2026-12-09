@@ -35,12 +35,12 @@ export function LogoutButton() {
         type="button"
         disabled={logout.isPending}
         onClick={() => logout.mutate()}
-        className="inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-white/30 px-5 py-3 text-sm font-medium transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-wait disabled:opacity-50"
+        className="inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-[#d9e3e6] px-5 py-3 text-sm font-medium transition-colors hover:bg-[#e8f0f2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] disabled:cursor-wait disabled:opacity-50"
       >
         {logout.isPending ? '로그아웃 중…' : '로그아웃'}
       </button>
       {logout.isError && (
-        <p role="alert" className="text-sm text-red-400">
+        <p role="alert" className="text-sm text-[#9a3324]">
           로그아웃에 실패했습니다. 다시 시도해 주세요.
         </p>
       )}

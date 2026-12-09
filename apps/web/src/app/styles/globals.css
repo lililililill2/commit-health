@@ -14,6 +14,70 @@
       transform: translate3d(0, -62.5vw, 0);
     }
   }
+
+  /* My page graphs: the panel rises from below, bars grow, the line draws, days pop in. */
+  --animate-graph-rise: graph-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-bar-grow: bar-grow 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-line-draw: line-draw 1.1s cubic-bezier(0.65, 0, 0.35, 1) both;
+  --animate-fade-in: fade-in 0.6s ease-out both;
+  --animate-cell-pop: cell-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+
+  @keyframes graph-rise {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 48px, 0);
+    }
+  }
+  @keyframes bar-grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  /* Reveals left to right with a clip, so it works with non-scaling strokes. */
+  @keyframes line-draw {
+    from {
+      clip-path: inset(-8px 100% -8px -8px);
+    }
+    to {
+      clip-path: inset(-8px);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes cell-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.85);
+    }
+  }
+
+  /* Condition slider at 100: a light sweeps the bar and small stars twinkle. */
+  --animate-bar-shine: bar-shine 1.8s ease-in-out infinite;
+  --animate-twinkle: twinkle 1.4s ease-in-out infinite both;
+
+  @keyframes bar-shine {
+    from {
+      transform: translateX(-100%);
+    }
+    60%,
+    to {
+      transform: translateX(250%);
+    }
+  }
+  @keyframes twinkle {
+    0%,
+    100% {
+      opacity: 0;
+      transform: scale(0.4) rotate(0deg);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1) rotate(45deg);
+    }
+  }
 }
 
 @layer base {
@@ -23,4 +87,53 @@
     color: var(--color-slate-900);
     font-family: var(--font-sans);
   }
+}
+
+/* Solid cards that sit on the translucent record panel, so they stay apart from the glass. */
+@utility panel-card {
+  border-radius: 1rem;
+  background-color: rgb(255 255 255 / 0.92);
+  box-shadow:
+    0 1px 2px rgb(15 31 46 / 0.06),
+    0 4px 14px rgb(15 31 46 / 0.08);
+}
+
+/* Condition score slider: the coloured bar is drawn underneath, so the native track stays clear
+   and only the thumb shows on top of it. */
+.condition-range {
+  appearance: none;
+  background: transparent;
+}
+.condition-range::-webkit-slider-runnable-track {
+  height: 12px;
+  background: transparent;
+}
+.condition-range::-moz-range-track {
+  height: 12px;
+  background: transparent;
+}
+.condition-range::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  margin-top: -6px;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #397ea9;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(15 31 46 / 0.25);
+}
+.condition-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #397ea9;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(15 31 46 / 0.25);
+}
+.condition-range:focus-visible {
+  outline: 2px solid #397ea9;
+  outline-offset: 4px;
+  border-radius: 999px;
 }

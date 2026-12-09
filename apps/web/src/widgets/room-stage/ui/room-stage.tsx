@@ -1,0 +1,233 @@
+'use client';
+
+import Image from 'next/image';
+import Link from 'next/link';
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+
+import { useTodayActivity } from '@/entities/activity';
+import { useAppDevice, useTodayAppMetrics } from '@/entities/app-device';
+import { useTodayCaffeine } from '@/entities/caffeine';
+import { useTodayMealProgress } from '@/entities/meal';
+import type { Profile } from '@/entities/profile';
+import { useTodaySleep } from '@/entities/sleep';
+import {
+  hasSeenTutorial,
+  markTutorialSeen,
+  ROTATE_GOAL,
+  saveTutorialStep,
+  savedTutorialStep,
+  TutorialDialogue,
+  tutorialSteps,
+} from '@/features/room-tutorial';
+import {
+  ROOM_ITEMS,
+  RoomViewer,
+  type RoomItemKey,
+  type RoomItemStatus,
+} from '@/features/room-viewer';
+
+import { RecordPanel } from './record-panel';
+
+const MENU = [
+  { href: '/records', label: '마이페이지', icon: '/room/menu-user.svg' },
+  { href: '/achievements', label: '업적', icon: '/room/menu-star.svg' },
+  { href: '/settings', label: '설정', icon: '/room/menu-cog.svg' },
+];
+
+const chipClass = 'bg-white shadow-[0_8px_12px_rgb(31_51_71/0.1)]';
+const today = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  month: 'long',
+  day: 'numeric',
+  weekday: 'long',
+});
+
+const status = (loaded: boolean, done: boolean): RoomItemStatus =>
+  loaded ? (done ? 'done' : 'todo') : 'unknown';
+
+const noSubscribe = () => () => undefined;
+
+/** Order the character looks for a missing record to point at. */
+const POINT_ORDER: RoomItemKey[] = [
+  'caffeine',
+  'meal',
+  'sleep',
+  'condition',
+  'stretch',
+  'meditate',
+];
+
+/** Main screen: the 3D room with today's progress and the text menu beside it. */
+export function RoomStage({ userId, profile }: { userId: string; profile: Profile }) {
+  const [panel, setPanel] = useState<{ key: RoomItemKey; closing: boolean } | null>(null);
+  const closePanel = useCallback(
+    () => setPanel((current) => current && { ...current, closing: true }),
+    [],
+  );
+  const panelRef = useRef<HTMLElement>(null);
+  // The camera's focus timeline also slides the panel, so both move as one.
+  const slidePanel = useCallback((amount: number) => {
+    const element = panelRef.current;
+    if (element) element.style.transform = `translateX(calc((100% + 2rem) * ${1 - amount}))`;
+    if (amount <= 0) setPanel((current) => (current?.closing ? null : current));
+  }, []);
+  const openRecord = panel && !panel.closing ? panel.key : null;
+  // First visit: the user's character explains the room. Stored per browser, so the
+  // server never sees it; `?tutorial` shows it again (handy for demos).
+  const seen = useSyncExternalStore(
+    noSubscribe,
+    () =>
+      hasSeenTutorial(window.localStorage, userId) &&
+      !new URLSearchParams(window.location.search).has('tutorial'),
+    () => true,
+  );
+  // Leaving for another page mid-tutorial resumes at the same line on return.
+  const savedStep = useSyncExternalStore(
+    noSubscribe,
+    () => savedTutorialStep(window.localStorage, userId),
+    () => 0,
+  );
+  const [movedStep, setMovedStep] = useState<number | null>(null);
+  const [tutorialDone, setTutorialDone] = useState(false);
+  const turned = useRef(0);
+  const tutorialActive = !seen && !tutorialDone;
+  const finishTutorial = useCallback(() => {
+    markTutorialSeen(window.localStorage, userId);
+    setTutorialDone(true);
+  }, [userId]);
+  const sleep = useTodaySleep(userId);
+  const caffeine = useTodayCaffeine(userId);
+  const meals = useTodayMealProgress(userId);
+  const activity = useTodayActivity(userId);
+  const device = useAppDevice(userId);
+  const steps = useTodayAppMetrics(userId, Boolean(device.data));
+
+  const statuses: Partial<Record<RoomItemKey, RoomItemStatus>> = {
+    sleep: status(Boolean(sleep.data), Boolean(sleep.data?.record)),
+    caffeine: status(
+      Boolean(caffeine.data),
+      Boolean(caffeine.data?.records.length || caffeine.data?.caffeineFree),
+    ),
+    meal: status(Boolean(meals.data), Boolean(meals.data?.mainMeals)),
+    meditate: status(Boolean(activity.data), Boolean(activity.data?.meditation.count)),
+    stretch: status(Boolean(activity.data), Boolean(activity.data?.stretching.count)),
+    condition: status(Boolean(activity.data), Boolean(activity.data?.condition)),
+    // Steps come from the phone; without a linked phone the shoes invite the user to connect one.
+    steps: device.data === null ? 'todo' : status(Boolean(steps.data), steps.data?.steps != null),
+  };
+  const doneToday = (
+    ['sleep', 'caffeine', 'meal', 'meditate', 'stretch', 'condition'] as const
+  ).filter((key) => statuses[key] === 'done').length;
+
+  const pointAt = POINT_ORDER.find((key) => statuses[key] === 'todo') ?? null;
+  const lines = tutorialSteps({
+    target: profile.goals.dailyRecordTarget,
+    firstTodo: pointAt && { key: pointAt, ...ROOM_ITEMS[pointAt] },
+  });
+  const tutorialStep = Math.min(movedStep ?? savedStep, lines.length - 1);
+  const step = tutorialActive ? lines[tutorialStep] : undefined;
+  const nextStep = () => {
+    turned.current = 0;
+    if (tutorialStep + 1 >= lines.length) return finishTutorial();
+    saveTutorialStep(window.localStorage, userId, tutorialStep + 1);
+    setMovedStep(tutorialStep + 1);
+  };
+
+  return (
+    <main
+      aria-labelledby="room-heading"
+      className="relative h-dvh overflow-hidden bg-[radial-gradient(ellipse_720px_450px_at_50%_48%,rgb(255_255_255/0.55),transparent),linear-gradient(180deg,#f8fbfa,#dcebee)] text-[#1f2d3a]"
+    >
+      <h1 id="room-heading" className="sr-only">
+        {profile.nickname}님의 방
+      </h1>
+      <div className="absolute inset-0">
+        <RoomViewer
+          focused={openRecord ?? step?.focus ?? null}
+          onFocusAmount={slidePanel}
+          statuses={statuses}
+          avatar={profile.avatar}
+          onRotate={(radians) => {
+            // A real drag, not a click: the room has to turn a fair way before moving on.
+            if (step?.waitFor !== 'rotate') return;
+            turned.current += radians;
+            if (turned.current >= ROTATE_GOAL) nextStep();
+          }}
+          onSelect={(key) => {
+            // Until the character asks for it, objects stay shut: opening one while the camera
+            // is held on another object would leave the panel unable to close.
+            if (step && step.waitFor !== 'select') return;
+            // Pressing an object is the last lesson; the send-off waits until the panel closes.
+            if (step?.waitFor === 'select') nextStep();
+            setPanel({ key, closing: false });
+          }}
+        />
+      </div>
+
+      <div className="pointer-events-none absolute top-5 left-5 flex flex-col items-start gap-4 sm:top-7 sm:left-8 sm:gap-5">
+        <Link
+          href="/records"
+          className={`${chipClass} pointer-events-auto flex items-center gap-3 rounded-full py-2.5 pr-4.5 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
+        >
+          <span aria-hidden="true" className="size-11 rounded-full bg-[#d4e8ed]" />
+          <span className="text-[15px] font-bold">{profile.nickname}</span>
+          <span className="flex gap-1 border-l border-[#e3ebed] pl-3 text-[13px]">
+            <span className="text-[#55656f]">오늘</span>
+            <span className="font-bold text-[#1f2e3b]">
+              {doneToday} / {profile.goals.dailyRecordTarget}
+            </span>
+          </span>
+        </Link>
+        <nav aria-label="메뉴" className="pointer-events-auto">
+          <ul className="flex flex-col items-start gap-1.5">
+            {MENU.map((item) => (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  className="flex items-center gap-2.5 rounded-[14px] bg-white/72 py-2.5 pr-4.5 pl-3 text-[15px] font-medium text-[#1f2e3b] shadow-[0_4px_12px_rgb(31_51_71/0.06)] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
+                >
+                  <Image src={item.icon} alt="" width={18} height={18} />
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+
+      <p
+        hidden={panel !== null}
+        className={`${chipClass} pointer-events-none absolute top-8 right-8 hidden rounded-full sm:block px-4.5 py-3 text-sm font-medium`}
+      >
+        {today.format(new Date())}
+      </p>
+      <p
+        hidden={step !== undefined}
+        className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center sm:bottom-12 text-[13px] text-[#55656f]"
+      >
+        드래그해서 방을 돌려 보세요 · 이름표가 붙은 물건을 누르면 기록해요
+      </p>
+      {step && !panel && (
+        <TutorialDialogue
+          name={profile.nickname}
+          avatar={profile.avatar}
+          step={step}
+          index={tutorialStep}
+          total={lines.length}
+          onNext={nextStep}
+          onSkip={finishTutorial}
+        />
+      )}
+      {panel && (
+        <RecordPanel
+          recordKey={panel.key}
+          userId={userId}
+          profile={profile}
+          closing={panel.closing}
+          panelRef={panelRef}
+          onClose={closePanel}
+        />
+      )}
+    </main>
+  );
+}

@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 
 import type { AppDeviceIdentity } from '../../auth/auth-context.js';
 import { koreanDay } from '../../common/korean-day.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { GoogleOidcService } from '../auth/google-oidc.service.js';
 import { hashToken, randomToken } from '../auth/auth.service.js';
+import { RecordsService } from '../records/records.service.js';
 import { MAX_SYNC_DAYS, type AppSignInDto, type SyncMetricsDto } from './mobile-app.dto.js';
 
 export const NONCE_TTL_MS = 10 * 60_000;
@@ -13,9 +14,12 @@ const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
 @Injectable()
 export class MobileAppService {
+  private readonly logger = new Logger(MobileAppService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly google: GoogleOidcService,
+    private readonly records: RecordsService,
   ) {}
 
   async createNonce(now = new Date()) {
@@ -38,7 +42,10 @@ export class MobileAppService {
       const used = await tx.appSignInNonce.deleteMany({
         where: { nonceHash: hashToken(input.nonce), expiresAt: { gt: now } },
       });
-      if (used.count !== 1) throw new BadRequestException('로그인을 다시 시도해 주세요.');
+      if (used.count !== 1) {
+        this.logger.warn('App sign-in rejected: nonce unknown, used or expired');
+        throw new BadRequestException('로그인을 다시 시도해 주세요.');
+      }
       const user = await tx.user.upsert({
         where: { googleSub },
         create: { googleSub },
@@ -113,6 +120,37 @@ export class MobileAppService {
 
   async disconnect(userId: string) {
     await this.prisma.client.appDevice.deleteMany({ where: { userId } });
+  }
+
+  /** Everything the phone's today and records tabs show; records are entered on the web. */
+  async home(userId: string) {
+    const [profile, overview, today] = await Promise.all([
+      this.prisma.client.userProfile.findUnique({
+        where: { userId },
+        select: {
+          nickname: true,
+          dailyRecordTarget: true,
+          sleepGoalMinutes: true,
+          caffeineLimitMg: true,
+          stepsGoal: true,
+        },
+      }),
+      this.records.overview(userId),
+      this.records.today(userId),
+    ]);
+    return {
+      profile: profile && {
+        nickname: profile.nickname,
+        goals: {
+          dailyRecordTarget: profile.dailyRecordTarget,
+          sleepGoalMinutes: profile.sleepGoalMinutes,
+          caffeineLimitMg: profile.caffeineLimitMg,
+          stepsGoal: profile.stepsGoal,
+        },
+      },
+      ...overview,
+      records: today,
+    };
   }
 
   async todayMetrics(userId: string, now = new Date()) {

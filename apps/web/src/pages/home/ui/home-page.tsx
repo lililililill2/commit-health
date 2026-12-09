@@ -1,5 +1,6 @@
 'use client';
 
+import { useProfile } from '@/entities/profile';
 import { useSession } from '@/entities/session';
 import {
   GoogleLoginButton,
@@ -9,13 +10,49 @@ import {
   LoginStatusButton,
   loginButtonClass,
 } from '@/features/auth';
+import { OnboardingFlow } from '@/features/onboarding';
 import { cn } from '@/shared/lib';
-import { DormStage } from '@/widgets/dorm-stage';
+import { RoomStage } from '@/widgets/room-stage';
+
+const retryButtonClass = cn(
+  loginButtonClass,
+  'cursor-pointer border-[#c9d7db] bg-white text-[#1b2a31] shadow-[0_2px_4px_rgb(27_42_49/0.06)] transition-colors hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2f6c92]',
+);
 
 export function HomePage() {
   const session = useSession();
+  const userId = session.data?.user.id;
+  const profile = useProfile(userId);
 
-  if (session.data) return <DormStage title="나의 기숙사" />;
+  if (session.data && userId) {
+    // A missing profile means the first login has not finished onboarding yet.
+    if (profile.data === null) return <OnboardingFlow userId={userId} />;
+    if (profile.data) return <RoomStage userId={userId} profile={profile.data} />;
+    return (
+      <LoginShell>
+        <h1 className="sr-only">Commit Health</h1>
+        <LoginLogo />
+        <div className="mt-8 w-full space-y-4">
+          {profile.isError && !profile.isFetching ? (
+            <>
+              <LoginAlert title="내 정보를 불러오지 못했어요">
+                잠시 후 다시 시도해 주세요.
+              </LoginAlert>
+              <button
+                type="button"
+                onClick={() => void profile.refetch()}
+                className={retryButtonClass}
+              >
+                다시 시도
+              </button>
+            </>
+          ) : (
+            <LoginStatusButton label="내 방을 준비하고 있어요" />
+          )}
+        </div>
+      </LoginShell>
+    );
+  }
 
   return (
     <LoginShell>
@@ -32,10 +69,7 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => void session.refetch()}
-              className={cn(
-                loginButtonClass,
-                'cursor-pointer border-[#c9d7db] bg-white text-[#1b2a31] shadow-[0_2px_4px_rgb(27_42_49/0.06)] transition-colors hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2f6c92]',
-              )}
+              className={retryButtonClass}
             >
               다시 시도
             </button>

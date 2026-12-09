@@ -31,15 +31,15 @@ Read manifests/lockfile for exact versions instead of maintaining duplicate vers
 4. [ESLint](../apps/web/eslint.config.mjs) restricts upward/same-layer imports and slice deep imports by alias.
    Use `index.ts` public APIs. Keep [pages/README.md](../apps/web/pages/README.md) to prevent router conflicts.
 
-| Route                           | Current behavior                                                   | Source                                                                                     |
-| ------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `/`                             | Session lookup: loading, connection error, Google login, or dorm   | [HomePage](../apps/web/src/pages/home/ui/home-page.tsx)                                    |
-| `/3d-preview`                   | Public 3D preview                                                  | [Route](../apps/web/app/3d-preview/page.tsx)                                               |
-| `/auth/error`                   | Auth failure guidance                                              | [Route](../apps/web/app/auth/error/page.tsx)                                               |
-| `/download`                     | Public Android APK download (QR on wide screens) and install steps | [AppDownloadPage](../apps/web/src/pages/app-download/ui/app-download-page.tsx)             |
-| `/settings`                     | Protected settings, phone connection, and logout                   | [SettingsPage](../apps/web/src/pages/settings/ui/settings-page.tsx)                        |
-| `/commit`, `/commit/[category]` | Protected daily records, phone steps/distance, and category forms  | [Health commit](../apps/web/src/pages/health-commit/index.ts)                              |
-| `/records`, `/achievements`     | Protected placeholders with a title and back link                  | [MenuPlaceholderPage](../apps/web/src/pages/menu-placeholder/ui/menu-placeholder-page.tsx) |
+| Route           | Current behavior                                                            | Source                                                                                     |
+| --------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `/`             | Session lookup: login, onboarding, or the 3D room with record panel         | [HomePage](../apps/web/src/pages/home/ui/home-page.tsx)                                    |
+| `/3d-preview`   | Public 3D preview                                                           | [Route](../apps/web/app/3d-preview/page.tsx)                                               |
+| `/auth/error`   | Auth failure guidance                                                       | [Route](../apps/web/app/auth/error/page.tsx)                                               |
+| `/download`     | Public Android APK download (QR on wide screens) and install steps          | [AppDownloadPage](../apps/web/src/pages/app-download/ui/app-download-page.tsx)             |
+| `/settings`     | Protected settings, phone connection, and logout                            | [SettingsPage](../apps/web/src/pages/settings/ui/settings-page.tsx)                        |
+| `/records`      | Protected my page: profile and goal edits, a year heatmap, record summaries | [MyPage](../apps/web/src/pages/my-page/ui/my-page.tsx)                                     |
+| `/achievements` | Protected placeholder with a title and back link                            | [MenuPlaceholderPage](../apps/web/src/pages/menu-placeholder/ui/menu-placeholder-page.tsx) |
 
 [DormStage](../apps/web/src/widgets/dorm-stage/ui/dorm-stage.tsx) overlays menus, a clock, and glass header/footer on 3D,
 hiding UI during rotation. [DormHud](../apps/web/src/widgets/dorm-stage/ui/dorm-hud.tsx) shows static quests with no completion API.
@@ -51,7 +51,7 @@ centers and measures `public/models/dorm.glb`, fits the camera, and disables zoo
 
 [main.ts](../apps/server/src/main.ts), [AppModule](../apps/server/src/app.module.ts), and
 [configureApp](../apps/server/src/config/configure-app.ts) configure startup, `/api`, ValidationPipe, and CORS.
-Feature modules include `health`, `auth`, `sleep`, `caffeine`, `activity`, `meals`, and `mobile-app`. [AuthModule](../apps/server/src/modules/auth/auth.module.ts)
+Feature modules include `health`, `auth`, `sleep`, `caffeine`, `activity`, `meals`, `mobile-app`, and `profile` (`GET`/`PUT /api/profile`). [AuthModule](../apps/server/src/modules/auth/auth.module.ts)
 registers SessionGuard as `APP_GUARD`, requiring authentication by default.
 
 See [auth.md](auth.md) for the auth contract and cookie policy. Relevant implementation:
@@ -71,7 +71,7 @@ This policy is separate from investigating concurrent login starts or DB latency
 
 ## Database and extension points
 
-[schema.prisma](../apps/server/prisma/schema.prisma) defines `User`, `Session`, `OAuthAttempt`, `AppSignInNonce`, and user-owned sleep, caffeine, caffeine-free day, condition, activity, meal, linked phone (`AppDevice`), and daily phone step/distance (`DailyAppMetric`) records.
+[schema.prisma](../apps/server/prisma/schema.prisma) defines `User`, `Session`, `OAuthAttempt`, `AppSignInNonce`, `UserProfile` (onboarding answers, goals, and character parts; a missing row means onboarding is not done), and user-owned sleep, caffeine, caffeine-free day, condition, activity, meal, linked phone (`AppDevice`), and daily phone step/distance (`DailyAppMetric`) records.
 User stores Google sub, an internal ID, and timestamps. Migration files describe the schema changes for each feature.
 
 [ActivityService](../apps/server/src/modules/activity/activity.service.ts) shares `ActivitySession` across meditation and shoulder stretching. Legacy `FOCUS` rows stay in the enum for existing data, but new focus sessions are rejected. Stretching checks both client-reported durations and the session lifetime. [StretchCamera](../apps/web/src/features/record-activity/model/stretch-camera.ts) runs pose analysis in the browser and releases the webcam when the user leaves or completes the exercise.
@@ -82,6 +82,8 @@ User stores Google sub, an internal ID, and timestamps. Migration files describe
 [prisma.config.ts](../apps/server/prisma.config.ts) prefers the direct connection for the normal CLI.
 [Test configuration](../apps/server/prisma.test.config.ts) uses a separate connection and validates the DB name,
 which does not establish host safety or replace target approval.
+
+The my page reads `GET /api/records/overview` from the `records` module: per-day counts of the six hand-entered records (steps excluded) over 53 Monday-first weeks, the streak of days with any record, and 7-day averages. Picking a record card (`/records?view=<record>`) folds the profile and heatmap away and shows that record's graph from `GET /api/records/daily/:kind` (one value per day from the 1st of last month; meals count main meals, not calories). The [record-graph](../apps/web/src/widgets/record-graph/index.ts) widget compares this month with the same days of last month.
 
 Meal records use the protected `meals` module, `MealRecord` and `UserSchool`, and the web `meal` entity and `record-meal` feature. See the [meal record guide](meals.md) for configuration and catalog versioning.
 Constrain ownership using server-validated identity. Quest completion, health analysis, and app linking

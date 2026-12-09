@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 
+import { dailyRecordKey } from '@/entities/record-overview';
 import { csrfHeaders } from '@/entities/session';
 import { sleepQueryKey, type SleepDay } from '@/entities/sleep';
 import { apiClient } from '@/shared/api';
@@ -26,6 +27,7 @@ export function useRecordSleep(userId: string | undefined) {
     onSuccess: async (data) => {
       await queryClient.cancelQueries({ queryKey });
       queryClient.setQueryData(queryKey, data);
+      void queryClient.invalidateQueries({ queryKey: dailyRecordKey(userId, 'sleep') });
     },
     onError: async (error) => {
       if (isAxiosError(error) && error.response?.status === 409)

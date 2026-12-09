@@ -25,7 +25,7 @@ function Icon({ children, className }: { children: ReactNode; className?: string
 const menus = [
   {
     label: '커밋하기',
-    href: '/commit',
+    href: '/',
     icon: (
       <>
         <circle cx="12" cy="12" r="8.5" />

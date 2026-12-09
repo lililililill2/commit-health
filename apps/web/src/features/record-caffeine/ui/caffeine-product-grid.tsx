@@ -26,15 +26,15 @@ export function CaffeineProductGrid({ products, selectedId, onSelect }: Caffeine
             />
             <span
               className={cn(
-                'flex h-full min-w-0 flex-col gap-2 rounded-xl border border-white/15 bg-[#19191b] p-2 text-sm transition-colors hover:border-sky-300/60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sky-300 peer-disabled:cursor-default sm:p-3',
-                item.id === selectedId && 'border-sky-300 bg-sky-300/10',
+                'flex h-full min-w-0 flex-col gap-2 rounded-xl border border-[#d9e3e6] bg-[#19191b] p-2 text-sm transition-colors hover:border-[#397ea9]/60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#397ea9] peer-disabled:cursor-default sm:p-3',
+                item.id === selectedId && 'border-[#397ea9] bg-[#397ea9]/10',
               )}
             >
-              <span aria-hidden="true" className="block aspect-[4/3] rounded-lg bg-white/[0.07]" />
+              <span aria-hidden="true" className="block aspect-[4/3] rounded-lg bg-[#eef3f4]" />
               <span className="min-h-10 leading-5 font-medium break-keep">
                 {item.brand} {item.name}
               </span>
-              <span className="mt-auto text-xs text-white/65">{item.servingLabel}</span>
+              <span className="mt-auto text-xs text-[#4a5f69]">{item.servingLabel}</span>
               <span className="text-xs whitespace-nowrap tabular-nums">
                 {formatCaffeineMg(item.caffeineMg)}
               </span>

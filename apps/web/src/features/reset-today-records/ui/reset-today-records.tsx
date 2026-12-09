@@ -43,26 +43,26 @@ export function ResetTodayRecords() {
   return (
     <section
       aria-labelledby="dev-records-heading"
-      className="mt-8 space-y-3 border-t border-white/15 pt-6"
+      className="mt-8 space-y-3 border-t border-[#d9e3e6] pt-6"
     >
-      <h2 id="dev-records-heading" className="text-sm font-medium text-white/70">
+      <h2 id="dev-records-heading" className="text-sm font-medium text-[#4a5f69]">
         개발자 기능
       </h2>
       <button
         type="button"
         onClick={confirmReset}
         disabled={!session || reset.isPending}
-        className="min-h-12 w-full rounded-lg border border-red-400/50 px-5 py-3 text-sm font-medium text-red-300 hover:bg-red-400/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-300 disabled:opacity-50"
+        className="min-h-12 w-full rounded-lg border border-[#e0a69b] px-5 py-3 text-sm font-medium text-[#9a3324] hover:bg-[#fdf0ee] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9a3324] disabled:opacity-50"
       >
         {reset.isPending ? '초기화 중…' : '오늘 기록 초기화'}
       </button>
       {reset.isSuccess && (
-        <p role="status" className="text-sm text-emerald-300">
+        <p role="status" className="text-sm text-[#2f7d57]">
           오늘 기록을 초기화했어요.
         </p>
       )}
       {reset.isError && (
-        <p role="alert" className="text-sm text-red-300">
+        <p role="alert" className="text-sm text-[#9a3324]">
           {isAxiosError(reset.error) && reset.error.response?.status === 409
             ? '날짜가 바뀌었어요. 다시 확인해 주세요.'
             : '오늘 기록을 초기화하지 못했어요.'}

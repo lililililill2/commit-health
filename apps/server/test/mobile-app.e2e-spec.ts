@@ -39,12 +39,28 @@ const devices = {
 const metrics = {
   upsert: jest.fn<Fn>().mockResolvedValue({}),
   findUnique: jest.fn<Fn>().mockResolvedValue(null),
+  findMany: jest.fn<Fn>().mockResolvedValue([]),
 };
+const table = () => ({
+  findMany: jest.fn<Fn>().mockResolvedValue([]),
+  findFirst: jest.fn<Fn>().mockResolvedValue(null),
+});
+const records = {
+  sleepRecord: table(),
+  conditionRecord: table(),
+  mealRecord: table(),
+  caffeineRecord: table(),
+  caffeineFreeDay: table(),
+  activitySession: table(),
+};
+const profiles = { findUnique: jest.fn<Fn>().mockResolvedValue(null) };
 const client = {
   appSignInNonce: nonces,
   user: users,
   appDevice: devices,
   dailyAppMetric: metrics,
+  userProfile: profiles,
+  ...records,
   $transaction: jest.fn((work: unknown) =>
     typeof work === 'function'
       ? (work as (tx: unknown) => Promise<unknown>)(client)
@@ -88,6 +104,12 @@ describe('Android app API', () => {
     connectedOn = daysAgo(3);
     nonces.deleteMany.mockResolvedValue({ count: 1 });
     metrics.findUnique.mockResolvedValue(null);
+    metrics.findMany.mockResolvedValue([]);
+    profiles.findUnique.mockResolvedValue(null);
+    for (const model of Object.values(records)) {
+      model.findMany.mockResolvedValue([]);
+      model.findFirst.mockResolvedValue(null);
+    }
     verifyIdToken.mockResolvedValue('google-sub');
     devices.findUnique.mockImplementation((args) => {
       const where = (args as { where: { tokenHash?: string } }).where;
@@ -284,6 +306,65 @@ describe('Android app API', () => {
       expect(devices.deleteMany).not.toHaveBeenCalled();
       await browserWrite(http().delete('/api/app/device')).expect(204);
       expect(devices.deleteMany).toHaveBeenCalledWith({ where: { userId } });
+    });
+  });
+
+  describe('records for the phone', () => {
+    it("reads the linked user's profile and today's records with the phone token", async () => {
+      profiles.findUnique.mockResolvedValue({
+        nickname: '민준',
+        dailyRecordTarget: 4,
+        sleepGoalMinutes: 450,
+        caffeineLimitMg: 400,
+        stepsGoal: 8000,
+      });
+      records.sleepRecord.findFirst.mockResolvedValue({ durationMinutes: 465 });
+      records.mealRecord.findMany.mockResolvedValue([
+        { kind: 'BREAKFAST', items: [{ name: '밥' }], recordDate: new Date(today()) },
+        { kind: 'LUNCH', items: [], recordDate: new Date(today()) },
+      ]);
+      records.caffeineFreeDay.findFirst.mockResolvedValue({ recordDate: new Date(today()) });
+
+      const { body } = (await phone(http().get('/api/app/home')).expect(200)) as {
+        body: Record<string, unknown>;
+      };
+
+      expect(profiles.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId } }),
+      );
+      expect(records.sleepRecord.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId, recordDate: new Date(today()) } }),
+      );
+      expect(body).toMatchObject({
+        today: today(),
+        profile: { nickname: '민준', goals: { dailyRecordTarget: 4, sleepGoalMinutes: 450 } },
+        records: {
+          sleepMinutes: 465,
+          conditionScore: null,
+          meals: ['BREAKFAST'],
+          caffeineMg: 0,
+          stretching: null,
+          meditationMinutes: null,
+        },
+      });
+    });
+
+    it('reads one record per day for the graphs and rejects unknown records', async () => {
+      records.sleepRecord.findMany.mockResolvedValue([
+        { recordDate: new Date(today()), durationMinutes: 420 },
+      ]);
+      const { body } = (await phone(http().get('/api/app/records/daily/sleep')).expect(200)) as {
+        body: { days: unknown[] };
+      };
+      expect(body.days).toEqual([{ date: today(), value: 420 }]);
+      await phone(http().get('/api/app/records/daily/weight')).expect(400);
+    });
+
+    it('requires a phone token, not a browser session', async () => {
+      await http().get('/api/app/home').expect(401);
+      await browser(http().get('/api/app/home')).expect(401);
+      await browser(http().get('/api/app/records/daily/sleep')).expect(401);
+      expect(profiles.findUnique).not.toHaveBeenCalled();
     });
   });
 });
