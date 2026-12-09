@@ -156,6 +156,7 @@ export function RoomViewer({
   statuses,
   avatar,
   onSelect,
+  onRotateStart,
 }: {
   /** Record object the camera zooms toward while its panel is open. */
   focused?: RoomItemKey | null;
@@ -164,6 +165,8 @@ export function RoomViewer({
   statuses: Statuses;
   avatar?: Avatar;
   onSelect: (key: RoomItemKey) => void;
+  /** When the user starts dragging the room around. */
+  onRotateStart?: () => void;
 }) {
   const [runtime] = useState(createRoomRuntime);
   const [hovered, setHovered] = useState<RoomItemKey | null>(null);
@@ -224,6 +227,7 @@ export function RoomViewer({
           </Suspense>
           <OrbitControls
             makeDefault
+            onStart={onRotateStart}
             target={[...ROOM_CAMERA.target]}
             enableDamping
             dampingFactor={0.08}
