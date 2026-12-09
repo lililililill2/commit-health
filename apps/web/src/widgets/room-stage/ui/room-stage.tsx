@@ -13,6 +13,9 @@ import { useTodaySleep } from '@/entities/sleep';
 import {
   hasSeenTutorial,
   markTutorialSeen,
+  ROTATE_GOAL,
+  saveTutorialStep,
+  savedTutorialStep,
   TutorialDialogue,
   tutorialSteps,
 } from '@/features/room-tutorial';
@@ -78,8 +81,15 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       !new URLSearchParams(window.location.search).has('tutorial'),
     () => true,
   );
-  const [tutorialStep, setTutorialStep] = useState(0);
+  // Leaving for another page mid-tutorial resumes at the same line on return.
+  const savedStep = useSyncExternalStore(
+    noSubscribe,
+    () => savedTutorialStep(window.localStorage, userId),
+    () => 0,
+  );
+  const [movedStep, setMovedStep] = useState<number | null>(null);
   const [tutorialDone, setTutorialDone] = useState(false);
+  const turned = useRef(0);
   const tutorialActive = !seen && !tutorialDone;
   const finishTutorial = useCallback(() => {
     markTutorialSeen(window.localStorage, userId);
@@ -114,9 +124,14 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
     target: profile.goals.dailyRecordTarget,
     firstTodo: pointAt && { key: pointAt, ...ROOM_ITEMS[pointAt] },
   });
+  const tutorialStep = Math.min(movedStep ?? savedStep, lines.length - 1);
   const step = tutorialActive ? lines[tutorialStep] : undefined;
-  const nextStep = () =>
-    tutorialStep + 1 < lines.length ? setTutorialStep(tutorialStep + 1) : finishTutorial();
+  const nextStep = () => {
+    turned.current = 0;
+    if (tutorialStep + 1 >= lines.length) return finishTutorial();
+    saveTutorialStep(window.localStorage, userId, tutorialStep + 1);
+    setMovedStep(tutorialStep + 1);
+  };
 
   return (
     <main
@@ -132,10 +147,16 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           onFocusAmount={slidePanel}
           statuses={statuses}
           avatar={profile.avatar}
-          onRotateStart={() => {
-            if (step?.waitFor === 'rotate') nextStep();
+          onRotate={(radians) => {
+            // A real drag, not a click: the room has to turn a fair way before moving on.
+            if (step?.waitFor !== 'rotate') return;
+            turned.current += radians;
+            if (turned.current >= ROTATE_GOAL) nextStep();
           }}
           onSelect={(key) => {
+            // Until the character asks for it, objects stay shut: opening one while the camera
+            // is held on another object would leave the panel unable to close.
+            if (step && step.waitFor !== 'select') return;
             // Pressing an object is the last lesson; the send-off waits until the panel closes.
             if (step?.waitFor === 'select') nextStep();
             setPanel({ key, closing: false });

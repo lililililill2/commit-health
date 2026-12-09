@@ -3,7 +3,16 @@
 import { OrbitControls, useGLTF } from '@react-three/drei';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import Image from 'next/image';
-import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Component,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from 'react';
 
 import { createAvatar, loadAvatarAssets, type Avatar, type AvatarAssets } from '@/entities/profile';
 import { cn } from '@/shared/lib';
@@ -156,7 +165,7 @@ export function RoomViewer({
   statuses,
   avatar,
   onSelect,
-  onRotateStart,
+  onRotate,
 }: {
   /** Record object the camera zooms toward while its panel is open. */
   focused?: RoomItemKey | null;
@@ -165,14 +174,18 @@ export function RoomViewer({
   statuses: Statuses;
   avatar?: Avatar;
   onSelect: (key: RoomItemKey) => void;
-  /** When the user starts dragging the room around. */
-  onRotateStart?: () => void;
+  /** While the user drags the room around: how far it just turned, in radians (always positive). */
+  onRotate?: (radians: number) => void;
 }) {
   const [runtime] = useState(createRoomRuntime);
   const [hovered, setHovered] = useState<RoomItemKey | null>(null);
   const [ready, setReady] = useState(false);
   const tooltip = useRef<HTMLDivElement>(null);
   const markReady = useMemo(() => () => setReady(true), []);
+  const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
+  // Azimuth at the last change of the current drag; null when the user is not dragging, so
+  // damping after release and camera moves from the focus animation are not counted.
+  const dragAzimuth = useRef<number | null>(null);
   useEffect(() => {
     runtime.onFocusAmount(onFocusAmount ?? null);
     return () => runtime.onFocusAmount(null);
@@ -227,7 +240,21 @@ export function RoomViewer({
           </Suspense>
           <OrbitControls
             makeDefault
-            onStart={onRotateStart}
+            ref={controls}
+            onStart={() => {
+              dragAzimuth.current = controls.current?.getAzimuthalAngle() ?? null;
+            }}
+            onChange={() => {
+              const from = dragAzimuth.current;
+              const to = controls.current?.getAzimuthalAngle();
+              if (from === null || to === undefined) return;
+              dragAzimuth.current = to;
+              const turned = Math.abs(Math.atan2(Math.sin(to - from), Math.cos(to - from)));
+              if (turned > 0) onRotate?.(turned);
+            }}
+            onEnd={() => {
+              dragAzimuth.current = null;
+            }}
             target={[...ROOM_CAMERA.target]}
             enableDamping
             dampingFactor={0.08}
