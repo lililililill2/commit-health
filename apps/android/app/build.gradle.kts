@@ -11,9 +11,16 @@ plugins {
 //   commitHealth.debugApiBaseUrl=http://localhost:8080/api   (default; use with adb reverse)
 //   commitHealth.releaseApiBaseUrl=https://<production API host>/api
 //   commitHealth.debugWebUrl / commitHealth.releaseWebUrl=<website opened from settings; optional>
+// Release signing (keep the keystore outside the repo and never commit these values):
+//   commitHealth.releaseStoreFile=<absolute path to the .jks keystore>
+//   commitHealth.releaseStorePassword / commitHealth.releaseKeyAlias / commitHealth.releaseKeyPassword
 val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
+
+/** Raw value for signing settings, which are not compiled into the app. */
+fun secretSetting(name: String): String? =
+    localProperties.getProperty(name) ?: providers.gradleProperty(name).orNull
 
 fun buildSetting(name: String, default: String = ""): String {
     val value = localProperties.getProperty(name) ?: providers.gradleProperty(name).orNull ?: default
@@ -37,6 +44,19 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Without a keystore the release build stays unsigned, as before; it cannot be installed.
+    val releaseStore = secretSetting("commitHealth.releaseStoreFile")?.takeIf { it.isNotBlank() }
+    signingConfigs {
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = secretSetting("commitHealth.releaseStorePassword")
+                keyAlias = secretSetting("commitHealth.releaseKeyAlias")
+                keyPassword = secretSetting("commitHealth.releaseKeyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             buildConfigField(
@@ -52,6 +72,7 @@ android {
             buildConfigField("String", "WEB_URL", buildSetting("commitHealth.debugWebUrl"))
         }
         release {
+            if (releaseStore != null) signingConfig = signingConfigs.getByName("release")
             buildConfigField("String", "API_BASE_URL", buildSetting("commitHealth.releaseApiBaseUrl"))
             buildConfigField(
                 "String",
