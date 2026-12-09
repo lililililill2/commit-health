@@ -20,6 +20,7 @@ import {
   type RoomItemKey,
   type RoomItemStatus,
 } from './room-config';
+import { blockArea, createFloorGrid, planWalk, type FloorGrid } from './floor-grid';
 import { mergeMeshes } from './merge-meshes';
 
 interface Wall {
@@ -33,6 +34,44 @@ interface Wall {
 const AVATAR_SCALE = 3.2;
 const AVATAR_POSITION = new Vector3(0.6, 0, 1.6);
 const TARGET = new Vector3(...ROOM_CAMERA.target);
+/** Walking speed in room units per second. */
+const WALK_SPEED = 2.4;
+/** Floor cells for finding a way around furniture, and the room kept around the body. */
+const FLOOR_CELL = 0.2;
+const BODY_MARGIN = 0.35;
+/** Meshes lower than this are walked over (rugs), higher than this are walked under. */
+const STEP_HEIGHT = 0.15;
+const HEAD_HEIGHT = 1.6;
+
+/** Marks where furniture stands, from the meshes before they are merged together. */
+function mapFloor(room: Object3D): FloorGrid | null {
+  room.updateMatrixWorld(true);
+  const boxes: Box3[] = [];
+  room.traverse((object) => {
+    if ((object as Mesh).isMesh) boxes.push(new Box3().setFromObject(object));
+  });
+  if (!boxes.length) return null;
+  const bounds = boxes.reduce((all, box) => all.union(box), new Box3());
+  // The character stands on the floor surface; the slab under it is thicker than a rug.
+  const floorY = AVATAR_POSITION.y;
+  const roomArea = (bounds.max.x - bounds.min.x) * (bounds.max.z - bounds.min.z);
+  const grid = createFloorGrid(
+    { minX: bounds.min.x, minZ: bounds.min.z, maxX: bounds.max.x, maxZ: bounds.max.z },
+    FLOOR_CELL,
+  );
+  for (const box of boxes) {
+    const area = (box.max.x - box.min.x) * (box.max.z - box.min.z);
+    // Skip the floor and anything as wide as the room; they are not in the way.
+    if (box.max.y < floorY + STEP_HEIGHT || box.min.y > floorY + HEAD_HEIGHT) continue;
+    if (area > roomArea * 0.4) continue;
+    blockArea(
+      grid,
+      { minX: box.min.x, minZ: box.min.z, maxX: box.max.x, maxZ: box.max.z },
+      BODY_MARGIN,
+    );
+  }
+  return grid;
+}
 /** Camera zoom while a record object is focused. */
 const FOCUS_ZOOM = 1.75;
 /**
@@ -84,6 +123,11 @@ export function createRoomRuntime() {
   const items = new Map<RoomItemKey, { object: Object3D; top: Vector3 }>();
   const labels: Partial<Record<RoomItemKey, HTMLElement | null>> = {};
   let character: AvatarInstance | null = null;
+  let floor: FloorGrid | null = null;
+  // Turning points still to walk through; empty while the character stands still.
+  const route: Vector3[] = [];
+  let faceTo: Vector3 | null = null;
+  const step = new Vector3();
   let hovered: RoomItemKey | null = null;
   let firstFrame = true;
   let focused: RoomItemKey | null = null;
@@ -137,6 +181,16 @@ export function createRoomRuntime() {
       toAmount = key ? 1 : 0;
       elapsedMs = 0;
       animating = true;
+      // The character walks over to the object and stays there after the panel closes.
+      if (item && character) {
+        const at = character.object.position;
+        const goal = { x: item.top.x, z: item.top.z };
+        route.length = 0;
+        if (floor)
+          for (const point of planWalk(floor, { x: at.x, z: at.z }, goal))
+            route.push(new Vector3(point.x, at.y, point.z));
+        faceTo = item.top.clone().setY(at.y);
+      }
     },
     /** Called every animation frame with the focus amount (0–1) while the camera moves. */
     onFocusAmount(listener: ((amount: number) => void) | null) {
@@ -147,6 +201,7 @@ export function createRoomRuntime() {
       walls.length = 0;
       items.clear();
       detachRecordsFromWalls(scene);
+      floor = mapFloor(scene);
       mergeMeshes(scene);
       scene.traverse((object) => {
         const mesh = object as Mesh;
@@ -284,6 +339,38 @@ export function createRoomRuntime() {
       }
       if (walls.length) firstFrame = false;
       frameCount += 1;
+      if (character && route.length) {
+        const body = character.object;
+        let move = reducedMotion ? Infinity : WALK_SPEED * Math.min(delta, 0.05);
+        // Walk through as many turning points as this frame's distance reaches.
+        while (route.length && move > 0) {
+          step.copy(route[0]).sub(body.position).setY(0);
+          const distance = step.length();
+          if (distance <= move) {
+            body.position.copy(route[0]);
+            route.shift();
+            move -= distance;
+          } else {
+            body.position.addScaledVector(step.normalize(), move);
+            move = 0;
+          }
+        }
+        if (route.length) character.play('walk');
+        else {
+          character.play('idle');
+          if (faceTo) step.copy(faceTo).sub(body.position).setY(0);
+        }
+        changed = true;
+      }
+      if (character && faceTo) {
+        // Turn smoothly toward where it is going, then toward the object on arrival.
+        const goal = Math.atan2(step.x, step.z);
+        const body = character.object;
+        let turn = goal - body.rotation.y;
+        turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+        body.rotation.y += reducedMotion ? turn : turn * Math.min(1, delta * 10);
+        if (!route.length && Math.abs(turn) < 0.01) faceTo = null;
+      }
       if (renderer && (changed || (character && frameCount % SHADOW_EVERY_FRAMES === 0)))
         renderer.shadowMap.needsUpdate = true;
       character?.update(Math.min(delta, 0.05));
