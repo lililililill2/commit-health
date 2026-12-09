@@ -149,7 +149,11 @@ export class RecordsService {
       db.caffeineRecord.findMany({ where, select: { caffeineMg: true } }),
       db.caffeineFreeDay.findFirst({ where, select: { recordDate: true } }),
       db.activitySession.findMany({
-        where: { ...where, status: 'COMPLETED', kind: { in: ['MEDITATION', 'SHOULDER_CROSS_BODY'] } },
+        where: {
+          ...where,
+          status: 'COMPLETED',
+          kind: { in: ['MEDITATION', 'SHOULDER_CROSS_BODY'] },
+        },
         select: { kind: true, durationSeconds: true },
       }),
     ]);
