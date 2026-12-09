@@ -38,9 +38,15 @@ export interface DailyRecord {
   days: DailyValue[];
 }
 
+/** Without `kind` it matches every record kind, for refreshing after a save. */
+export const dailyRecordKey = (userId: string | undefined, kind?: DailyRecordKind | null) =>
+  kind === undefined
+    ? (['record-daily', userId] as const)
+    : (['record-daily', userId, kind] as const);
+
 export function useDailyRecord(userId: string | undefined, kind: DailyRecordKind | null) {
   return useQuery({
-    queryKey: ['record-daily', userId, kind] as const,
+    queryKey: dailyRecordKey(userId, kind),
     enabled: Boolean(userId && kind),
     staleTime: 0,
     queryFn: async ({ signal }) =>

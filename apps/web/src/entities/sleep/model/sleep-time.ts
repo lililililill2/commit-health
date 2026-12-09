@@ -32,3 +32,25 @@ export function shiftSleepTime(value: string, delta: number): string {
   if (index < 0 || !Number.isInteger(delta / 15)) return value;
   return sleepTimeOptions[(((index + delta / 15) % 96) + 96) % 96];
 }
+
+/** The night the sleep timeline draws: 18:00 one day to 12:00 the next. */
+export const SLEEP_WINDOW = { startHour: 18, hours: 18 } as const;
+
+/**
+ * Where a sleep sits on the 18:00–12:00 timeline, as fractions from 0 to 1.
+ * Parts outside the window are clipped, so a long or daytime sleep still draws.
+ */
+export function sleepSpan(
+  bedtime: string,
+  wakeTime: string,
+): { start: number; end: number } | null {
+  const duration = sleepDuration(bedtime, wakeTime);
+  if (duration === null) return null;
+  const windowMinutes = SLEEP_WINDOW.hours * 60;
+  const minutes = Number(bedtime.slice(0, 2)) * 60 + Number(bedtime.slice(3));
+  let offset = (minutes - SLEEP_WINDOW.startHour * 60 + 1_440) % 1_440;
+  // Bedtimes after noon but before 18:00 start before the window.
+  if (offset > windowMinutes) offset -= 1_440;
+  const clip = (value: number) => Math.min(1, Math.max(0, value / windowMinutes));
+  return { start: clip(offset), end: clip(offset + duration) };
+}

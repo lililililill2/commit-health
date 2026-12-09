@@ -48,3 +48,17 @@ test('saved times display in Korean time regardless of browser time zone', () =>
   assert.equal(formatSleepDuration(480), '8시간');
   assert.equal(formatSleepDuration(15), '15분');
 });
+
+test('sleepSpan places a night on the 18:00–12:00 timeline', async () => {
+  const { sleepSpan } = await import('./sleep-time.ts');
+  assert.deepEqual(sleepSpan('00:00', '09:00'), { start: 6 / 18, end: 15 / 18 });
+  assert.deepEqual(sleepSpan('22:30', '06:30'), { start: 4.5 / 18, end: 12.5 / 18 });
+});
+
+test('sleepSpan clips sleep outside the window and rejects invalid input', async () => {
+  const { sleepSpan } = await import('./sleep-time.ts');
+  assert.deepEqual(sleepSpan('16:00', '20:00'), { start: 0, end: 2 / 18 });
+  assert.deepEqual(sleepSpan('10:00', '14:00'), { start: 16 / 18, end: 1 });
+  assert.equal(sleepSpan('07:00', '07:00'), null);
+  assert.equal(sleepSpan('', '07:00'), null);
+});
