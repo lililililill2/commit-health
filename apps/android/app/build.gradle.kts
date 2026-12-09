@@ -10,6 +10,7 @@ plugins {
 //   commitHealth.releaseGoogleWebClientId=<web OAuth client ID used by the production server>
 //   commitHealth.debugApiBaseUrl=http://localhost:8080/api   (default; use with adb reverse)
 //   commitHealth.releaseApiBaseUrl=https://<production API host>/api
+//   commitHealth.debugWebUrl / commitHealth.releaseWebUrl=<website opened from settings; optional>
 val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
@@ -48,6 +49,7 @@ android {
                 "GOOGLE_WEB_CLIENT_ID",
                 buildSetting("commitHealth.debugGoogleWebClientId")
             )
+            buildConfigField("String", "WEB_URL", buildSetting("commitHealth.debugWebUrl"))
         }
         release {
             buildConfigField("String", "API_BASE_URL", buildSetting("commitHealth.releaseApiBaseUrl"))
@@ -56,6 +58,7 @@ android {
                 "GOOGLE_WEB_CLIENT_ID",
                 buildSetting("commitHealth.releaseGoogleWebClientId")
             )
+            buildConfigField("String", "WEB_URL", buildSetting("commitHealth.releaseWebUrl"))
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

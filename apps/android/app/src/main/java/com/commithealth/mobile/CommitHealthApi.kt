@@ -25,6 +25,12 @@ internal class CommitHealthApi(private val baseUrl: String) {
         request("PUT", "app/metrics", token, metricsJson(days))
     }
 
+    /** Raw JSON so the last answer can be kept for offline use. */
+    fun home(token: String): String = request("GET", "app/home", token)
+
+    fun daily(token: String, kind: RecordKind): DailyRecords =
+        parseDaily(request("GET", "app/records/daily/${kind.key}", token))
+
     fun signOut(token: String) {
         request("DELETE", "app/auth/session", token)
     }

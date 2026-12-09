@@ -5,6 +5,7 @@ import { koreanDay } from '../../common/korean-day.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { GoogleOidcService } from '../auth/google-oidc.service.js';
 import { hashToken, randomToken } from '../auth/auth.service.js';
+import { RecordsService } from '../records/records.service.js';
 import { MAX_SYNC_DAYS, type AppSignInDto, type SyncMetricsDto } from './mobile-app.dto.js';
 
 export const NONCE_TTL_MS = 10 * 60_000;
@@ -18,6 +19,7 @@ export class MobileAppService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly google: GoogleOidcService,
+    private readonly records: RecordsService,
   ) {}
 
   async createNonce(now = new Date()) {
@@ -118,6 +120,37 @@ export class MobileAppService {
 
   async disconnect(userId: string) {
     await this.prisma.client.appDevice.deleteMany({ where: { userId } });
+  }
+
+  /** Everything the phone's today and records tabs show; records are entered on the web. */
+  async home(userId: string) {
+    const [profile, overview, today] = await Promise.all([
+      this.prisma.client.userProfile.findUnique({
+        where: { userId },
+        select: {
+          nickname: true,
+          dailyRecordTarget: true,
+          sleepGoalMinutes: true,
+          caffeineLimitMg: true,
+          stepsGoal: true,
+        },
+      }),
+      this.records.overview(userId),
+      this.records.today(userId),
+    ]);
+    return {
+      profile: profile && {
+        nickname: profile.nickname,
+        goals: {
+          dailyRecordTarget: profile.dailyRecordTarget,
+          sleepGoalMinutes: profile.sleepGoalMinutes,
+          caffeineLimitMg: profile.caffeineLimitMg,
+          stepsGoal: profile.stepsGoal,
+        },
+      },
+      ...overview,
+      records: today,
+    };
   }
 
   async todayMetrics(userId: string, now = new Date()) {
