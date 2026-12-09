@@ -6,12 +6,15 @@ import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 
 import { useAppDevice, useTodayAppMetrics } from '@/entities/app-device';
 import { formatSleepGoal, type Profile } from '@/entities/profile';
+import { formatSleepDuration } from '@/entities/sleep';
 import { ConditionForm, MeditationPanel, StretchingPanel } from '@/features/record-activity';
 import { CaffeineRecordForm } from '@/features/record-caffeine';
 import { MealPanel } from '@/features/record-meal';
 import { SleepRecordForm } from '@/features/record-sleep';
 import { ROOM_ITEMS, type RoomItemKey } from '@/features/room-viewer';
 import { cn } from '@/shared/lib';
+
+import { RecentWeek } from './recent-week';
 
 const ICONS: Record<RoomItemKey, string> = {
   sleep: '/room/rec-sleep.svg',
@@ -76,6 +79,7 @@ function StepsSummary({ userId, goal }: { userId: string; goal: number }) {
     );
   const today = metrics.data;
   const steps = today?.steps;
+  const reached = steps != null && steps >= goal;
   return (
     <div className="space-y-4">
       <p className="flex items-center gap-2 rounded-xl bg-[#eaf6ef] px-4 py-3 text-sm text-[#2f7d57]">
@@ -83,22 +87,43 @@ function StepsSummary({ userId, goal }: { userId: string; goal: number }) {
         {device.data.name} 연결됨
         {today?.syncedAt && ` · ${time.format(new Date(today.syncedAt))} 동기화`}
       </p>
-      <div className="rounded-2xl bg-[#eef6fa] p-5">
-        <p className="text-[13px] text-[#55656f]">오늘 걸음</p>
-        <p className="mt-1 text-[32px] font-bold text-[#397ea9]">
+      <div className="panel-card p-5">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[13px] text-[#55656f]">오늘 걸음</p>
+          {reached && (
+            <span className="rounded-full bg-[#eaf6ef] px-3 py-1 text-[12px] font-bold text-[#2f7d57]">
+              🎉 목표 달성
+            </span>
+          )}
+        </div>
+        <p
+          className={cn(
+            'mt-1 text-[32px] font-bold',
+            reached ? 'text-[#2f9d6a]' : 'text-[#397ea9]',
+          )}
+        >
           {steps == null ? '—' : steps.toLocaleString('ko-KR')}
           <span className="ml-1 text-sm font-medium text-[#55656f]">
             / {goal.toLocaleString('ko-KR')}보
           </span>
         </p>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#d4e8ed]">
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#1f3a52]/10">
           <div
-            className="h-full rounded-full bg-[#397ea9]"
+            className={cn(
+              'h-full rounded-full motion-safe:transition-[width] motion-safe:duration-700',
+              reached ? 'bg-[#2f9d6a]' : 'bg-[#397ea9]',
+            )}
             style={{ width: `${Math.min(100, ((steps ?? 0) / goal) * 100)}%` }}
           />
         </div>
       </div>
-      <div className="rounded-2xl border border-[#d9e3e6] p-4">
+      <RecentWeek
+        userId={userId}
+        kind="steps"
+        goal={goal}
+        format={(value) => `${Math.round(value).toLocaleString('ko-KR')}보`}
+      />
+      <div className="panel-card p-4">
         <p className="text-[13px] text-[#55656f]">이동 거리</p>
         <p className="mt-1 text-xl font-bold">
           {today?.distanceMeters == null ? '—' : `${(today.distanceMeters / 1_000).toFixed(1)}km`}
@@ -122,13 +147,33 @@ function PanelBody({
 }): ReactNode {
   switch (recordKey) {
     case 'sleep':
-      return <SleepRecordForm />;
+      return (
+        <div className="space-y-4">
+          <SleepRecordForm goalMinutes={profile.goals.sleepGoalMinutes} />
+          <RecentWeek
+            userId={userId}
+            kind="sleep"
+            goal={profile.goals.sleepGoalMinutes}
+            format={(value) => formatSleepDuration(Math.round(value / 15) * 15) || '0분'}
+          />
+        </div>
+      );
     case 'caffeine':
       return <CaffeineRecordForm />;
     case 'meal':
       return <MealPanel />;
     case 'condition':
-      return <ConditionForm />;
+      return (
+        <div className="space-y-4">
+          <ConditionForm />
+          <RecentWeek
+            userId={userId}
+            kind="condition"
+            max={100}
+            format={(value) => `${Math.round(value)}점`}
+          />
+        </div>
+      );
     case 'stretch':
       return <StretchingPanel />;
     case 'meditate':
@@ -174,12 +219,12 @@ export function RecordPanel({
       // Starts off-screen; the stage moves it with the camera's focus timeline.
       style={{ transform: 'translateX(calc(100% + 2rem))' }}
       className={cn(
-        'absolute top-3 right-3 bottom-3 z-10 flex w-[calc(100%-1.5rem)] flex-col sm:top-6 sm:right-6 sm:bottom-6 sm:w-[min(520px,calc(100%-3rem))] rounded-[28px] bg-white text-[#1f2d3a] shadow-[-8px_0_20px_rgb(15_31_46/0.14)] will-change-transform',
+        'absolute top-3 right-3 bottom-3 z-10 flex w-[calc(100%-1.5rem)] flex-col sm:top-6 sm:right-6 sm:bottom-6 sm:w-[min(520px,calc(100%-3rem))] rounded-[28px] border border-white/80 bg-gradient-to-b from-white/70 to-white/85 text-[#1f2d3a] shadow-[-12px_0_48px_rgb(57_126_169/0.2),inset_0_1px_0_rgb(255_255_255/0.95)] backdrop-blur-2xl backdrop-saturate-50 not-supports-[backdrop-filter:blur(1px)]:bg-white/95 not-supports-[backdrop-filter:blur(1px)]:bg-none will-change-transform',
         closing && 'pointer-events-none',
       )}
     >
       <div className="flex items-center gap-3 px-5 pt-6 pb-4 sm:px-8 sm:pt-8 sm:pb-5">
-        <span className="rounded-xl bg-[#d4e8ed] p-2.5">
+        <span className="rounded-xl bg-white/90 p-2.5 shadow-sm">
           <Image src={ICONS[recordKey]} alt="" width={22} height={22} />
         </span>
         <div className="min-w-0 flex-1">
@@ -197,7 +242,7 @@ export function RecordPanel({
           type="button"
           onClick={onClose}
           aria-label="닫기"
-          className="cursor-pointer rounded-lg p-2 hover:bg-[#f2f6f5] focus-visible:outline-2 focus-visible:outline-[#397ea9]"
+          className="cursor-pointer rounded-lg p-2 hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-[#397ea9]"
         >
           <Image src="/room/close.svg" alt="" width={20} height={20} />
         </button>

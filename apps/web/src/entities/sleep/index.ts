@@ -6,4 +6,7 @@ export {
   formatSleepDuration,
   formatSleepTime,
   shiftSleepTime,
+  sleepSpan,
+  SLEEP_WINDOW,
 } from './model/sleep-time';
+export { SleepTimeline } from './ui/sleep-timeline';
