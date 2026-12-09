@@ -134,6 +134,51 @@ export class RecordsService {
     };
   }
 
+  /** Today's value of each hand-entered record, for the phone's today screen; null = not yet. */
+  async today(userId: string) {
+    const today = koreanDay(new Date()).recordDate;
+    const where = { userId, recordDate: new Date(today) };
+    const db = this.prisma.client;
+    const [sleep, condition, meals, caffeine, caffeineFree, sessions] = await Promise.all([
+      db.sleepRecord.findFirst({ where, select: { durationMinutes: true } }),
+      db.conditionRecord.findFirst({ where, select: { score: true } }),
+      db.mealRecord.findMany({
+        where: { ...where, kind: { not: 'SNACK' } },
+        select: { kind: true, items: true },
+      }),
+      db.caffeineRecord.findMany({ where, select: { caffeineMg: true } }),
+      db.caffeineFreeDay.findFirst({ where, select: { recordDate: true } }),
+      db.activitySession.findMany({
+        where: {
+          ...where,
+          status: 'COMPLETED',
+          kind: { in: ['MEDITATION', 'SHOULDER_CROSS_BODY'] },
+        },
+        select: { kind: true, durationSeconds: true },
+      }),
+    ]);
+    const stretching = sessions.filter(({ kind }) => kind === 'SHOULDER_CROSS_BODY').length;
+    const meditation = sessions.filter(({ kind }) => kind === 'MEDITATION');
+    return {
+      sleepMinutes: sleep?.durationMinutes ?? null,
+      conditionScore: condition?.score ?? null,
+      // Main meals with food in them, as in the room.
+      meals: meals
+        .filter(({ items }) => Array.isArray(items) && items.length > 0)
+        .map(({ kind }) => kind),
+      caffeineMg:
+        caffeine.length > 0
+          ? Math.round(caffeine.reduce((sum, row) => sum + row.caffeineMg.toNumber(), 0))
+          : caffeineFree
+            ? 0
+            : null,
+      stretching: stretching || null,
+      meditationMinutes: meditation.length
+        ? Math.floor(meditation.reduce((sum, row) => sum + row.durationSeconds, 0) / 60)
+        : null,
+    };
+  }
+
   /**
    * One record's value per day from the 1st of last month to today, for the my page graphs.
    * Only days with a record are listed.

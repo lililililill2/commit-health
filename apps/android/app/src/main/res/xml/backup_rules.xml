@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The encrypted device token must never leave this phone (Android 11 and lower). -->
+<!-- The encrypted device token and cached health records must never leave this phone (Android 11 and lower). -->
 <full-backup-content>
     <exclude domain="sharedpref" path="commit_health_link.xml" />
+    <exclude domain="sharedpref" path="commit_health_cache.xml" />
 </full-backup-content>

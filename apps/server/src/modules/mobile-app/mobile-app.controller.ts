@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  ParseEnumPipe,
+  Post,
+  Put,
+} from '@nestjs/common';
 
 import {
   CurrentDevice,
@@ -7,14 +18,21 @@ import {
   type AppDeviceIdentity,
   type SessionUser,
 } from '../../auth/auth-context.js';
+import { DAILY_RECORDS, type DailyRecord } from '../records/records-overview.js';
+import { RecordsService } from '../records/records.service.js';
 import { AppDeviceAuth } from './app-device.guard.js';
 import { AppSignInDto, SyncMetricsDto } from './mobile-app.dto.js';
 import { MobileAppService } from './mobile-app.service.js';
 
+const DAILY_RECORD_ENUM = Object.fromEntries(DAILY_RECORDS.map((kind) => [kind, kind]));
+
 /** Called by the Android app. */
 @Controller('app')
 export class MobileAppClientController {
-  constructor(private readonly app: MobileAppService) {}
+  constructor(
+    private readonly app: MobileAppService,
+    private readonly records: RecordsService,
+  ) {}
 
   @Public()
   @Post('auth/nonce')
@@ -40,6 +58,24 @@ export class MobileAppClientController {
   @HttpCode(204)
   sync(@CurrentDevice() device: AppDeviceIdentity, @Body() input: SyncMetricsDto) {
     return this.app.sync(device, input);
+  }
+
+  /** The phone's today screen: profile, heatmap and today's records, read-only. */
+  @AppDeviceAuth()
+  @Get('home')
+  @Header('Cache-Control', 'no-store')
+  home(@CurrentDevice() device: AppDeviceIdentity) {
+    return this.app.home(device.userId);
+  }
+
+  @AppDeviceAuth()
+  @Get('records/daily/:kind')
+  @Header('Cache-Control', 'no-store')
+  daily(
+    @CurrentDevice() device: AppDeviceIdentity,
+    @Param('kind', new ParseEnumPipe(DAILY_RECORD_ENUM)) kind: DailyRecord,
+  ) {
+    return this.records.daily(device.userId, kind);
   }
 }
 

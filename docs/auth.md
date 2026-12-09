@@ -70,15 +70,17 @@ callback 응답은 즉시 깨끗한 프론트엔드 URL로 이동하고 `no-stor
 
 앱은 웹과 같은 Google 계정으로 로그인하며 쿠키 대신 앱 전용 Bearer 토큰을 사용합니다.
 
-| API                            | 접근          | 결과                                                                                       |
-| ------------------------------ | ------------- | ------------------------------------------------------------------------------------------ |
-| `POST /api/app/auth/nonce`     | 공개          | 10분 만료, 1회용 nonce 발급(DB에는 해시만 저장)                                            |
-| `POST /api/app/auth/google`    | 공개          | `{ idToken, nonce, deviceName }`의 ID 토큰 검증 후 사용자 upsert, `{ token, connectedOn }` |
-| `DELETE /api/app/auth/session` | 앱 토큰       | 앱에서 연결 해제, 204                                                                      |
-| `PUT /api/app/metrics`         | 앱 토큰       | `{ days: [{ recordDate, steps, distanceMeters }] }` 저장, 204                              |
-| `GET /api/app/device`          | 로그인        | `{ device: { name, connectedOn, lastSeenAt } \| null }`                                    |
-| `DELETE /api/app/device`       | 로그인 + CSRF | 웹에서 연결 해제, 204                                                                      |
-| `GET /api/app/metrics/today`   | 로그인        | `{ recordDate, dayEndsAt, steps, distanceMeters, syncedAt }`, 기록이 없으면 `null`         |
+| API                                | 접근          | 결과                                                                                       |
+| ---------------------------------- | ------------- | ------------------------------------------------------------------------------------------ |
+| `POST /api/app/auth/nonce`         | 공개          | 10분 만료, 1회용 nonce 발급(DB에는 해시만 저장)                                            |
+| `POST /api/app/auth/google`        | 공개          | `{ idToken, nonce, deviceName }`의 ID 토큰 검증 후 사용자 upsert, `{ token, connectedOn }` |
+| `DELETE /api/app/auth/session`     | 앱 토큰       | 앱에서 연결 해제, 204                                                                      |
+| `PUT /api/app/metrics`             | 앱 토큰       | `{ days: [{ recordDate, steps, distanceMeters }] }` 저장, 204                              |
+| `GET /api/app/home`                | 앱 토큰       | 닉네임·목표, 마이페이지 잔디(`days`, `streak`)와 오늘 기록(`records`), 읽기 전용           |
+| `GET /api/app/records/daily/:kind` | 앱 토큰       | 마이페이지 그래프와 같은 기록별 하루 값(`/api/records/daily/:kind`와 같은 응답)            |
+| `GET /api/app/device`              | 로그인        | `{ device: { name, connectedOn, lastSeenAt } \| null }`                                    |
+| `DELETE /api/app/device`           | 로그인 + CSRF | 웹에서 연결 해제, 204                                                                      |
+| `GET /api/app/metrics/today`       | 로그인        | `{ recordDate, dayEndsAt, steps, distanceMeters, syncedAt }`, 기록이 없으면 `null`         |
 
 - 앱은 Credential Manager에 nonce와 웹 클라이언트 ID(`GOOGLE_CLIENT_ID`)를 `serverClientId`로 넘겨 ID 토큰을 받습니다. 서버는 서명·issuer·audience(웹 클라이언트 ID)·만료·nonce를 검증하고 `sub`로 웹과 같은 사용자를 찾습니다.
 - Google Cloud에는 패키지 이름과 서명 SHA-1을 등록한 Android OAuth 클라이언트가 같은 프로젝트에 필요합니다. 디버그·배포 서명마다 등록합니다.
@@ -86,6 +88,7 @@ callback 응답은 즉시 깨끗한 프론트엔드 URL로 이동하고 `no-stor
 - 앱 토큰 경로는 `@AppDeviceAuth()`로 표시하며 브라우저 쿠키 세션으로는 접근할 수 없고, 앱 토큰으로는 쿠키 세션 경로에 접근할 수 없습니다. Bearer 토큰은 브라우저가 자동으로 보내지 않으므로 Origin·CSRF 검사를 하지 않습니다.
 - 업로드 날짜는 한국 날짜로 오늘부터 7일 전까지이며 `connectedOn` 이전, 미래, 중복 날짜는 400입니다. 걸음 수는 0–100,000, 이동거리는 0–150,000m 정수이며 `null`은 기록 없음입니다. 같은 날짜는 덮어씁니다.
 - 연결을 해제해도 이미 올린 걸음 수 기록은 남습니다.
+- 앱은 마지막 `GET /api/app/home` 응답을 오프라인 표시용으로 앱 내부에 저장합니다. 백업에서 빼고, 로그아웃하거나 웹에서 연결이 해제되면 지웁니다.
 
 ## 이후 사용자 데이터 구현 규칙
 

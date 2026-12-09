@@ -24,6 +24,7 @@
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.CommitHealth"
+            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -33,7 +34,8 @@
         </activity>
         <activity
             android:name=".PermissionsRationaleActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:screenOrientation="portrait" />
         <!-- Android 14+ Health Connect privacy policy entry point. -->
         <activity-alias
             android:name=".ViewPermissionUsageActivity"

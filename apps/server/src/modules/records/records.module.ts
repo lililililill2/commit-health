@@ -8,5 +8,6 @@ import { RecordsService } from './records.service.js';
   imports: [PrismaModule],
   controllers: [RecordsController],
   providers: [RecordsService],
+  exports: [RecordsService],
 })
 export class RecordsModule {}
