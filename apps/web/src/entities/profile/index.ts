@@ -31,5 +31,6 @@ export {
   stepGoal,
 } from './model/profile-goals';
 export type { GoalField } from './model/profile-goals';
+export { AvatarPortrait } from './ui/avatar-portrait';
 export { AvatarPreview } from './ui/avatar-preview';
 export { CharacterEditor } from './ui/character-editor';

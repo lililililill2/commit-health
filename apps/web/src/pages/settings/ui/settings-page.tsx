@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { LogoutButton } from '@/features/auth';
 import { AppConnectionSettings } from '@/features/manage-app-connection';
 import { ResetTodayRecords } from '@/features/reset-today-records';
+import { ReplayTutorialButton } from '@/features/room-tutorial';
 
 export function SettingsPage() {
   return (
@@ -16,6 +17,7 @@ export function SettingsPage() {
       <h1 className="mt-8 text-2xl font-medium">설정</h1>
       <div className="mt-10 max-w-xs">
         <AppConnectionSettings />
+        <ReplayTutorialButton />
         <LogoutButton />
         {process.env.NODE_ENV === 'development' && <ResetTodayRecords />}
       </div>

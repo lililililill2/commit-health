@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 
 import { useTodayActivity } from '@/entities/activity';
 import { useAppDevice, useTodayAppMetrics } from '@/entities/app-device';
@@ -10,7 +10,18 @@ import { useTodayCaffeine } from '@/entities/caffeine';
 import { useTodayMealProgress } from '@/entities/meal';
 import type { Profile } from '@/entities/profile';
 import { useTodaySleep } from '@/entities/sleep';
-import { RoomViewer, type RoomItemKey, type RoomItemStatus } from '@/features/room-viewer';
+import {
+  hasSeenTutorial,
+  markTutorialSeen,
+  TutorialDialogue,
+  tutorialSteps,
+} from '@/features/room-tutorial';
+import {
+  ROOM_ITEMS,
+  RoomViewer,
+  type RoomItemKey,
+  type RoomItemStatus,
+} from '@/features/room-viewer';
 
 import { RecordPanel } from './record-panel';
 
@@ -31,6 +42,18 @@ const today = new Intl.DateTimeFormat('ko-KR', {
 const status = (loaded: boolean, done: boolean): RoomItemStatus =>
   loaded ? (done ? 'done' : 'todo') : 'unknown';
 
+const noSubscribe = () => () => undefined;
+
+/** Order the character looks for a missing record to point at. */
+const POINT_ORDER: RoomItemKey[] = [
+  'caffeine',
+  'meal',
+  'sleep',
+  'condition',
+  'stretch',
+  'meditate',
+];
+
 /** Main screen: the 3D room with today's progress and the text menu beside it. */
 export function RoomStage({ userId, profile }: { userId: string; profile: Profile }) {
   const [panel, setPanel] = useState<{ key: RoomItemKey; closing: boolean } | null>(null);
@@ -46,6 +69,22 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
     if (amount <= 0) setPanel((current) => (current?.closing ? null : current));
   }, []);
   const openRecord = panel && !panel.closing ? panel.key : null;
+  // First visit: the user's character explains the room. Stored per browser, so the
+  // server never sees it; `?tutorial` shows it again (handy for demos).
+  const seen = useSyncExternalStore(
+    noSubscribe,
+    () =>
+      hasSeenTutorial(window.localStorage, userId) &&
+      !new URLSearchParams(window.location.search).has('tutorial'),
+    () => true,
+  );
+  const [tutorialStep, setTutorialStep] = useState(0);
+  const [tutorialDone, setTutorialDone] = useState(false);
+  const tutorialActive = !seen && !tutorialDone;
+  const finishTutorial = useCallback(() => {
+    markTutorialSeen(window.localStorage, userId);
+    setTutorialDone(true);
+  }, [userId]);
   const sleep = useTodaySleep(userId);
   const caffeine = useTodayCaffeine(userId);
   const meals = useTodayMealProgress(userId);
@@ -70,6 +109,15 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
     ['sleep', 'caffeine', 'meal', 'meditate', 'stretch', 'condition'] as const
   ).filter((key) => statuses[key] === 'done').length;
 
+  const pointAt = POINT_ORDER.find((key) => statuses[key] === 'todo') ?? null;
+  const lines = tutorialSteps({
+    target: profile.goals.dailyRecordTarget,
+    firstTodo: pointAt && { key: pointAt, ...ROOM_ITEMS[pointAt] },
+  });
+  const step = tutorialActive ? lines[tutorialStep] : undefined;
+  const nextStep = () =>
+    tutorialStep + 1 < lines.length ? setTutorialStep(tutorialStep + 1) : finishTutorial();
+
   return (
     <main
       aria-labelledby="room-heading"
@@ -80,11 +128,18 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       </h1>
       <div className="absolute inset-0">
         <RoomViewer
-          focused={openRecord}
+          focused={openRecord ?? step?.focus ?? null}
           onFocusAmount={slidePanel}
           statuses={statuses}
           avatar={profile.avatar}
-          onSelect={(key) => setPanel({ key, closing: false })}
+          onRotateStart={() => {
+            if (step?.waitFor === 'rotate') nextStep();
+          }}
+          onSelect={(key) => {
+            // Pressing an object is the last lesson; the send-off waits until the panel closes.
+            if (step?.waitFor === 'select') nextStep();
+            setPanel({ key, closing: false });
+          }}
         />
       </div>
 
@@ -125,9 +180,23 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       >
         {today.format(new Date())}
       </p>
-      <p className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center sm:bottom-12 text-[13px] text-[#55656f]">
+      <p
+        hidden={step !== undefined}
+        className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center sm:bottom-12 text-[13px] text-[#55656f]"
+      >
         드래그해서 방을 돌려 보세요 · 이름표가 붙은 물건을 누르면 기록해요
       </p>
+      {step && !panel && (
+        <TutorialDialogue
+          name={profile.nickname}
+          avatar={profile.avatar}
+          step={step}
+          index={tutorialStep}
+          total={lines.length}
+          onNext={nextStep}
+          onSkip={finishTutorial}
+        />
+      )}
       {panel && (
         <RecordPanel
           recordKey={panel.key}
