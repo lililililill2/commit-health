@@ -1,3 +1,6 @@
+/** How far the room has to turn (radians, any direction, summed over drags) to pass the rotate step. */
+export const ROTATE_GOAL = Math.PI / 3;
+
 /** What the user has to do before the character moves on; `null` means a click is enough. */
 export type TutorialAction = 'rotate' | 'select' | null;
 
@@ -32,7 +35,7 @@ export function tutorialSteps<Key extends string>({
       focus: null,
     },
     {
-      text: '먼저 화면을 드래그해서 방을 한 바퀴 둘러보세요.',
+      text: '먼저 화면을 꾹 누른 채로 옆으로 끌어서 방을 둘러보세요.',
       waitFor: 'rotate',
       focus: null,
     },
@@ -63,6 +66,7 @@ export function tutorialSteps<Key extends string>({
 }
 
 const doneKey = (userId: string) => `commit-health:room-tutorial:${userId}`;
+const STEP_PREFIX = 'step:';
 
 /** True once this user finished or skipped the tutorial in this browser. */
 export function hasSeenTutorial(storage: Pick<Storage, 'getItem'>, userId: string) {
@@ -74,6 +78,26 @@ export function hasSeenTutorial(storage: Pick<Storage, 'getItem'>, userId: strin
   }
 }
 
+/** The step to resume at after leaving the room mid-tutorial; 0 when there is nothing to resume. */
+export function savedTutorialStep(storage: Pick<Storage, 'getItem'>, userId: string): number {
+  try {
+    const value = storage.getItem(doneKey(userId));
+    if (!value?.startsWith(STEP_PREFIX)) return 0;
+    const step = Number(value.slice(STEP_PREFIX.length));
+    return Number.isInteger(step) && step > 0 ? step : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveTutorialStep(storage: Pick<Storage, 'setItem'>, userId: string, step: number) {
+  try {
+    storage.setItem(doneKey(userId), `${STEP_PREFIX}${step}`);
+  } catch {
+    // Without storage the tutorial starts over, which is only a small annoyance.
+  }
+}
+
 export function markTutorialSeen(storage: Pick<Storage, 'setItem'>, userId: string) {
   try {
     storage.setItem(doneKey(userId), 'done');
@@ -82,7 +106,7 @@ export function markTutorialSeen(storage: Pick<Storage, 'setItem'>, userId: stri
   }
 }
 
-/** Lets the tutorial show again on the next visit to the room. */
+/** Lets the tutorial show again, from the start, on the next visit to the room. */
 export function resetTutorial(storage: Pick<Storage, 'removeItem'>, userId: string) {
   try {
     storage.removeItem(doneKey(userId));

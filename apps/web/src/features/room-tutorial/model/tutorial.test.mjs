@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { hasSeenTutorial, markTutorialSeen, resetTutorial, tutorialSteps } from './tutorial.ts';
+import {
+  hasSeenTutorial,
+  markTutorialSeen,
+  resetTutorial,
+  saveTutorialStep,
+  savedTutorialStep,
+  tutorialSteps,
+} from './tutorial.ts';
 
 function memoryStorage() {
   const map = new Map();
@@ -60,4 +67,26 @@ test('the character points at a missing record and waits for actions', () => {
 test('with every record done the character points at nothing', () => {
   const steps = tutorialSteps({ target: 2, firstTodo: null });
   assert.ok(steps.every((step) => step.focus === null));
+});
+
+test('leaving mid-tutorial resumes at the saved step without counting as seen', () => {
+  const storage = memoryStorage();
+  assert.equal(savedTutorialStep(storage, 'user-a'), 0);
+  saveTutorialStep(storage, 'user-a', 3);
+  assert.equal(savedTutorialStep(storage, 'user-a'), 3);
+  assert.equal(hasSeenTutorial(storage, 'user-a'), false);
+  assert.equal(savedTutorialStep(storage, 'user-b'), 0);
+  markTutorialSeen(storage, 'user-a');
+  assert.equal(savedTutorialStep(storage, 'user-a'), 0);
+  saveTutorialStep(storage, 'user-b', 2);
+  resetTutorial(storage, 'user-b');
+  assert.equal(savedTutorialStep(storage, 'user-b'), 0);
+});
+
+test('a broken saved step starts from the beginning', () => {
+  const storage = memoryStorage();
+  storage.setItem('commit-health:room-tutorial:user-a', 'step:abc');
+  assert.equal(savedTutorialStep(storage, 'user-a'), 0);
+  storage.setItem('commit-health:room-tutorial:user-a', 'step:-2');
+  assert.equal(savedTutorialStep(storage, 'user-a'), 0);
 });
