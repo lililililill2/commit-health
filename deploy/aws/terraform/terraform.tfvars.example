@@ -1,0 +1,22 @@
+# Copy to terraform.tfvars (Git ignored) and fill in. No secrets belong here: API secrets go to
+# SSM SecureString parameters under /commit-health/prod/api/ outside Terraform.
+# Must match the region of the ECR repositories and the SSM parameters.
+region            = "us-east-1"
+github_repository = "<owner>/commit-health"
+# Set when the deploy fails with "Not authorized to perform sts:AssumeRoleWithWebIdentity" and the
+# denied event in CloudTrail shows a sub like repo:<owner>@<owner_id>/<repo>@<repo_id>:environment:production.
+# github_repository_oidc_id = "<owner>@<owner_id>/commit-health@<repo_id>"
+
+# Adopt the ECR repositories created by hand (set false after the first apply).
+import_existing_ecr = true
+
+# Set false if the AWS account already has the GitHub Actions OIDC provider.
+create_github_oidc_provider = true
+
+# Public address(es) of the external proxy. Only these reach ports 80 (web) and 8080 (api).
+proxy_cidrs = ["203.0.113.10/32"]
+
+instance_type        = "t3.small"
+asg_min_size         = 1
+asg_desired_capacity = 1
+asg_max_size         = 3

@@ -31,3 +31,10 @@ Thumbs.db
 .idea/
 .vscode/
 .verification/
+
+# Terraform local state, providers and variable files (examples stay tracked)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
