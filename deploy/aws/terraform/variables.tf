@@ -21,6 +21,17 @@ variable "github_repository" {
   type        = string
 }
 
+variable "github_repository_oidc_id" {
+  description = "Same repository with immutable IDs, as <owner>@<owner_id>/<repo>@<repo_id>, for accounts whose OIDC sub claim includes IDs. Read it from the denied AssumeRoleWithWebIdentity event in CloudTrail."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.github_repository_oidc_id == "" || can(regex("^[^/@]+@[0-9]+/[^/@]+@[0-9]+$", var.github_repository_oidc_id))
+    error_message = "github_repository_oidc_id must look like <owner>@<owner_id>/<repo>@<repo_id>."
+  }
+}
+
 variable "create_github_oidc_provider" {
   description = "Create the GitHub Actions OIDC provider. Set false if the account already has one."
   type        = bool

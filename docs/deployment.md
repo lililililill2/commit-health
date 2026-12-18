@@ -5,14 +5,14 @@ Figma 파일 전체 랜딩 페이지를 구현한 것은 아니며, 화면은 �
 
 ## 브랜치별 배포 대상
 
-| 브랜치    | 배포 대상                  | 방식                                                                  |
-| --------- | -------------------------- | --------------------------------------------------------------------- |
-| `develop` | Vercel 개발 서버 (웹·서버) | Vercel Git 연동. 두 프로젝트의 Production Branch를 `develop`으로 지정 |
-| `main`    | AWS 운영 서버              | CI 성공 후 [배포 워크플로](container.md#배포-워크플로-cd)             |
+| 브랜치    | 배포 대상                   | 방식                                                      |
+| --------- | --------------------------- | --------------------------------------------------------- |
+| `develop` | AWS 서버 (EC2 Auto Scaling) | CI 성공 후 [배포 워크플로](container.md#배포-워크플로-cd) |
+| `main`    | Vercel (웹·서버)            | Vercel Git 연동. 두 프로젝트의 Production Branch는 `main` |
 
-두 `vercel.json`의 `git.deploymentEnabled`가 `main` 브랜치 배포를 끕니다. 따라서 Vercel은 `main`을 빌드하지 않습니다.
-Vercel의 Production 환경변수는 개발 서버용 값(개발 DB, 개발 OAuth 클라이언트)이어야 하며 운영 DB나 운영 OAuth 값을 두지 않습니다.
-아래 Vercel 설정과 절차는 개발 서버 기준으로 읽고, 운영 배포는 [container.md](container.md)를 따릅니다.
+Android 앱은 Vercel 서버를 사용하며, AWS 서버와는 DB가 분리되어 있습니다.
+`develop` push는 Vercel Preview 배포도 만들 수 있지만 Production 주소는 `main`만 갱신합니다.
+아래 Vercel 설정과 절차는 `main` 기준이며, AWS 배포는 [container.md](container.md)를 따릅니다.
 
 ## 웹 프로젝트 설정
 

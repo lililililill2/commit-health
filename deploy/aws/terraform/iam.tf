@@ -91,7 +91,11 @@ resource "aws_iam_role" "deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:environment:production"
+          # GitHub sends either <owner>/<repo> or, with immutable IDs, <owner>@<id>/<repo>@<id>
+          "token.actions.githubusercontent.com:sub" = [
+            for repository in compact([var.github_repository, var.github_repository_oidc_id]) :
+            "repo:${repository}:environment:production"
+          ]
         }
       }
     }]

@@ -1,6 +1,6 @@
 # AWS 운영 환경 설정 체크리스트
 
-`main` 브랜치를 AWS(EC2 Auto Scaling, AWS 밖의 외부 프록시)로 배포하기 위해 한 번 설정해야 하는 항목입니다.
+`develop` 브랜치를 AWS(EC2 Auto Scaling, AWS 밖의 외부 프록시)로 배포하기 위해 한 번 설정해야 하는 항목입니다.
 구조와 동작 원리는 [container.md](container.md), Vercel 개발 서버는 [deployment.md](deployment.md)를 참고합니다.
 이 문서의 명령은 AWS 계정에 리소스를 만들거나 바꾸므로 대상 계정과 리전을 확인한 뒤 실행합니다.
 
@@ -154,6 +154,9 @@ PowerShell에서 실행합니다(cmd 아님). `ecr-lifecycle.json`은 VS Code에
 - [ ] IAM OIDC 공급자 `token.actions.githubusercontent.com`, audience `sts.amazonaws.com`
 - [ ] 배포 역할 신뢰 정책을 이 저장소의 `production` environment로 제한:
       `token.actions.githubusercontent.com:sub` = `repo:<owner>/commit-health:environment:production`
+  - 계정에 따라 GitHub가 `repo:<owner>@<owner_id>/commit-health@<repo_id>:environment:production`처럼 ID가 들어간 sub를 보냅니다.
+    배포가 `Not authorized to perform sts:AssumeRoleWithWebIdentity`로 실패하면 CloudTrail(us-east-1)의 거부된
+    `AssumeRoleWithWebIdentity` 이벤트에서 `userName`을 확인하고, `terraform.tfvars`의 `github_repository_oidc_id`에 넣어 적용합니다.
 - [ ] 권한
   - `ecr:GetAuthorizationToken` (`*`)
   - `ecr:BatchCheckLayerAvailability`, `InitiateLayerUpload`, `UploadLayerPart`, `CompleteLayerUpload`, `PutImage`, `BatchGetImage` on `repository/commit-health-*`
@@ -162,7 +165,7 @@ PowerShell에서 실행합니다(cmd 아님). `ecr-lifecycle.json`은 VS Code에
 
 ## 4. GitHub 저장소
 
-- [ ] Environment `production`: 필수 승인자 지정, 배포 브랜치를 `main`으로 제한
+- [ ] Environment `production`: 필수 승인자 지정, 배포 브랜치를 `develop`으로 제한
 - [ ] Variables
 
 | 변수                  | 값                                                            |
@@ -173,7 +176,7 @@ PowerShell에서 실행합니다(cmd 아님). `ecr-lifecycle.json`은 VS Code에
 | `SSM_PREFIX`          | 선택. 기본 `/commit-health/prod`                              |
 | `NEXT_PUBLIC_*`       | 선택. 웹 빌드 인자([container.md](container.md#웹-빌드-인자)) |
 
-`AWS_DEPLOY_ROLE_ARN`을 등록하는 순간부터 `main` CI 성공 시 배포가 실행됩니다. 다른 항목을 먼저 끝냅니다.
+`AWS_DEPLOY_ROLE_ARN`을 등록하는 순간부터 `develop` CI 성공 시 배포가 실행됩니다. 다른 항목을 먼저 끝냅니다.
 
 ## 5. DB와 마이그레이션
 
@@ -183,7 +186,7 @@ PowerShell에서 실행합니다(cmd 아님). `ecr-lifecycle.json`은 VS Code에
 
 ## 6. 수동 배포 검증
 
-- [ ] Actions → Deploy to AWS → Run workflow (승인)
+- [ ] `develop`에 push(또는 PR 머지) → CI의 Deploy to AWS job 승인
 - [ ] 인스턴스 새로 고침 성공, 프록시가 새 인스턴스 IP를 찾아 헬스체크 통과
 - [ ] CloudWatch `/commit-health/prod`에 web, api 로그 확인
 - [ ] 프록시 주소의 `/api/health` 200, 비로그인 `/api/auth/me` 401
@@ -196,15 +199,10 @@ PowerShell에서 실행합니다(cmd 아님). `ecr-lifecycle.json`은 VS Code에
 
 Android 앱은 당분간 기존 Vercel 서버와 그 DB를 계속 사용합니다. AWS 웹과는 DB가 분리되어 있으므로 웹과 앱의 데이터는 공유되지 않습니다.
 
-## 8. Vercel을 개발 서버로 전환
+## 8. Vercel 유지
 
-AWS 운영이 정상 동작하고 **Android 새 릴리스가 AWS 주소로 배포된 뒤에** 진행합니다.
-그 전에 Vercel Production 환경변수를 개발 값으로 바꾸면, 아직 Vercel을 쓰는 Android 앱이 개발 DB와 개발 OAuth로 연결됩니다.
-
-- [ ] web, api 두 프로젝트의 Production Branch를 `develop`으로 변경
-- [ ] Production 환경변수를 개발 DB와 개발 OAuth 값으로 교체(운영 값이 남아 있으면 `develop`이 운영 DB를 사용)
-- [ ] 개발 OAuth 클라이언트에 Vercel 개발 주소 callback과 `https://localhost/api/auth/google/callback` 등록
-- [ ] `vercel.json`의 `main` 배포 끄기 설정이 포함된 변경을 `main`에 반영
+`main`은 계속 Vercel로 배포합니다. Vercel 두 프로젝트의 Production Branch가 `main`인지 확인합니다.
+Android를 AWS로 옮기기 전까지 Vercel의 환경변수와 DB는 바꾸지 않습니다.
 
 ## 외부 프록시 연동
 

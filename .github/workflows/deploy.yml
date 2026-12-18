@@ -1,34 +1,25 @@
 name: Deploy to AWS
 
-# Builds the web and api images after CI succeeds on main, pushes them to ECR, publishes the image
-# tag and instance compose file to SSM, and refreshes the Auto Scaling group. Migrations are not
-# run here; apply them separately after approval (docs/container.md).
+# Builds the web and api images, pushes them to ECR, publishes the image tag and instance compose
+# file to SSM, and refreshes the Auto Scaling group. CI calls it after its checks pass on a develop
+# push; main is deployed to Vercel instead. Migrations are not run here; apply them separately
+# after approval (docs/container.md).
 # Nothing runs until the repository variable AWS_DEPLOY_ROLE_ARN is configured.
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: deploy-production
-  cancel-in-progress: false
-
 jobs:
   deploy:
     name: Build images and refresh instances
-    if: >-
-      ${{
-        vars.AWS_DEPLOY_ROLE_ARN != '' &&
-        (github.event_name == 'workflow_dispatch' ||
-         (github.event.workflow_run.conclusion == 'success' &&
-          github.event.workflow_run.event == 'push'))
-      }}
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    concurrency:
+      group: deploy-aws
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: production
@@ -39,7 +30,7 @@ jobs:
       AWS_REGION: ${{ vars.AWS_REGION }}
       SSM_PREFIX: ${{ vars.SSM_PREFIX || '/commit-health/prod' }}
       ASG_NAME: ${{ vars.ASG_NAME }}
-      IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+      IMAGE_TAG: ${{ github.sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

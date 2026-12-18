@@ -1,7 +1,7 @@
 # 컨테이너 배포
 
 웹과 API를 별도 이미지로 빌드해 기존 리버스 프록시 뒤에서 실행하는 구성입니다.
-`main` 브랜치의 운영 배포 문서입니다. `develop` 브랜치는 기존처럼 Vercel 개발 서버로 배포됩니다([deployment.md](deployment.md#브랜치별-배포-대상)).
+`develop` 브랜치의 AWS 배포 문서입니다. `main` 브랜치는 기존처럼 Vercel로 배포됩니다([deployment.md](deployment.md#브랜치별-배포-대상)).
 
 ```text
 https://<도메인> → 프록시   ─┬─ /api/* → api 컨테이너 :8080 → 기존 PostgreSQL
@@ -106,7 +106,8 @@ CloudWatch 로그 그룹(`/commit-health/prod`)은 미리 만들어 둡니다.
 
 ## 배포 워크플로 (CD)
 
-[deploy.yml](../.github/workflows/deploy.yml)은 `main` push로 실행된 CI가 성공하면(또는 수동 실행 시) 다음을 수행합니다.
+[ci.yml](../.github/workflows/ci.yml)이 `develop` push에서 검사와 DB 테스트를 통과하면 재사용 워크플로 [deploy.yml](../.github/workflows/deploy.yml)을 호출합니다(수동 실행도 가능). 배포 job은 다음을 수행합니다.
+`develop` push의 CI는 새 push로 취소되지 않으며, 배포는 한 번에 하나씩 순서대로 실행됩니다.
 
 1. GitHub OIDC로 배포 역할을 받습니다. 장기 액세스 키를 쓰지 않습니다.
 2. web, api, migrate 이미지를 커밋 SHA 태그로 빌드해 ECR에 push합니다.
@@ -114,7 +115,7 @@ CloudWatch 로그 그룹(`/commit-health/prod`)은 미리 만들어 둡니다.
 4. ASG 인스턴스 새로 고침(새 인스턴스를 먼저 띄우는 방식, `MinHealthyPercentage=100`)을 시작하고 최대 30분 기다립니다.
 
 마이그레이션은 실행하지 않습니다. 새 버전에 migration이 있으면 **승인을 받아** 먼저 적용한 뒤 배포합니다.
-이전 버전으로 되돌리려면 이전 커밋을 가리키는 브랜치나 태그에서 워크플로를 수동 실행합니다.
+이전 버전으로 되돌리려면 SSM `image-tag`를 이전 커밋 SHA로 바꾸고 인스턴스 새로 고침을 시작합니다.
 
 저장소 변수 `AWS_DEPLOY_ROLE_ARN`이 없으면 job이 건너뛰어지므로, AWS 준비 전에는 아무것도 배포되지 않습니다.
 
@@ -127,7 +128,7 @@ CloudWatch 로그 그룹(`/commit-health/prod`)은 미리 만들어 둡니다.
 | `NEXT_PUBLIC_*`        | 선택. 웹 빌드 인자                                 |
 
 GitHub `production` environment에 필수 검토자를 지정하면 배포마다 승인을 거칩니다.
-Vercel은 `vercel.json`의 `git.deploymentEnabled` 설정으로 `main`을 배포하지 않고 `develop`만 개발 서버로 배포합니다.
+Vercel은 Git 연동 그대로 `main`을 배포합니다. `vercel.json`에는 브랜치 배포 제한을 두지 않습니다.
 
 ### IAM 권한
 
