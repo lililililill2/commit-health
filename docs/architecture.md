@@ -92,7 +92,8 @@ need contracts before implementation; their absence alone is not a bug or vulner
 ## Quality and deployment
 
 - [Turbo](../turbo.json): generated-client dependencies, app-specific build outputs/environment, development environment forwarding. Remote cache is disabled.
-- [CI](../.github/workflows/ci.yml): PRs, main pushes, and manual runs. Quality checks cover formatting, lint, types, unit/HTTP tests, Prisma validation, and builds, plus one harness-check step. The DB job applies migrations and tests against disposable PostgreSQL 17.
+- [CI](../.github/workflows/ci.yml): PRs, main and develop pushes, and manual runs. On develop pushes it then calls the [AWS deploy workflow](../.github/workflows/deploy.yml). Quality checks cover formatting, lint, types, unit/HTTP tests, Prisma validation, and builds, plus one harness-check step. The DB job applies migrations and tests against disposable PostgreSQL 17.
 - Web tests use Node's runner with an explicit file list. Server tests use Jest/ts-jest ESM with separate HTTP/DB configurations.
 - [.prettierrc](../.prettierrc) and [.editorconfig](../.editorconfig): single quotes, semicolons, width 100, two-space indentation, LF.
 - [Web](../apps/web/vercel.json) and [server](../apps/server/vercel.json) Vercel projects build through Turbo at the workspace root. See [deployment.md](deployment.md) for approval and sequencing. Local configuration cannot confirm dashboard variables, Git integration, or successful deployment.
+- [Web](../apps/web/Dockerfile) and [server](../apps/server/Dockerfile) Dockerfiles build images for self-hosted deployment behind a proxy; the web image sets `NEXT_BUILD_OUTPUT=standalone`. [compose.yaml](../compose.yaml) runs them locally; [deploy.yml](../.github/workflows/deploy.yml) pushes them to ECR and refreshes an Auto Scaling group whose instances boot from [user-data.sh](../deploy/aws/user-data.sh). See [container.md](container.md).

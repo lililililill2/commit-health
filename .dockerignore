@@ -1,0 +1,29 @@
+# Build context is the repository root. Keep secrets, generated output and unrelated apps out.
+.git
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+apps/server/src/generated
+apps/web/public/food-catalog
+apps/android
+
+# Local configuration and secrets
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+.aws
+.vercel
+.verification
+.codex
+.agents
+.claude
+.idea
+.vscode
+
+# Infrastructure code is not part of the images
+deploy/aws/terraform

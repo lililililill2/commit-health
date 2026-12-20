@@ -3,6 +3,17 @@
 로그인 첫 화면은 Figma의 `logo!!!!!!!!` 레이어 원본과 Google 공식 아이콘을 로컬 자산으로 사용합니다.
 Figma 파일 전체 랜딩 페이지를 구현한 것은 아니며, 화면은 로고와 로그인 버튼 중심으로 구성합니다.
 
+## 브랜치별 배포 대상
+
+| 브랜치    | 배포 대상                   | 방식                                                      |
+| --------- | --------------------------- | --------------------------------------------------------- |
+| `develop` | AWS 서버 (EC2 Auto Scaling) | CI 성공 후 [배포 워크플로](container.md#배포-워크플로-cd) |
+| `main`    | Vercel (웹·서버)            | Vercel Git 연동. 두 프로젝트의 Production Branch는 `main` |
+
+Android 앱은 Vercel 서버를 사용하며, AWS 서버와는 DB가 분리되어 있습니다.
+`develop` push는 Vercel Preview 배포도 만들 수 있지만 Production 주소는 `main`만 갱신합니다.
+아래 Vercel 설정과 절차는 `main` 기준이며, AWS 배포는 [container.md](container.md)를 따릅니다.
+
 ## 웹 프로젝트 설정
 
 | 항목             | 값                                                                       |
@@ -101,7 +112,7 @@ Neon 연동만으로 이 테이블들이 생성되지는 않습니다.
 
 아래 절차는 실행 안내이며 자동 실행되지 않습니다.
 
-1. 배포할 소스 버전과 두 Vercel 프로젝트의 Production Branch(`main`)를 확정합니다.
+1. 배포할 소스 버전과 두 Vercel 프로젝트의 Production Branch(`develop`)를 확정합니다.
    웹에는 `NEXT_PUBLIC_API_BASE_URL=/api`, `API_SERVER_ORIGIN=https://commit-health-api.vercel.app`을 설정합니다.
    서버에는 위 운영 변수와 Neon의 pooled/direct 연결을 설정하고, 두 연결이 같은 Neon 프로젝트·브랜치·DB를 가리키는지 확인합니다.
    Preview에서 운영 DB를 공유하지 않도록 연결 환경도 확인합니다.
@@ -148,8 +159,8 @@ Neon 연동만으로 이 테이블들이 생성되지는 않습니다.
    같은 `migrate status` 명령을 다시 실행해 up to date인지 확인합니다.
    이 명령들은 DB 변경 승인 후 실행할 안내이며 빌드/테스트 과정에서는 실행하지 않습니다.
 
-6. DB 준비 후 변경사항을 커밋·Push하고 기존 PR 흐름으로 `main`에 반영합니다.
-   두 Vercel 프로젝트는 같은 main 변경으로 배포될 수 있으며 완료 순서는 보장되지 않습니다.
+6. DB 준비 후 변경사항을 커밋·Push하고 기존 PR 흐름으로 `develop`에 반영합니다.
+   두 Vercel 프로젝트는 같은 develop 변경으로 배포될 수 있으며 완료 순서는 보장되지 않습니다.
    백엔드 배포가 먼저 준비됐는지 확인하고, 필요하면 프론트 배포를 다시 실행합니다.
 7. 백엔드 Production 주소의 `/api/health`가 JSON 200인지 확인합니다.
    Deployment Protection 로그인 화면으로 이동한다면 API 대상 도메인이 프록시에서 접근 가능하도록 설정을 조정합니다.

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
   workflow_dispatch:
 
@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Only PR runs are superseded; a develop push run may be deploying to AWS.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CI: 'true'
@@ -122,6 +123,16 @@ jobs:
 
       - name: Apply test migrations and run database integration tests
         run: pnpm test:db
+
+  deploy:
+    name: Deploy to AWS
+    needs: [quality, database]
+    # develop pushes only; main keeps deploying to Vercel through its Git integration.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
 
   notify:
     name: Discord CI Notification

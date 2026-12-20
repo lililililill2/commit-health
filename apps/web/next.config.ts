@@ -21,6 +21,8 @@ if (process.env.API_SERVER_ORIGIN) {
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Container images run the self-contained server; Vercel builds keep the default output.
+  output: process.env.NEXT_BUILD_OUTPUT === 'standalone' ? 'standalone' : undefined,
   agentRules: false,
   async rewrites() {
     return apiServerOrigin
