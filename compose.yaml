@@ -1,0 +1,56 @@
+# Local container stack: proxy (HTTPS) -> web + api, using an existing database.
+#   cp apps/server/.env.production.example apps/server/.env.container   # fill in non-production values
+#   docker compose up --build
+# Open https://localhost (Caddy's local CA). Production cookies need HTTPS, so do not use :3000/:8080.
+# Migrations are not part of `up`; run them only against an approved target:
+#   docker compose --profile migrate run --rm migrate
+services:
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:443:443'
+    volumes:
+      - ./deploy/local/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - web
+      - api
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: commit-health-web:local
+    init: true
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3000:3000'
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+      target: api
+    image: commit-health-api:local
+    init: true
+    restart: unless-stopped
+    env_file: apps/server/.env.container
+    environment:
+      FRONTEND_URL: https://localhost
+      CORS_ORIGIN: https://localhost
+      GOOGLE_CALLBACK_URL: https://localhost/api/auth/google/callback
+    ports:
+      - '127.0.0.1:8080:8080'
+
+  migrate:
+    profiles: [migrate]
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+      target: migrate
+    image: commit-health-migrate:local
+    env_file: apps/server/.env.container
+
+volumes:
+  caddy-data:

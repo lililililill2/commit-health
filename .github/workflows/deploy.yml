@@ -1,0 +1,111 @@
+name: Deploy to AWS
+
+# Builds the web and api images, pushes them to ECR, publishes the image tag and instance compose
+# file to SSM, and refreshes the Auto Scaling group. CI calls it after its checks pass on a develop
+# push; main is deployed to Vercel instead. Migrations are not run here; apply them separately
+# after approval (docs/container.md).
+# Nothing runs until the repository variable AWS_DEPLOY_ROLE_ARN is configured.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build images and refresh instances
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    concurrency:
+      group: deploy-aws
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      SSM_PREFIX: ${{ vars.SSM_PREFIX || '/commit-health/prod' }}
+      ASG_NAME: ${{ vars.ASG_NAME }}
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.IMAGE_TAG }}
+          persist-credentials: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Log in to ECR
+        id: ecr
+        run: |
+          account="$(aws sts get-caller-identity --query Account --output text)"
+          registry="${account}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          echo "registry=$registry" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push images
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          NEXT_PUBLIC_API_BASE_URL: ${{ vars.NEXT_PUBLIC_API_BASE_URL }}
+          NEXT_PUBLIC_STRETCH_POSE_MODEL_URL: ${{ vars.NEXT_PUBLIC_STRETCH_POSE_MODEL_URL }}
+          NEXT_PUBLIC_STRETCH_POSE_LEFT_LABEL: ${{ vars.NEXT_PUBLIC_STRETCH_POSE_LEFT_LABEL }}
+          NEXT_PUBLIC_STRETCH_POSE_RIGHT_LABEL: ${{ vars.NEXT_PUBLIC_STRETCH_POSE_RIGHT_LABEL }}
+          NEXT_PUBLIC_STRETCH_POSE_NEUTRAL_LABEL: ${{ vars.NEXT_PUBLIC_STRETCH_POSE_NEUTRAL_LABEL }}
+          NEXT_PUBLIC_STRETCH_POSE_FLIP_INPUT: ${{ vars.NEXT_PUBLIC_STRETCH_POSE_FLIP_INPUT }}
+        run: |
+          docker build -f apps/web/Dockerfile -t "$REGISTRY/commit-health-web:$IMAGE_TAG" \
+            --build-arg NEXT_PUBLIC_API_BASE_URL \
+            --build-arg NEXT_PUBLIC_STRETCH_POSE_MODEL_URL \
+            --build-arg NEXT_PUBLIC_STRETCH_POSE_LEFT_LABEL \
+            --build-arg NEXT_PUBLIC_STRETCH_POSE_RIGHT_LABEL \
+            --build-arg NEXT_PUBLIC_STRETCH_POSE_NEUTRAL_LABEL \
+            --build-arg NEXT_PUBLIC_STRETCH_POSE_FLIP_INPUT \
+            .
+          docker build -f apps/server/Dockerfile --target api \
+            -t "$REGISTRY/commit-health-api:$IMAGE_TAG" .
+          docker build -f apps/server/Dockerfile --target migrate \
+            -t "$REGISTRY/commit-health-migrate:$IMAGE_TAG" .
+          docker push "$REGISTRY/commit-health-web:$IMAGE_TAG"
+          docker push "$REGISTRY/commit-health-api:$IMAGE_TAG"
+          docker push "$REGISTRY/commit-health-migrate:$IMAGE_TAG"
+
+      - name: Publish release to SSM
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          aws ssm put-parameter --name "$SSM_PREFIX/registry" --type String --overwrite \
+            --value "$REGISTRY" > /dev/null
+          aws ssm put-parameter --name "$SSM_PREFIX/compose" --type String --overwrite \
+            --value "file://deploy/aws/compose.yaml" > /dev/null
+          aws ssm put-parameter --name "$SSM_PREFIX/image-tag" --type String --overwrite \
+            --value "$IMAGE_TAG" > /dev/null
+
+      - name: Refresh Auto Scaling instances
+        run: |
+          refresh_id="$(aws autoscaling start-instance-refresh \
+            --auto-scaling-group-name "$ASG_NAME" \
+            --preferences '{"MinHealthyPercentage":100,"MaxHealthyPercentage":200,"InstanceWarmup":300}' \
+            --query InstanceRefreshId --output text)"
+          echo "Instance refresh $refresh_id started for $IMAGE_TAG"
+          for _ in $(seq 1 90); do
+            status="$(aws autoscaling describe-instance-refreshes \
+              --auto-scaling-group-name "$ASG_NAME" --instance-refresh-ids "$refresh_id" \
+              --query 'InstanceRefreshes[0].Status' --output text)"
+            echo "Status: $status"
+            case "$status" in
+              Successful) exit 0 ;;
+              Failed | Cancelled | RollbackSuccessful | RollbackFailed) exit 1 ;;
+            esac
+            sleep 20
+          done
+          echo "Instance refresh did not finish within 30 minutes" >&2
+          exit 1

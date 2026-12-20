@@ -1,0 +1,10 @@
+# Local HTTPS entry for compose.yaml. Routes /api to the API with the path and Origin unchanged.
+localhost {
+	tls internal
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

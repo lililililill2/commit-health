@@ -1,0 +1,35 @@
+# Runs on each Auto Scaling instance. The deploy workflow stores this file in SSM Parameter Store,
+# and deploy/aws/user-data.sh fetches it with the image tag at boot. Keep it under 4 KB.
+# REGISTRY, IMAGE_TAG, AWS_REGION, LOG_GROUP and INSTANCE_ID come from the start script.
+# SSM rejects values containing double braces, so do not use Docker log templates here.
+# Ports listen on the instance address for the external proxy; security groups allow only the proxy.
+services:
+  web:
+    image: ${REGISTRY}/commit-health-web:${IMAGE_TAG}
+    init: true
+    restart: unless-stopped
+    ports:
+      # Published on 80: the proxy's network blocks outbound 3000. Next still listens on 3000 inside.
+      - '80:3000'
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: ${LOG_GROUP}
+        awslogs-stream: web-${INSTANCE_ID:-unknown}
+        awslogs-create-group: 'false'
+
+  api:
+    image: ${REGISTRY}/commit-health-api:${IMAGE_TAG}
+    init: true
+    restart: unless-stopped
+    env_file: /run/commit-health/api.env
+    ports:
+      - '8080:8080'
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: ${LOG_GROUP}
+        awslogs-stream: api-${INSTANCE_ID:-unknown}
+        awslogs-create-group: 'false'

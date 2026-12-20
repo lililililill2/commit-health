@@ -19,7 +19,7 @@
         ".env*",
         "!next-env.d.ts"
       ],
-      "env": ["NEXT_PUBLIC_*", "API_SERVER_ORIGIN"],
+      "env": ["NEXT_PUBLIC_*", "API_SERVER_ORIGIN", "NEXT_BUILD_OUTPUT"],
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**", "public/food-catalog/**"]
     },
     "@commit-health/server#build": {
