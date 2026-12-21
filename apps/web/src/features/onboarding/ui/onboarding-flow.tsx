@@ -89,6 +89,8 @@ export function OnboardingFlow({ userId }: { userId: string }) {
   const [draft, setDraft] = useState<OnboardingDraft>(() => stored?.draft ?? initialDraft());
   const [nicknameError, setNicknameError] = useState<string>();
   const [saved, setSaved] = useState<Profile>();
+  // Set while fixing one answer from the confirm step: finishing it returns straight there.
+  const [fromConfirm, setFromConfirm] = useState(false);
 
   useEffect(() => {
     if (!saved) writeStoredDraft(window.localStorage, userId, { step, draft });
@@ -108,6 +110,7 @@ export function OnboardingFlow({ userId }: { userId: string }) {
     onError: (error) => {
       if (isAxiosError(error) && error.response?.status === 409) {
         setNicknameError(NICKNAME_TAKEN);
+        setFromConfirm(true);
         setStep(STEP.nickname);
       }
     },
@@ -115,8 +118,18 @@ export function OnboardingFlow({ userId }: { userId: string }) {
 
   const update = (change: Partial<OnboardingDraft>) =>
     setDraft((current) => ({ ...current, ...change }));
-  const back = () => setStep((current) => Math.max(STEP.nickname, current - 1));
-  const next = () => setStep((current) => current + 1);
+  const backToConfirm = () => {
+    setFromConfirm(false);
+    setStep(STEP.confirm);
+  };
+  const back = () =>
+    fromConfirm ? backToConfirm() : setStep((current) => Math.max(STEP.nickname, current - 1));
+  const next = () => (fromConfirm ? backToConfirm() : setStep((current) => current + 1));
+  const edit = (target: number) => {
+    setFromConfirm(true);
+    setStep(target);
+  };
+  const nextLabel = fromConfirm ? '수정 완료' : '다음';
 
   const nicknameValid = NICKNAME_PATTERN.test(draft.nickname);
   const ageGroup = draft.ageGroup;
@@ -166,7 +179,7 @@ export function OnboardingFlow({ userId }: { userId: string }) {
     card = (
       <OnboardingFrame
         step={1}
-        onBack={() => setStep(STEP.welcome)}
+        onBack={fromConfirm ? backToConfirm : () => setStep(STEP.welcome)}
         title="뭐라고 부를까요?"
         footer={
           <button
@@ -175,7 +188,7 @@ export function OnboardingFlow({ userId }: { userId: string }) {
             disabled={!nicknameValid}
             onClick={next}
           >
-            다음
+            {nextLabel}
           </button>
         }
       >
@@ -226,7 +239,7 @@ export function OnboardingFlow({ userId }: { userId: string }) {
         description="둘 중 하나를 골라 주세요."
         footer={
           <button type="button" className={primaryButtonClass} disabled={!ageGroup} onClick={next}>
-            다음
+            {nextLabel}
           </button>
         }
       >
@@ -255,7 +268,7 @@ export function OnboardingFlow({ userId }: { userId: string }) {
         description="어떤 기록을 할지는 그날그날 골라요."
         footer={
           <button type="button" className={primaryButtonClass} onClick={next}>
-            다음
+            {nextLabel}
           </button>
         }
       >
@@ -284,7 +297,7 @@ export function OnboardingFlow({ userId }: { userId: string }) {
         description="많이 쓰는 값으로 미리 채워 뒀어요. 그대로 넘어가도 돼요."
         footer={
           <button type="button" className={primaryButtonClass} onClick={next}>
-            다음
+            {nextLabel}
           </button>
         }
       >
@@ -340,7 +353,7 @@ export function OnboardingFlow({ userId }: { userId: string }) {
         description="마음에 드는 모습으로 꾸며 보세요. 나중에 마이페이지에서 다시 바꿀 수 있어요."
         footer={
           <button type="button" className={primaryButtonClass} onClick={next}>
-            다음
+            {nextLabel}
           </button>
         }
       >
@@ -393,27 +406,40 @@ export function OnboardingFlow({ userId }: { userId: string }) {
           </div>
         }
       >
-        <button
-          type="button"
-          onClick={() => setStep(STEP.nickname)}
-          className="flex cursor-pointer items-center gap-4 rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
-        >
-          <span className="size-18 overflow-hidden rounded-full bg-[#d4e8ed]">
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            aria-label="캐릭터 고치기"
+            onClick={() => edit(STEP.character)}
+            className="size-18 cursor-pointer overflow-hidden rounded-full bg-[#d4e8ed] outline-offset-4 outline-[#397ea9]/50 transition-[outline-color] hover:outline-2 focus-visible:outline-2 focus-visible:outline-[#397ea9]"
+          >
             <AvatarPreview avatar={draft.avatar} label="내 캐릭터" />
-          </span>
-          <span className="space-y-0.5 leading-[1.3]">
-            <span className="block text-lg font-bold text-[#1b2a31]">{draft.nickname}</span>
-            <span className="block text-[13px] text-[#6d828b]">
+          </button>
+          <span className="flex flex-col items-start gap-0.5 leading-[1.3]">
+            <button
+              type="button"
+              aria-label={`닉네임 ${draft.nickname} 고치기`}
+              onClick={() => edit(STEP.nickname)}
+              className="-mx-1.5 cursor-pointer rounded-md px-1.5 text-left text-lg font-bold text-[#1b2a31] outline-[#397ea9]/50 hover:outline-2 focus-visible:outline-2 focus-visible:outline-[#397ea9]"
+            >
+              {draft.nickname}
+            </button>
+            <button
+              type="button"
+              aria-label={`나이대 ${ageGroup ? AGE_GROUP_LABEL[ageGroup] : ''} 고치기`}
+              onClick={() => edit(STEP.age)}
+              className="-mx-1.5 cursor-pointer rounded-md px-1.5 text-left text-[13px] text-[#6d828b] outline-[#397ea9]/50 hover:outline-2 focus-visible:outline-2 focus-visible:outline-[#397ea9]"
+            >
               {ageGroup ? AGE_GROUP_LABEL[ageGroup] : ''}
-            </span>
+            </button>
           </span>
-        </button>
+        </div>
         <ul className="rounded-2xl border border-[#d9e3e6] px-5 py-1">
           {rows.map((row) => (
             <li key={row.label} className="border-b border-[#edf2f3] last:border-b-0">
               <button
                 type="button"
-                onClick={() => setStep(row.step)}
+                onClick={() => edit(row.step)}
                 className="flex w-full cursor-pointer items-center justify-between py-3.5 text-sm leading-none focus-visible:outline-2 focus-visible:outline-[#397ea9]"
               >
                 <span className="text-[#4a5f69]">{row.label}</span>

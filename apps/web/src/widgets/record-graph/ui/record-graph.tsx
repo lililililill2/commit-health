@@ -3,11 +3,16 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
-import type { ProfileGoals } from '@/entities/profile';
+import type { AgeGroup, ProfileGoals } from '@/entities/profile';
 import { useDailyRecord, type DailyRecordKind } from '@/entities/record-overview';
 
 import { RECORD_META } from '../model/record-meta';
-import { formatMinutes, summarizeGraph, type InsightIcon } from '../model/graph-summary';
+import {
+  formatMinutes,
+  peerComparison,
+  summarizeGraph,
+  type InsightIcon,
+} from '../model/graph-summary';
 import { BarChart } from './bar-chart';
 import { CalendarChart } from './calendar-chart';
 import { LineChart } from './line-chart';
@@ -56,10 +61,12 @@ export function RecordGraph({
   kind,
   userId,
   goals,
+  ageGroup,
 }: {
   kind: DailyRecordKind;
   userId: string;
   goals: ProfileGoals;
+  ageGroup: AgeGroup;
 }) {
   const record = useDailyRecord(userId, kind);
   const meta = RECORD_META[kind];
@@ -92,6 +99,8 @@ export function RecordGraph({
   const empty = days.length === 0;
   const overlay = empty ? <EmptyState kind={kind} /> : undefined;
   const top = Math.max(0, ...days.map((day) => day.value));
+  const average = empty ? null : days.reduce((total, day) => total + day.value, 0) / days.length;
+  const peer = peerComparison(kind, ageGroup, average);
 
   let chart;
   switch (kind) {
@@ -108,6 +117,7 @@ export function RecordGraph({
             value: goals.sleepGoalMinutes,
             label: `목표 ${formatMinutes(goals.sleepGoalMinutes)}`,
           }}
+          peer={peer?.line}
           tone={(value) => (value >= goals.sleepGoalMinutes ? 'strong' : 'soft')}
           format={formatMinutes}
           overlay={overlay}
@@ -143,6 +153,7 @@ export function RecordGraph({
             label: `하루 한도 ${goals.caffeineLimitMg}mg`,
             tone: 'red',
           }}
+          peer={peer?.line}
           tone={(value) => (value > goals.caffeineLimitMg ? 'over' : 'soft')}
           format={(value) => `${value.toLocaleString('ko-KR')}mg`}
           overlay={overlay}
@@ -242,6 +253,18 @@ export function RecordGraph({
         )}
       </div>
       <div className="mt-6">{chart}</div>
+      {peer && !empty && (
+        <aside
+          aria-label="나이대 평균과 비교"
+          className="mt-5 animate-fade-in rounded-2xl bg-[#f2f7f8] px-4 py-3.5 [animation-delay:500ms] sm:px-5"
+        >
+          <p className="text-[15px] font-bold">나이대 평균과 비교</p>
+          <p className="mt-1 text-sm text-[#1b2a31]">{peer.feedback}</p>
+          <p className="mt-1.5 text-xs text-[#55656f]">
+            점선: {peer.line.label} · 출처: {peer.source}
+          </p>
+        </aside>
+      )}
     </section>
   );
 }

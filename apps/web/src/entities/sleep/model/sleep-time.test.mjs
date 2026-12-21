@@ -3,10 +3,12 @@ import test from 'node:test';
 
 import {
   sleepTimeOptions,
+  sleepHourOptions,
   sleepDuration,
   formatSleepDuration,
   formatSleepTime,
   shiftSleepTime,
+  suggestedSleepTimes,
 } from './sleep-time.ts';
 
 test('15-minute adjustments wrap midnight and preserve empty values', () => {
@@ -61,4 +63,37 @@ test('sleepSpan clips sleep outside the window and rejects invalid input', async
   assert.deepEqual(sleepSpan('10:00', '14:00'), { start: 16 / 18, end: 1 });
   assert.equal(sleepSpan('07:00', '07:00'), null);
   assert.equal(sleepSpan('', '07:00'), null);
+});
+
+test('suggested times wake at 07:00 after the sleep goal, crossing midnight when needed', () => {
+  assert.deepEqual(suggestedSleepTimes(450), { bedtime: '23:30', wakeTime: '07:00' });
+  assert.deepEqual(suggestedSleepTimes(480), { bedtime: '23:00', wakeTime: '07:00' });
+  assert.deepEqual(suggestedSleepTimes(240), { bedtime: '03:00', wakeTime: '07:00' });
+  assert.deepEqual(suggestedSleepTimes(720), { bedtime: '19:00', wakeTime: '07:00' });
+  assert.equal(sleepDuration('23:30', '07:00'), 450);
+});
+
+test('suggested times round to 15 minutes and fall back without a usable goal', () => {
+  assert.deepEqual(suggestedSleepTimes(457), { bedtime: '23:30', wakeTime: '07:00' });
+  for (const goal of [undefined, 0, -30, 1_440, Number.NaN])
+    assert.deepEqual(suggestedSleepTimes(goal), { bedtime: '23:00', wakeTime: '07:00' });
+});
+
+test('hour choices list the night from 20:00 to 07:00 first and still cover every hour', () => {
+  assert.deepEqual(sleepHourOptions.slice(0, 12), [
+    '20',
+    '21',
+    '22',
+    '23',
+    '00',
+    '01',
+    '02',
+    '03',
+    '04',
+    '05',
+    '06',
+    '07',
+  ]);
+  assert.equal(sleepHourOptions.at(-1), '19');
+  assert.equal(new Set(sleepHourOptions).size, 24);
 });

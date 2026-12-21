@@ -332,7 +332,12 @@ export function MyPage() {
               key={selected}
               className="mt-4 animate-graph-rise lg:mt-6 motion-reduce:animate-none"
             >
-              <RecordGraph kind={selected} userId={userId} goals={profile.data.goals} />
+              <RecordGraph
+                kind={selected}
+                userId={userId}
+                goals={profile.data.goals}
+                ageGroup={profile.data.ageGroup}
+              />
             </div>
           )}
         </>

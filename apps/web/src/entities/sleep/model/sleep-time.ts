@@ -33,6 +33,32 @@ export function shiftSleepTime(value: string, delta: number): string {
   return sleepTimeOptions[(((index + delta / 15) % 96) + 96) % 96];
 }
 
+/**
+ * Hour choices for the sleep pickers, starting at 20:00 so a usual night (20:00 to 07:00 the next
+ * morning) reads top to bottom without wrapping. The daytime hours follow, so naps and late wake
+ * times can still be picked.
+ */
+export const sleepHourOptions = Array.from({ length: 24 }, (_, index) =>
+  String((20 + index) % 24).padStart(2, '0'),
+);
+
+const DEFAULT_WAKE_TIME = '07:00';
+const DEFAULT_BEDTIME = '23:00';
+
+/**
+ * Starting times for a new sleep record: waking at 07:00 after the goal length, so a typical
+ * night needs only a small adjustment. Without a usable goal it falls back to 23:00–07:00.
+ */
+export function suggestedSleepTimes(goalMinutes?: number): { bedtime: string; wakeTime: string } {
+  const steps = goalMinutes === undefined ? NaN : Math.round(goalMinutes / 15);
+  if (!Number.isInteger(steps) || steps <= 0 || steps >= 96)
+    return { bedtime: DEFAULT_BEDTIME, wakeTime: DEFAULT_WAKE_TIME };
+  return {
+    bedtime: shiftSleepTime(DEFAULT_WAKE_TIME, -steps * 15),
+    wakeTime: DEFAULT_WAKE_TIME,
+  };
+}
+
 /** The night the sleep timeline draws: 18:00 one day to 12:00 the next. */
 export const SLEEP_WINDOW = { startHour: 18, hours: 18 } as const;
 
