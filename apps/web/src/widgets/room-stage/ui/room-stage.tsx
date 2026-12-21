@@ -27,7 +27,7 @@ import {
   type RoomItemStatus,
   type RoomLayer,
 } from '@/features/room-viewer';
-import { ShopPanel, useShopSelection, type PreviewLayer } from '@/features/shop';
+import { CoinChip, ShopPanel, useShopSelection, type PreviewLayer } from '@/features/shop';
 import { cn } from '@/shared/lib';
 
 import { RecordPanel } from './record-panel';
@@ -241,6 +241,9 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         <p className={`${chipClass} hidden rounded-full px-4.5 py-3 text-sm font-medium sm:block`}>
           {today.format(new Date())}
         </p>
+        <CoinChip
+          className={`${chipClass} flex items-center rounded-full px-4 py-3 text-sm font-bold tabular-nums`}
+        />
         <button
           type="button"
           aria-label="상점 열기"

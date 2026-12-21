@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import { cn } from '@/shared/lib';
 
@@ -11,7 +11,9 @@ import {
   packageContents,
   separatePrice,
 } from '../model/shop-catalog';
+import { purchaseState } from '../model/purchase-state';
 import type { ShopSelection } from '../model/use-shop-selection';
+import { purchaseError, usePurchase, useWallet } from '../model/wallet';
 
 const price = new Intl.NumberFormat('ko-KR');
 
@@ -35,6 +37,11 @@ export function ShopPanel({
   const heading = useRef<HTMLHeadingElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const contents = packageContents(item);
+  const wallet = useWallet();
+  const purchase = usePurchase();
+  const [bought, setBought] = useState<string | null>(null);
+  const state = purchaseState(item, wallet.data);
+  const owned = new Set(wallet.data?.owned);
 
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
@@ -87,6 +94,17 @@ export function ShopPanel({
           <p className="text-[13px] text-[#55656f]">
             왼쪽 방에서 고른 상품이 바꾸는 부분만 선명하게 보여요.
           </p>
+        </div>
+        <div className="shrink-0 text-right" aria-live="polite">
+          <p className="rounded-full bg-[#fff4d6] px-3.5 py-1.5 text-sm font-bold text-[#8a5a00] tabular-nums">
+            {wallet.data ? `${price.format(wallet.data.balance)} 코인` : '코인 확인 중…'}
+          </p>
+          {wallet.data && (
+            <p className="mt-1 text-[12px] text-[#55656f]">
+              오늘 +{wallet.data.today.coins}
+              {wallet.data.today.bonus && ' · 목표 보너스'}
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -152,7 +170,11 @@ export function ShopPanel({
                 <span aria-hidden="true" className="block aspect-[4/3] rounded-lg bg-[#eef3f4]" />
                 <span className="leading-5 font-medium break-keep">{good.name}</span>
                 <span className="mt-auto text-xs text-[#55656f] tabular-nums">
-                  {price.format(good.price)} 코인
+                  {owned.has(good.id) ? (
+                    <span className="font-bold text-[#2f7d57]">보유 중</span>
+                  ) : (
+                    `${price.format(good.price)} 코인`
+                  )}
                 </span>
               </button>
             </li>
@@ -180,13 +202,33 @@ export function ShopPanel({
         </p>
         <button
           type="button"
-          disabled
-          className="flex h-12 w-full items-center justify-center rounded-[14px] bg-[#397ea9] text-base font-bold text-white disabled:cursor-default disabled:opacity-50"
+          disabled={state.kind !== 'ready' || purchase.isPending}
+          onClick={() => {
+            setBought(null);
+            purchase.mutate(item.id, { onSuccess: () => setBought(item.name) });
+          }}
+          className="flex h-12 w-full cursor-pointer items-center justify-center rounded-[14px] bg-[#397ea9] text-base font-bold text-white hover:bg-[#2f6c92] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:opacity-50"
         >
-          구매 준비 중
+          {purchase.isPending
+            ? '구매하는 중…'
+            : state.kind === 'owned'
+              ? '이미 가지고 있어요'
+              : state.kind === 'short'
+                ? `${price.format(state.missing)} 코인이 더 필요해요`
+                : state.kind === 'loading'
+                  ? '코인 확인 중…'
+                  : `${price.format(item.price)} 코인으로 구매하기`}
         </button>
-        <p className="text-xs text-[#55656f]">
-          샘플 상품이에요. 실제 모습과 구매는 아직 준비 중이에요.
+        <p role="status" className="text-xs text-[#55656f]">
+          {purchase.isError
+            ? purchaseError(purchase.error)
+            : bought
+              ? `${bought}을(를) 샀어요.`
+              : wallet.data
+                ? `기록 하나에 ${wallet.data.rule.perRecord}코인, 하루 목표를 채우면 ${wallet.data.rule.goalBonus}코인을 더 받아요. 아이템 모습은 준비 중이에요.`
+                : wallet.isError
+                  ? '코인을 불러오지 못했어요.'
+                  : ''}
         </p>
       </div>
     </aside>
