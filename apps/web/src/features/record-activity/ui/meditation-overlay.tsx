@@ -99,11 +99,18 @@ export function MeditationOverlay({ meditation }: { meditation: Meditation }) {
         </button>
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-10 flex justify-center px-6 sm:bottom-16">
+        {/* A new key per line remounts it, so each line fades in instead of snapping. */}
         <p
+          key={state.paused ? 'paused' : line}
           aria-live="polite"
-          className="max-w-2xl rounded-2xl bg-[#1b2a31]/72 px-6 py-4 text-center text-lg leading-relaxed text-white shadow-lg backdrop-blur-sm sm:text-xl"
+          className={cn(
+            'max-w-2xl rounded-2xl px-6 py-4 text-center text-lg leading-relaxed shadow-lg backdrop-blur-sm transition-opacity duration-1000 starting:opacity-0 motion-reduce:transition-none sm:text-xl',
+            line || state.paused ? 'bg-[#1b2a31]/72 text-white' : 'bg-[#1b2a31]/40 text-white/80',
+          )}
         >
-          {state.paused ? '잠시 멈췄어요. 준비되면 이어 하기를 눌러 주세요.' : line || '…'}
+          {state.paused
+            ? '잠시 멈췄어요. 준비되면 이어 하기를 눌러 주세요.'
+            : line || '편하게 자리를 잡아요. 곧 안내가 시작돼요.'}
         </p>
       </div>
     </>

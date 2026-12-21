@@ -4,6 +4,7 @@ import {
   MEDITATION_MINIMUM_SECONDS,
   MEDITATION_SCRIPT,
   MEDITATION_THEMES,
+  LEAD_IN_SECONDS,
   lineIndexAt,
   scheduleScript,
 } from './meditation-content.ts';
@@ -16,10 +17,10 @@ test('each line waits for the previous one to be read and its pause', () => {
     { text: '다음', pause: 2 },
   ]);
   assert.deepEqual(
-    lines.map((line) => line.at),
+    lines.map((line) => line.at - LEAD_IN_SECONDS),
     [0, 5],
   );
-  assert.equal(totalSeconds, 8);
+  assert.equal(totalSeconds - LEAD_IN_SECONDS, 8);
 });
 
 test('a recorded line waits for its recording instead of the estimate', () => {
@@ -30,11 +31,14 @@ test('a recorded line waits for its recording instead of the estimate', () => {
     ],
     [{ text: 'abcdefghij', file: '/a.mp3', seconds: 6.2 }],
   );
-  assert.deepEqual(lines, [
-    { at: 0, text: 'abcdefghij', file: '/a.mp3' },
-    { at: 10, text: '다음', file: null },
-  ]);
-  assert.equal(totalSeconds, 13);
+  assert.deepEqual(
+    lines.map(({ at, ...line }) => ({ ...line, at: at - LEAD_IN_SECONDS })),
+    [
+      { text: 'abcdefghij', file: '/a.mp3', at: 0 },
+      { text: '다음', file: null, at: 10 },
+    ],
+  );
+  assert.equal(totalSeconds - LEAD_IN_SECONDS, 13);
 });
 
 test('every theme runs past the minimum, so finishing it always records', () => {
@@ -47,9 +51,10 @@ test('every theme runs past the minimum, so finishing it always records', () => 
   }
 });
 
-test('finds the line showing at a moment', () => {
+test('finds the line showing at a moment, after a quiet start', () => {
   const { lines } = scheduleScript(MEDITATION_SCRIPT);
-  assert.equal(lineIndexAt(lines, 0), 0);
+  assert.equal(lineIndexAt(lines, 0), -1, 'nothing is said during the quiet start');
+  assert.equal(lineIndexAt(lines, LEAD_IN_SECONDS), 0);
   assert.equal(lineIndexAt(lines, lines[3].at - 1), 2);
   assert.equal(lineIndexAt(lines, lines[3].at), 3);
   assert.equal(lineIndexAt(lines, 10_000), lines.length - 1);
