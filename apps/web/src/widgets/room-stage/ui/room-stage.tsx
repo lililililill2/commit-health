@@ -24,7 +24,10 @@ import {
   RoomViewer,
   type RoomItemKey,
   type RoomItemStatus,
+  type RoomLayer,
 } from '@/features/room-viewer';
+import { ShopPanel, useShopSelection, type PreviewLayer } from '@/features/shop';
+import { cn } from '@/shared/lib';
 
 import { RecordPanel } from './record-panel';
 
@@ -65,6 +68,20 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
     [],
   );
   const panelRef = useRef<HTMLElement>(null);
+  const [shop, setShop] = useState<{ closing: boolean } | null>(null);
+  const closeShop = useCallback(() => setShop((current) => current && { closing: true }), []);
+  const removeShop = useCallback(() => setShop(null), []);
+  const shopping = useShopSelection();
+  // While the shop is open the room moves aside and becomes its preview.
+  const browsing = shop !== null && !shop.closing;
+  const showcase = browsing
+    ? {
+        clear: shopping.clear.filter(
+          (layer: PreviewLayer): layer is RoomLayer => layer !== 'background',
+        ),
+        closeUp: shopping.tab === 'cosmetic',
+      }
+    : null;
   // The camera's focus timeline also slides the panel, so both move as one.
   const slidePanel = useCallback((amount: number) => {
     const element = panelRef.current;
@@ -141,12 +158,27 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       <h1 id="room-heading" className="sr-only">
         {profile.nickname}님의 방
       </h1>
-      <div className="absolute inset-0">
+      <div
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-0 bg-white transition-opacity duration-300 motion-reduce:transition-none',
+          browsing && !shopping.clear.includes('background') ? 'opacity-60' : 'opacity-0',
+        )}
+      />
+      <div
+        className={cn(
+          'absolute inset-0 transition-[translate] duration-500 ease-[cubic-bezier(0.33,1,0.68,1)] motion-reduce:transition-none',
+          // Centres the room in what the shop leaves free: above it on phones, left of it otherwise.
+          browsing &&
+            '-translate-y-[28dvh] sm:translate-y-0 sm:-translate-x-[calc((min(520px,100vw_-_3rem)_+_1.5rem)/2)]',
+        )}
+      >
         <RoomViewer
           focused={openRecord ?? step?.focus ?? null}
           onFocusAmount={slidePanel}
           statuses={statuses}
           avatar={profile.avatar}
+          showcase={showcase}
           onRotate={(radians) => {
             // A real drag, not a click: the room has to turn a fair way before moving on.
             if (step?.waitFor !== 'rotate') return;
@@ -195,19 +227,52 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         </nav>
       </div>
 
-      <p
-        hidden={panel !== null}
-        className={`${chipClass} pointer-events-none absolute top-8 right-8 hidden rounded-full sm:block px-4.5 py-3 text-sm font-medium`}
+      <div
+        hidden={panel !== null || shop !== null}
+        className="pointer-events-none absolute top-5 right-5 flex items-center gap-2 sm:top-8 sm:right-8"
       >
-        {today.format(new Date())}
-      </p>
+        <p className={`${chipClass} hidden rounded-full px-4.5 py-3 text-sm font-medium sm:block`}>
+          {today.format(new Date())}
+        </p>
+        <button
+          type="button"
+          aria-label="상점 열기"
+          aria-haspopup="dialog"
+          onClick={() => setShop({ closing: false })}
+          className={`${chipClass} pointer-events-auto grid size-11 cursor-pointer place-items-center rounded-full text-[#1f2e3b] transition-colors hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 4h2.2l2.1 10.2a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6.1" />
+            <circle cx="9.5" cy="19.5" r="1.3" />
+            <circle cx="17" cy="19.5" r="1.3" />
+          </svg>
+        </button>
+      </div>
+      {shop && (
+        <ShopPanel
+          selection={shopping}
+          closing={shop.closing}
+          onClose={closeShop}
+          onClosed={removeShop}
+        />
+      )}
       <p
-        hidden={step !== undefined}
+        hidden={step !== undefined || shop !== null}
         className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center sm:bottom-12 text-[13px] text-[#55656f]"
       >
         드래그해서 방을 돌려 보세요 · 이름표가 붙은 물건을 누르면 기록해요
       </p>
-      {step && !panel && (
+      {step && !panel && !shop && (
         <TutorialDialogue
           name={profile.nickname}
           avatar={profile.avatar}
