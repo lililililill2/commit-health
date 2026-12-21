@@ -1,8 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState, type PointerEvent } from 'react';
 
-import { mealKinds, mealLabels, useMeals, type MealKind } from '@/entities/meal';
+import {
+  mealKinds,
+  mealLabels,
+  useMeals,
+  useSchool,
+  useSchoolMenus,
+  type MealKind,
+} from '@/entities/meal';
 import { useSession } from '@/entities/session';
 import { cn } from '@/shared/lib';
 
@@ -12,22 +19,31 @@ import {
   dayInput,
   draftSlot,
   hasMeal,
-  itemEnergy,
   mainMealKinds,
+  openingMeal,
   pendingInput,
   readDayDraft,
+  slotEnergy,
   writeDayDraft,
   type DayDraft,
   type DraftSlot,
+  type MainMealKind,
 } from '../model/meal-draft';
 import { MealEditor } from './meal-editor';
 import { mealAlert, mealButton, mealInput, mealMuted, mealPrimary } from './meal-styles';
 
 const koreanDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
 
-function DayMeals({ userId, date }: { userId: string; date: string }) {
+/** Each meal card takes this share of the row, so the neighbouring meals peek in at the sides. */
+const SLIDE_WIDTH = 86;
+const slideTransform = (index: number) =>
+  `translateX(${(100 - SLIDE_WIDTH) / 2 - index * SLIDE_WIDTH}%)`;
+
+function DayMeals({ userId, date, today }: { userId: string; date: string; today: string }) {
   const meals = useMeals(userId, date);
   const change = useSaveMealDay(userId);
+  const school = useSchool(userId);
+  const schoolMenus = useSchoolMenus(userId, date, school.data);
   const storageKey = `commit-health:meal-draft:v1:${userId}:${date}`;
   const [draft, setDraft] = useState(() => readDayDraft(storageKey));
   const [editor, setEditor] = useState<MealKind>();
@@ -41,6 +57,13 @@ function DayMeals({ userId, date }: { userId: string; date: string }) {
     SNACK: draft?.slots.SNACK ?? draftSlot(records.get('SNACK')),
   };
   const completed = mainMealKinds.filter((kind) => hasMeal(slots[kind])).length;
+  // Opened at the meal for the current time (or the first unanswered one on a past day).
+  const [openedAt] = useState(() => new Date());
+  const [picked, setPicked] = useState<MainMealKind>();
+  const current = picked ?? openingMeal(date, today, openedAt, slots);
+  const swipe = useRef<{ id: number; x: number; y: number; dragging: boolean } | null>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const index = mainMealKinds.indexOf(current);
   const hasPendingInput = mealKinds.some((kind) => pendingInput(slots[kind]));
   const allValid = mealKinds.every((kind) => canSaveSlot(slots[kind]));
   const canSave = Boolean(draft && meals.data && completed === 3 && allValid && !change.isPending);
@@ -76,6 +99,192 @@ function DayMeals({ userId, date }: { userId: string; date: string }) {
     setMessage('');
   }
 
+  function renderSlot(kind: MealKind) {
+    const slot = slots[kind];
+    const ready = hasMeal(slot);
+    const snacks = kind === 'SNACK';
+    const count = slot.items.length + (slot.school?.menu.length ?? 0);
+    const energy = slotEnergy(slot);
+    const schoolKcal = energy.schoolKcal;
+    const menu = snacks ? undefined : schoolMenus.data?.meals.find((meal) => meal.kind === kind);
+    const schoolRecorded =
+      Boolean(slot.school) || slot.items.some((item) => item.source === 'SCHOOL');
+    // One-tap add, only while this meal has no school menu yet and the dishes still fit.
+    const quickSchool =
+      school.data && menu?.items.length && !schoolRecorded && menu.items.length <= 40 - count
+        ? { ...school.data, menu }
+        : undefined;
+    return (
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-medium">
+            {mealLabels[kind]} {snacks && <span className={mealMuted}>선택</span>}
+          </h3>
+          <div className="flex flex-col items-end gap-1.5">
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                className={mealButton}
+                disabled={change.isPending}
+                aria-expanded={editor === kind}
+                onClick={() => setEditor(editor === kind ? undefined : kind)}
+              >
+                {editor === kind ? '닫기' : count ? '음식 수정' : '음식 담기'}
+              </button>
+              {!snacks && (
+                <button
+                  type="button"
+                  aria-pressed={slot.skipped}
+                  className={slot.skipped ? mealPrimary : mealButton}
+                  disabled={change.isPending}
+                  onClick={() =>
+                    editSlot(kind, {
+                      previous: slot.previous,
+                      items: [],
+                      skipped: !slot.skipped,
+                    })
+                  }
+                >
+                  안 먹었어요
+                </button>
+              )}
+              {snacks && (count > 0 || pendingInput(slot)) && (
+                <button
+                  type="button"
+                  className={mealButton}
+                  disabled={change.isPending}
+                  onClick={() =>
+                    editSlot(kind, { previous: slot.previous, items: [], skipped: false })
+                  }
+                >
+                  간식 비우기
+                </button>
+              )}
+            </div>
+            {quickSchool && (
+              <button
+                type="button"
+                className={cn(mealButton, 'min-h-8 rounded-md px-2 py-1 text-xs')}
+                disabled={change.isPending}
+                title={`${mealLabels[kind]} 급식 바로 담기`}
+                aria-label={`${mealLabels[kind]} 급식 바로 담기: ${quickSchool.menu.items.join(', ')}`}
+                onClick={() =>
+                  editSlot(kind, {
+                    ...slot,
+                    skipped: false,
+                    school: {
+                      officeCode: quickSchool.officeCode,
+                      schoolCode: quickSchool.schoolCode,
+                      menu: quickSchool.menu.items,
+                      mealKcal: quickSchool.menu.mealKcal,
+                    },
+                  })
+                }
+              >
+                <span aria-hidden="true" className="font-bold">
+                  +
+                </span>{' '}
+                급식
+              </button>
+            )}
+          </div>
+        </div>
+        {slot.skipped ? (
+          <p className={mealMuted}>안 먹었어요</p>
+        ) : ready ? (
+          <>
+            {schoolKcal != null && (
+              <p className={mealMuted}>
+                학교 제공 한 끼 열량 · {schoolKcal.toLocaleString('ko-KR')} kcal
+              </p>
+            )}
+            {energy.counted > 0 && (
+              <p className={mealMuted}>
+                계산한 에너지 합계 {energy.total} kcal
+                {schoolKcal != null && ' (급식 포함)'}
+              </p>
+            )}
+            <ul className="max-h-32 space-y-1 overflow-y-auto text-sm">
+              {slot.items.map((item) => (
+                <li key={item.key} className="break-words">
+                  {item.name}
+                  {item.source !== 'SCHOOL' && item.legacyEnergy === undefined && (
+                    <span className={mealMuted}> · {item.portions}인분</span>
+                  )}
+                </li>
+              ))}
+              {slot.school && <li className={mealMuted}>급식 · {slot.school.menu.join(' · ')}</li>}
+            </ul>
+          </>
+        ) : (
+          <p className={mealMuted}>
+            {pendingInput(slot) ? '입력 중인 음식이 있어요.' : '아직 입력하지 않았어요.'}
+          </p>
+        )}
+        {editor === kind && (
+          <MealEditor
+            key={kind}
+            userId={userId}
+            date={date}
+            kind={kind}
+            draft={slot}
+            busy={change.isPending}
+            onChange={(next) => editSlot(kind, next)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  function show(kind: MainMealKind) {
+    setPicked(kind);
+    // An editor open on another main meal would keep the row tall while hidden beside it.
+    if (editor && editor !== 'SNACK' && editor !== kind) setEditor(undefined);
+  }
+
+  function move(step: number, focusTab = false) {
+    const next = mainMealKinds[index + step];
+    if (!next) return;
+    show(next);
+    if (focusTab) document.getElementById(`meal-tab-${next}`)?.focus();
+  }
+
+  // Drag (mouse) or swipe (touch) the row of meal cards sideways. Gestures that start on inputs,
+  // buttons or links stay with those controls.
+  function startSwipe(event: PointerEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+    if (event.button !== 0 || target.closest('input, select, textarea, button, a')) return;
+    swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
+  }
+
+  function dragSwipe(event: PointerEvent<HTMLDivElement>) {
+    const start = swipe.current;
+    const row = track.current;
+    if (!start || !row || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    if (!start.dragging) {
+      if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(event.clientY - start.y)) return;
+      start.dragging = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      event.currentTarget.dataset.dragging = 'true';
+    }
+    // The row follows the pointer one to one, with resistance past the first and last meal.
+    const edge = (dx > 0 && index === 0) || (dx < 0 && index === mainMealKinds.length - 1);
+    row.style.transform = `${slideTransform(index)} translateX(${edge ? dx * 0.25 : dx}px)`;
+  }
+
+  function endSwipe(event: PointerEvent<HTMLDivElement>) {
+    const start = swipe.current;
+    if (!start || start.id !== event.pointerId) return;
+    swipe.current = null;
+    delete event.currentTarget.dataset.dragging;
+    if (track.current) track.current.style.transform = slideTransform(index);
+    const dx = event.clientX - start.x;
+    const width = event.currentTarget.clientWidth;
+    // A quarter of the card, or a short flick, is enough to change meals.
+    if (start.dragging && Math.abs(dx) > Math.min(80, width * 0.25)) move(dx < 0 ? 1 : -1);
+  }
+
   return (
     <section aria-labelledby="meal-records-title" className="space-y-3">
       <h2 id="meal-records-title" className="text-lg font-semibold">
@@ -97,111 +306,109 @@ function DayMeals({ userId, date }: { userId: string; date: string }) {
       {meals.data && (
         <>
           <p className={mealMuted}>아침·점심·저녁 {completed}/3</p>
-          <ul className="divide-y divide-current/10">
-            {mealKinds.map((kind) => {
-              const slot = slots[kind];
-              const ready = hasMeal(slot);
-              const snacks = kind === 'SNACK';
-              const count = slot.items.length + (slot.school?.menu.length ?? 0);
-              const schoolKcal =
-                slot.school?.mealKcal ??
-                slot.items.find((item) => item.schoolMealKcal != null)?.schoolMealKcal;
-              const energies = slot.items.map(itemEnergy).filter((energy) => energy !== null);
-              const total =
-                Math.round(energies.reduce((sum, energy) => sum + energy, 0) * 100) / 100;
-              return (
-                <li key={kind} className="space-y-2 py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-medium">
-                      {mealLabels[kind]} {snacks && <span className={mealMuted}>선택</span>}
-                    </h3>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        className={mealButton}
-                        disabled={change.isPending}
-                        aria-expanded={editor === kind}
-                        onClick={() => setEditor(editor === kind ? undefined : kind)}
+          <div className="space-y-3">
+            <div
+              role="tablist"
+              aria-label="끼니 선택"
+              className="grid grid-cols-3 gap-1 rounded-xl bg-[#e8f0f2] p-1"
+              onKeyDown={(event) => {
+                const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+                if (!step) return;
+                event.preventDefault();
+                move(step, true);
+              }}
+            >
+              {mainMealKinds.map((kind) => (
+                <button
+                  key={kind}
+                  id={`meal-tab-${kind}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={kind === current}
+                  aria-controls="meal-card"
+                  tabIndex={kind === current ? 0 : -1}
+                  onClick={() => show(kind)}
+                  className={cn(
+                    'flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-sm font-medium focus-visible:outline-2 focus-visible:outline-[#397ea9]',
+                    kind === current
+                      ? 'bg-white font-bold text-[#1b2a31] shadow-sm'
+                      : 'text-[#4a5f69] hover:bg-white/60',
+                  )}
+                >
+                  {mealLabels[kind]}
+                  {hasMeal(slots[kind]) && (
+                    <span aria-label="입력함" className="text-[#2f7d57]">
+                      ✓
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <div
+              id="meal-card"
+              role="tabpanel"
+              aria-labelledby={`meal-tab-${current}`}
+              aria-roledescription="넘길 수 있는 끼니 카드"
+              onPointerDown={startSwipe}
+              onPointerMove={dragSwipe}
+              onPointerUp={endSwipe}
+              onPointerCancel={endSwipe}
+              className="group/row -mx-1 cursor-grab touch-pan-y overflow-hidden py-1 data-[dragging=true]:cursor-grabbing data-[dragging=true]:select-none"
+            >
+              <div
+                ref={track}
+                className="flex items-start transition-transform duration-300 ease-out group-data-[dragging=true]/row:transition-none motion-reduce:transition-none"
+                style={{ transform: slideTransform(index) }}
+              >
+                {mainMealKinds.map((kind) => {
+                  const active = kind === current;
+                  return (
+                    <div
+                      key={kind}
+                      className="relative shrink-0 px-1"
+                      style={{ width: `${SLIDE_WIDTH}%` }}
+                    >
+                      <div
+                        inert={!active}
+                        className={cn(
+                          'rounded-xl border bg-white p-4 transition duration-300 motion-reduce:transition-none',
+                          active
+                            ? 'border-[#c9d6da] shadow-[0_4px_14px_rgb(31_51_71/0.08)]'
+                            : 'scale-[0.96] border-[#d9e3e6] opacity-55',
+                        )}
                       >
-                        {editor === kind ? '닫기' : count ? '음식 수정' : '음식 담기'}
-                      </button>
-                      {!snacks && (
+                        {renderSlot(kind)}
+                      </div>
+                      {!active && (
+                        // The visible edge of a neighbouring meal also moves to it when clicked.
                         <button
                           type="button"
-                          aria-pressed={slot.skipped}
-                          className={slot.skipped ? mealPrimary : mealButton}
-                          disabled={change.isPending}
-                          onClick={() =>
-                            editSlot(kind, {
-                              previous: slot.previous,
-                              items: [],
-                              skipped: !slot.skipped,
-                            })
-                          }
-                        >
-                          안 먹었어요
-                        </button>
-                      )}
-                      {snacks && (count > 0 || pendingInput(slot)) && (
-                        <button
-                          type="button"
-                          className={mealButton}
-                          disabled={change.isPending}
-                          onClick={() =>
-                            editSlot(kind, { previous: slot.previous, items: [], skipped: false })
-                          }
-                        >
-                          간식 비우기
-                        </button>
+                          tabIndex={-1}
+                          aria-label={`${mealLabels[kind]}으로 넘기기`}
+                          onClick={() => show(kind)}
+                          className="absolute inset-0 cursor-pointer rounded-xl"
+                        />
                       )}
                     </div>
-                  </div>
-                  {slot.skipped ? (
-                    <p className={mealMuted}>안 먹었어요</p>
-                  ) : ready ? (
-                    <>
-                      {schoolKcal != null && (
-                        <p className={mealMuted}>
-                          학교 제공 한 끼 열량 · {schoolKcal.toLocaleString('ko-KR')} kcal
-                        </p>
-                      )}
-                      {energies.length > 0 && (
-                        <p className={mealMuted}>계산한 에너지 합계 {total} kcal</p>
-                      )}
-                      <ul className="max-h-32 space-y-1 overflow-y-auto text-sm">
-                        {slot.items.map((item) => (
-                          <li key={item.key} className="break-words">
-                            {item.name}
-                            {item.source !== 'SCHOOL' && item.legacyEnergy === undefined && (
-                              <span className={mealMuted}> · {item.portions}인분</span>
-                            )}
-                          </li>
-                        ))}
-                        {slot.school && (
-                          <li className={mealMuted}>급식 · {slot.school.menu.join(' · ')}</li>
-                        )}
-                      </ul>
-                    </>
-                  ) : (
-                    <p className={mealMuted}>
-                      {pendingInput(slot) ? '입력 중인 음식이 있어요.' : '아직 입력하지 않았어요.'}
-                    </p>
+                  );
+                })}
+              </div>
+            </div>
+            <div aria-hidden="true" className="flex justify-center gap-1.5">
+              {mainMealKinds.map((kind) => (
+                <span
+                  key={kind}
+                  className={cn(
+                    'h-1.5 rounded-full transition-all duration-300',
+                    kind === current ? 'w-5 bg-[#397ea9]' : 'w-1.5 bg-[#c9d6da]',
                   )}
-                  {editor === kind && (
-                    <MealEditor
-                      key={kind}
-                      userId={userId}
-                      date={date}
-                      kind={kind}
-                      draft={slot}
-                      busy={change.isPending}
-                      onChange={(next) => editSlot(kind, next)}
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                />
+              ))}
+            </div>
+          </div>
+          <div className="rounded-xl border border-[#d9e3e6] bg-white p-4">
+            {renderSlot('SNACK')}
+          </div>
           <div className="space-y-2 border-t border-[#d9e3e6] pt-4">
             {message && (
               <p role="status" className="text-sm text-[#2f7d57]">
@@ -276,6 +483,7 @@ export function MealPanel() {
           key={`${session.data.user.id}:${date}`}
           userId={session.data.user.id}
           date={date}
+          today={today}
         />
       )}
       <footer className="flex flex-wrap gap-x-4 gap-y-2 border-t border-current/15 pt-4 text-xs">

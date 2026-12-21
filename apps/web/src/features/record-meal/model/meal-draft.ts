@@ -27,6 +27,37 @@ export type DraftSlot = {
 export type DraftSlots = Partial<Record<MealKind, DraftSlot>>;
 export type DayDraft = { requestId: string; slots: DraftSlots };
 export const mainMealKinds = ['BREAKFAST', 'LUNCH', 'DINNER'] as const;
+export type MainMealKind = (typeof mainMealKinds)[number];
+
+const koreanClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Seoul',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** The main meal for a moment in Korea: until 10:30 breakfast, until 16:00 lunch, then dinner. */
+export function mealAt(now: Date): MainMealKind {
+  const [hour, minute] = koreanClock.format(now).split(':').map(Number);
+  const minutes = hour * 60 + minute;
+  if (minutes < 10 * 60 + 30) return 'BREAKFAST';
+  if (minutes < 16 * 60) return 'LUNCH';
+  return 'DINNER';
+}
+
+/**
+ * The meal card to show first: today follows the clock; a past day opens on its first meal
+ * that still needs an answer, or breakfast when all three are done.
+ */
+export function openingMeal(
+  date: string,
+  today: string,
+  now: Date,
+  slots: Record<MainMealKind, DraftSlot>,
+): MainMealKind {
+  if (date === today) return mealAt(now);
+  return mainMealKinds.find((kind) => !hasMeal(slots[kind])) ?? 'BREAKFAST';
+}
 
 export function draftSlot(record?: MealRecord): DraftSlot {
   return {
@@ -57,6 +88,30 @@ export function itemEnergy(item: DraftItem) {
   if (item.legacyEnergy !== undefined) return item.legacyEnergy;
   const kcal = readKcal(item.kcal);
   return kcal == null || Number.isNaN(kcal) ? null : Math.round(kcal * item.portions * 100) / 100;
+}
+
+/**
+ * Energy of one meal. NEIS gives a school lunch one kcal for the whole meal, not per dish, so the
+ * school dishes count as covered by that meal kcal instead of being left out of the total.
+ */
+export function slotEnergy(slot: Pick<DraftSlot, 'items' | 'school'>) {
+  const schoolItems = slot.items.filter((item) => item.source === 'SCHOOL');
+  const schoolCount = slot.school ? slot.school.menu.length : schoolItems.length;
+  const schoolKcal =
+    slot.school?.mealKcal ??
+    schoolItems.find((item) => item.schoolMealKcal != null)?.schoolMealKcal;
+  const energies = slot.items
+    .filter((item) => item.source !== 'SCHOOL')
+    .map(itemEnergy)
+    .filter((energy) => energy !== null);
+  const total = energies.reduce((sum, energy) => sum + energy, schoolKcal ?? 0);
+  return {
+    total: Math.round(total * 100) / 100,
+    /** Dishes whose energy is in the total. */
+    counted: energies.length + (schoolKcal != null ? schoolCount : 0),
+    dishes: slot.items.length - schoolItems.length + schoolCount,
+    schoolKcal: schoolKcal ?? null,
+  };
 }
 
 export function hasMeal(slot: DraftSlot) {
