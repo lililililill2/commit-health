@@ -7,11 +7,15 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+import { koreanDay } from '../../common/korean-day.js';
+
 export type CalorieEstimate = { name: string; kcal: number; serving: string };
 
 const CACHE_SIZE = 500;
 const WINDOW_MS = 60_000;
 const REQUESTS_PER_WINDOW = 10;
+/** A quiet site-wide cap per Korean day; past it the lookup just looks unavailable. */
+const SITE_REQUESTS_PER_DAY = 300;
 
 const prompt = (name: string) =>
   [
@@ -46,6 +50,7 @@ export function parseEstimate(text: string): Omit<CalorieEstimate, 'name'> | nul
 export class CalorieEstimateService {
   private readonly cache = new Map<string, CalorieEstimate>();
   private readonly recent = new Map<string, number[]>();
+  private daily = { day: '', count: 0 };
 
   constructor(private readonly config: ConfigService) {}
 
@@ -56,6 +61,11 @@ export class CalorieEstimateService {
     const cached = this.cache.get(cacheKey);
     if (cached) return cached;
     this.limit(userId);
+    const day = koreanDay(new Date()).recordDate;
+    if (this.daily.day !== day) this.daily = { day, count: 0 };
+    if (this.daily.count >= SITE_REQUESTS_PER_DAY)
+      throw new ServiceUnavailableException('칼로리를 찾지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+    this.daily.count += 1;
 
     const model = this.config.get<string>('GEMINI_MODEL')?.trim() || 'gemini-3.5-flash';
     let text = '';

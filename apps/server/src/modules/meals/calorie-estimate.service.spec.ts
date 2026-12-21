@@ -65,4 +65,15 @@ describe('calorie estimate', () => {
     await expect(service.estimate('user', '하나 더')).rejects.toMatchObject({ status: 429 });
     await expect(service.estimate('other', '하나 더')).rejects.toMatchObject({ status: 404 });
   });
+
+  it('quietly stops after the site-wide daily cap', async () => {
+    const network = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => Promise.resolve(answer('{"found":false}')));
+    const service = new CalorieEstimateService(new ConfigService({ GEMINI_API_KEY: 'test-key' }));
+    for (let index = 0; index < 300; index += 1)
+      await expect(service.estimate(`user${index}`, '음식')).rejects.toMatchObject({ status: 404 });
+    await expect(service.estimate('new user', '음식')).rejects.toMatchObject({ status: 503 });
+    expect(network).toHaveBeenCalledTimes(300);
+  });
 });
