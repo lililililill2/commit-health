@@ -28,10 +28,10 @@ const koreanTime = new Intl.DateTimeFormat('en-GB', {
 
 const panel = 'rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-5 sm:p-6';
 const field =
-  'min-h-11 w-full rounded-lg border border-[#d9e3e6] bg-[#171717] px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-[#397ea9]';
+  'min-h-11 w-full rounded-lg border border-[#c9d6da] bg-white px-3 py-2 text-sm text-[#1b2a31] placeholder:text-[#8a9aa2] focus-visible:border-[#397ea9] focus-visible:outline-2 focus-visible:outline-[#397ea9] aria-invalid:border-[#c4553f] disabled:bg-[#f2f6f5] disabled:text-[#6d828b]';
 const button =
-  'min-h-11 cursor-pointer rounded-lg border border-[#d9e3e6] px-4 py-2 text-sm hover:bg-[#e8f0f2] focus-visible:outline-2 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:opacity-50';
-const selected = 'border-[#397ea9] bg-[#397ea9]/10';
+  'min-h-11 cursor-pointer rounded-lg border border-[#c9d6da] bg-white px-4 py-2 text-sm text-[#1b2a31] hover:bg-[#e8f0f2] focus-visible:outline-2 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:opacity-50';
+const selected = 'border-[#397ea9] bg-[#e3eef5] font-medium text-[#1f5577] hover:bg-[#d6e6f0]';
 const maxQuantity = 10;
 
 function drinkSearch(value: string) {
