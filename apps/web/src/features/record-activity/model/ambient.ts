@@ -69,11 +69,11 @@ export function createAmbient() {
       if (!context) build();
       void context?.resume();
     },
-    /** Fades in over about six seconds. */
+    /** Fades in over about three seconds. */
     play() {
       if (!context || !master) return;
       void context.resume();
-      master.gain.setTargetAtTime(VOLUME, context.currentTime, 2);
+      master.gain.setTargetAtTime(VOLUME, context.currentTime, 1.2);
     },
     /** Fades out. */
     stop() {

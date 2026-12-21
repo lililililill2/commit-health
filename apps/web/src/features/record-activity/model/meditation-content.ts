@@ -151,7 +151,7 @@ export const MEDITATION_THEMES: readonly MeditationTheme[] = [
 ];
 
 /** Quiet seconds before the first line: the character sits down and the background fades in. */
-export const LEAD_IN_SECONDS = 8;
+export const LEAD_IN_SECONDS = 4;
 
 /** Reading speed allowed per character, so the next line waits for the voice to finish. */
 export const SECONDS_PER_CHARACTER = 0.18;
