@@ -13,6 +13,7 @@ import {
 } from '@/entities/meal';
 import { cn } from '@/shared/lib';
 
+import { mealError, useCalorieEstimate } from '../model/meal-actions';
 import {
   itemEnergy,
   pendingInput,
@@ -76,6 +77,8 @@ export function MealEditor({
   const [mode, setMode] = useState<(typeof modes)[number]['id']>(
     pendingInput(draft) ? 'manual' : 'catalog',
   );
+  const estimate = useCalorieEstimate();
+  const [estimateNote, setEstimateNote] = useState('');
   const catalog = useFoodCatalog(mode === 'catalog');
   const history = useMealHistory(userId, mode === 'catalog');
   const foods = catalog.data?.foods ?? [];
@@ -229,7 +232,25 @@ export function MealEditor({
                   ))}
                 </ul>
               ) : (
-                <p className={mealMuted}>검색 결과가 없어요. 직접 입력할 수 있어요.</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className={mealMuted}>검색 결과가 없어요.</p>
+                  <button
+                    type="button"
+                    className={mealButton}
+                    onClick={() => {
+                      onChange({
+                        ...draft,
+                        skipped: false,
+                        manualName: query.trim().slice(0, 120),
+                      });
+                      setEstimateNote('');
+                      estimate.reset();
+                      setMode('manual');
+                    }}
+                  >
+                    직접 입력하고 칼로리 찾기
+                  </button>
+                </div>
               ))}
             {catalog.data && groups.length > 1 && (
               <>
@@ -319,6 +340,8 @@ export function MealEditor({
               event.preventDefault();
               if (!name.trim() || Number.isNaN(readKcal(manualKcal))) return;
               add([manualItem(name.trim(), manualKcal.trim())], true);
+              setEstimateNote('');
+              estimate.reset();
             }}
           >
             <label className="col-span-2 min-w-0 space-y-1 text-sm sm:col-span-1">
@@ -327,9 +350,11 @@ export function MealEditor({
                 className={mealInput}
                 value={name}
                 maxLength={120}
-                onChange={(event) =>
-                  onChange({ ...draft, skipped: false, manualName: event.target.value })
-                }
+                onChange={(event) => {
+                  onChange({ ...draft, skipped: false, manualName: event.target.value });
+                  setEstimateNote('');
+                  estimate.reset();
+                }}
               />
             </label>
             <label className="min-w-0 space-y-1 text-sm">
@@ -342,9 +367,10 @@ export function MealEditor({
                 value={manualKcal}
                 maxLength={8}
                 aria-invalid={Number.isNaN(readKcal(manualKcal))}
-                onChange={(event) =>
-                  onChange({ ...draft, skipped: false, manualKcal: event.target.value })
-                }
+                onChange={(event) => {
+                  onChange({ ...draft, skipped: false, manualKcal: event.target.value });
+                  setEstimateNote('');
+                }}
               />
             </label>
             <button
@@ -359,6 +385,35 @@ export function MealEditor({
             >
               담기
             </button>
+            <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-3">
+              <button
+                type="button"
+                className={mealButton}
+                disabled={!name.trim() || estimate.isPending}
+                onClick={() =>
+                  estimate.mutate(name.trim(), {
+                    onSuccess: (found) => {
+                      onChange({
+                        ...draft,
+                        skipped: false,
+                        manualName: name,
+                        manualKcal: String(found.kcal),
+                      });
+                      setEstimateNote(
+                        `AI 추정 · ${found.serving} 기준이에요. 실제와 다를 수 있어요.`,
+                      );
+                    },
+                  })
+                }
+              >
+                {estimate.isPending ? '칼로리 찾는 중…' : '1인분 칼로리 찾기'}
+              </button>
+              <p role="status" className={estimate.isError ? mealAlert : mealMuted}>
+                {estimate.isError
+                  ? mealError(estimate.error, '칼로리를 찾지 못했어요. 직접 입력해 주세요.')
+                  : estimateNote}
+              </p>
+            </div>
           </form>
         )}
 

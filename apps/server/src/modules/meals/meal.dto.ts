@@ -37,6 +37,13 @@ export class SchoolSearchDto {
   q!: string;
 }
 
+export class CalorieEstimateDto {
+  @Transform(trim)
+  @IsString()
+  @Length(1, 60)
+  name!: string;
+}
+
 export class SchoolDto {
   @Matches(/^[A-Z][0-9]{2}$/)
   officeCode!: string;
