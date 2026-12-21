@@ -1,3 +1,4 @@
+import type { AgeGroup } from '@/entities/profile';
 import type { DailyRecord, DailyRecordKind, DailyValue } from '@/entities/record-overview';
 
 export interface GraphGoals {
@@ -264,4 +265,84 @@ export function summarizeGraph(
       };
     }
   }
+}
+
+interface PeerAverage {
+  value: number;
+  source: string;
+}
+
+/**
+ * What people of each age group usually record, from Korean national surveys. Only records with
+ * a published average per age group are listed; the others show no peer line.
+ */
+export const PEER_AVERAGE: Partial<Record<DailyRecordKind, Record<AgeGroup, PeerAverage>>> = {
+  sleep: {
+    // Weekday sleep of middle and high school students: boys 6.6 h, girls 5.9 h, averaged.
+    TEEN: { value: 375, source: '질병관리청 청소년건강행태조사(2025), 주중 평균' },
+    // Average daily sleep of adults, 6.8 h.
+    ADULT: { value: 408, source: '국민건강영양조사(2019) 분석 연구' },
+  },
+  caffeine: {
+    TEEN: { value: 16, source: '식품의약품안전처(2015~2017 섭취량 평가)' },
+    ADULT: { value: 78, source: '식품의약품안전처(2015~2017 섭취량 평가)' },
+  },
+};
+
+/** Recommended sleep range in minutes: 8–10 h for teens, 7–9 h for adults (AASM). */
+const SLEEP_RANGE: Record<AgeGroup, { min: number; max: number }> = {
+  TEEN: { min: 480, max: 600 },
+  ADULT: { min: 420, max: 540 },
+};
+
+const AGE_LABEL: Record<AgeGroup, string> = { TEEN: '청소년', ADULT: '성인' };
+
+export interface PeerComparison {
+  /** The dashed line on the chart. */
+  line: { value: number; label: string };
+  feedback: string;
+  source: string;
+}
+
+const hours = (minutes: number) => minutes / 60;
+
+/** The peer line and a sentence comparing this month's average with it, or null if none applies. */
+export function peerComparison(
+  kind: DailyRecordKind,
+  ageGroup: AgeGroup,
+  average: number | null,
+): PeerComparison | null {
+  const peer = PEER_AVERAGE[kind]?.[ageGroup];
+  if (!peer) return null;
+  const who = AGE_LABEL[ageGroup];
+
+  if (kind === 'sleep') {
+    const line = { value: peer.value, label: `${who} 평균 ${formatMinutes(peer.value)}` };
+    const range = SLEEP_RANGE[ageGroup];
+    const rangeText = `권장 ${hours(range.min)}~${hours(range.max)}시간`;
+    if (average === null) return { line, feedback: '', source: peer.source };
+    const diff = Math.round(average - peer.value);
+    const compared =
+      Math.abs(diff) < 15
+        ? `${who} 평균만큼 자고 있어요.`
+        : `${who} 평균보다 하루 ${formatMinutes(Math.abs(diff))} ${diff > 0 ? '더' : '덜'} 자요.`;
+    const advice =
+      average < range.min
+        ? `${rangeText}까지 ${formatMinutes(range.min - average)} 더 필요해요.`
+        : average > range.max
+          ? `${rangeText}보다 길게 자고 있어요. 낮에 피곤하다면 수면의 질도 살펴보세요.`
+          : `${rangeText} 안에 들어와 있어요.`;
+    return { line, feedback: `${compared} ${advice}`, source: peer.source };
+  }
+
+  const line = { value: peer.value, label: `${who} 평균 ${peer.value}mg` };
+  if (average === null) return { line, feedback: '', source: peer.source };
+  const diff = Math.round(average - peer.value);
+  const feedback =
+    Math.abs(diff) < 5
+      ? `${who} 평균과 비슷하게 마셔요.`
+      : diff > 0
+        ? `${who} 평균보다 하루 ${diff}mg 더 마셔요.${average >= peer.value * 2 ? ' 오후에는 디카페인으로 바꿔 보는 건 어때요?' : ''}`
+        : `${who} 평균보다 하루 ${-diff}mg 적게 마셔요.`;
+  return { line, feedback, source: peer.source };
 }
