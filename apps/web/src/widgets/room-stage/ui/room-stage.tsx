@@ -216,6 +216,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
               {doneToday} / {profile.goals.dailyRecordTarget}
             </span>
           </span>
+          <CoinChip className="flex items-center gap-1.5 border-l border-[#e3ebed] pl-3 text-[13px]" />
         </Link>
         <nav aria-label="메뉴" className="pointer-events-auto">
           <ul className="flex flex-col items-start gap-1.5">
@@ -241,9 +242,6 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         <p className={`${chipClass} hidden rounded-full px-4.5 py-3 text-sm font-medium sm:block`}>
           {today.format(new Date())}
         </p>
-        <CoinChip
-          className={`${chipClass} flex items-center rounded-full px-4 py-3 text-sm font-bold tabular-nums`}
-        />
         <button
           type="button"
           aria-label="상점 열기"
