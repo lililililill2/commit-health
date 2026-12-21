@@ -24,6 +24,8 @@ model User {
   appDevice        AppDevice?
   profile          UserProfile?
   appMetrics       DailyAppMetric[]
+  friendsSent      Friendship[]      @relation("FriendshipRequester")
+  friendsReceived  Friendship[]      @relation("FriendshipAddressee")
 }
 
 enum MealKind {
@@ -204,4 +206,26 @@ model UserProfile {
   createdAt         DateTime @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime @updatedAt @db.Timestamptz(3)
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+}
+
+/// A friend request from requester to addressee; ACCEPTED makes them friends both ways.
+model Friendship {
+  id          String           @id @default(uuid()) @db.Uuid
+  requesterId String           @db.Uuid
+  addresseeId String           @db.Uuid
+  /// The two user ids sorted and joined, so a pair has at most one row in either direction.
+  pairKey     String           @unique @db.VarChar(73)
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
+  requester   User             @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee   User             @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@index([requesterId, status])
+  @@index([addresseeId, status])
 }
