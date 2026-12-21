@@ -10,6 +10,7 @@ import { useTodayCaffeine } from '@/entities/caffeine';
 import { useTodayMealProgress } from '@/entities/meal';
 import type { Profile } from '@/entities/profile';
 import { useTodaySleep } from '@/entities/sleep';
+import { MeditationOverlay, useMeditation } from '@/features/record-activity';
 import {
   hasSeenTutorial,
   markTutorialSeen,
@@ -72,6 +73,10 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
     if (amount <= 0) setPanel((current) => (current?.closing ? null : current));
   }, []);
   const openRecord = panel && !panel.closing ? panel.key : null;
+  // Started from the cushion's panel; the panel closes and the character meditates in the room.
+  const meditation = useMeditation();
+  const meditating = meditation.state.phase !== 'idle';
+  const sitting = meditation.state.phase === 'starting' || meditation.state.phase === 'active';
   // First visit: the user's character explains the room. Stored per browser, so the
   // server never sees it; `?tutorial` shows it again (handy for demos).
   const seen = useSyncExternalStore(
@@ -143,7 +148,8 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       </h1>
       <div className="absolute inset-0">
         <RoomViewer
-          focused={openRecord ?? step?.focus ?? null}
+          focused={meditating ? 'meditate' : (openRecord ?? step?.focus ?? null)}
+          sitting={sitting}
           onFocusAmount={slidePanel}
           statuses={statuses}
           avatar={profile.avatar}
@@ -154,6 +160,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
             if (turned.current >= ROTATE_GOAL) nextStep();
           }}
           onSelect={(key) => {
+            if (meditating) return;
             // Until the character asks for it, objects stay shut: opening one while the camera
             // is held on another object would leave the panel unable to close.
             if (step && step.waitFor !== 'select') return;
@@ -196,18 +203,18 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       </div>
 
       <p
-        hidden={panel !== null}
+        hidden={panel !== null || meditating}
         className={`${chipClass} pointer-events-none absolute top-8 right-8 hidden rounded-full sm:block px-4.5 py-3 text-sm font-medium`}
       >
         {today.format(new Date())}
       </p>
       <p
-        hidden={step !== undefined}
+        hidden={step !== undefined || meditating}
         className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center sm:bottom-12 text-[13px] text-[#55656f]"
       >
         드래그해서 방을 돌려 보세요 · 이름표가 붙은 물건을 누르면 기록해요
       </p>
-      {step && !panel && (
+      {step && !panel && !meditating && (
         <TutorialDialogue
           name={profile.nickname}
           avatar={profile.avatar}
@@ -226,8 +233,11 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           closing={panel.closing}
           panelRef={panelRef}
           onClose={closePanel}
+          meditation={meditation}
+          onStartMeditation={() => setPanel(null)}
         />
       )}
+      <MeditationOverlay meditation={meditation} />
     </main>
   );
 }

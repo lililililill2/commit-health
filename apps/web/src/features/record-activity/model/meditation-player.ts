@@ -1,45 +1,45 @@
 type RecordStatus = 'pending' | 'saving' | 'saved' | 'retry';
 
-interface PlayerState {
+export interface MeditationState {
   phase: 'idle' | 'starting' | 'active' | 'finished';
-  playback: 'waiting' | 'playing' | 'paused';
+  paused: boolean;
+  /** Seconds of guidance followed so far; time spent paused does not count. */
   seconds: number;
-  position: number;
   record: RecordStatus;
   message: string;
 }
 
 interface Run {
-  audio: HTMLAudioElement;
   bindings: AbortController;
   stopTick: () => void;
   id?: string;
   readyAt: number;
   lastPing: number;
   pinging: boolean;
-  position: number;
+  /** Milliseconds counted before the latest resume. */
+  countedMs: number;
+  /** When counting last resumed; null while paused. */
+  resumedAt: number | null;
+  /** Length of this run's guide. */
+  total: number;
 }
 
-export function playedSeconds(ranges: TimeRanges) {
-  let total = 0;
-  for (let index = 0; index < ranges.length; index++) {
-    total += ranges.end(index) - ranges.start(index);
-  }
-  return Math.floor(total);
-}
-
-const initialState: PlayerState = {
+const initialState: MeditationState = {
   phase: 'idle',
-  playback: 'paused',
+  paused: false,
   seconds: 0,
-  position: 0,
   record: 'pending',
   message: '',
 };
 
+/**
+ * Times a guided meditation on its own clock and keeps the server's activity session alive.
+ * The record is saved once `minimumSeconds` have been followed; the guidance ends by itself
+ * at `totalSeconds`.
+ */
 export function createMeditationPlayer({
-  audioPath,
   minimumSeconds,
+  totalSeconds,
   api,
   now = () => performance.now(),
   every = (tick: () => void) => {
@@ -49,8 +49,8 @@ export function createMeditationPlayer({
   onResult,
   describeError,
 }: {
-  audioPath: string;
   minimumSeconds: number;
+  totalSeconds: number;
   api: {
     start: () => Promise<{ id: string }>;
     heartbeat: (id: string) => Promise<unknown>;
@@ -66,29 +66,23 @@ export function createMeditationPlayer({
   let state = initialState;
   let run: Run | undefined;
 
-  function update(patch: Partial<PlayerState>) {
+  function update(patch: Partial<MeditationState>) {
     state = { ...state, ...patch };
     listeners.forEach((listener) => listener());
   }
 
-  function readPlayback(current: Run) {
-    if (current.bindings.signal.aborted || current.audio.seeking) return;
-    current.position = current.audio.currentTime;
-    const seconds = playedSeconds(current.audio.played);
-    const position = Math.floor(current.position);
-    if (seconds !== state.seconds || position !== state.position) update({ seconds, position });
+  function counted(current: Run) {
+    const running = current.resumedAt === null ? 0 : now() - current.resumedAt;
+    return Math.floor((current.countedMs + running) / 1_000);
   }
 
-  function stopAudio(current: Run) {
-    if (current.bindings.signal.aborted) return;
-    current.bindings.abort();
-    current.audio.pause();
-    current.audio.removeAttribute('src');
-    current.audio.load();
+  function readClock(current: Run) {
+    const seconds = Math.min(counted(current), current.total);
+    if (seconds !== state.seconds) update({ seconds });
   }
 
   function detach(current: Run) {
-    stopAudio(current);
+    current.bindings.abort();
     current.stopTick();
     run = undefined;
   }
@@ -125,14 +119,13 @@ export function createMeditationPlayer({
   function finish(message?: string) {
     if (!run || state.phase === 'finished') return;
     const current = run;
-    current.audio.pause();
-    readPlayback(current);
-    stopAudio(current);
+    readClock(current);
+    current.resumedAt = null;
     const qualified = state.seconds >= minimumSeconds;
     update({
       phase: 'finished',
-      playback: 'paused',
-      message: message ?? (qualified ? '' : '3분 전에 종료되어 기록이 저장되지 않았어요.'),
+      paused: false,
+      message: message ?? (qualified ? '' : '3분 전에 끝나서 기록은 저장되지 않았어요.'),
     });
     if (!qualified || state.record === 'saved') {
       detach(current);
@@ -143,7 +136,8 @@ export function createMeditationPlayer({
   }
 
   function tick(current: Run) {
-    readPlayback(current);
+    readClock(current);
+    if (state.phase === 'active' && state.seconds >= current.total) return finish();
     if (state.record === 'pending') void save(current);
     if (
       !current.id ||
@@ -165,45 +159,21 @@ export function createMeditationPlayer({
       });
   }
 
-  async function start(audio: HTMLAudioElement) {
+  /** `total` overrides the guide length for this run (each voice reads at its own pace). */
+  async function start(total = totalSeconds) {
     if (run) return;
-    const bindings = new AbortController();
     const current: Run = {
-      audio,
-      bindings,
+      bindings: new AbortController(),
       stopTick: () => {},
       readyAt: Infinity,
       lastPing: now(),
       pinging: false,
-      position: 0,
+      countedMs: 0,
+      resumedAt: now(),
+      total,
     };
     run = current;
-    update({ ...initialState, phase: 'starting', playback: 'waiting' });
-    const on = (event: string, handler: () => void) =>
-      audio.addEventListener(event, handler, { signal: bindings.signal });
-    on('playing', () => update({ playback: 'playing' }));
-    on('waiting', () => update({ playback: 'waiting' }));
-    on('pause', () => {
-      readPlayback(current);
-      update({ playback: 'paused' });
-    });
-    on('ended', () => finish());
-    on('error', () => finish('안내 음성을 재생할 수 없어요. 다시 시작해 주세요.'));
-    on('timeupdate', () => readPlayback(current));
-    on('seeking', () => {
-      if (Math.abs(audio.currentTime - current.position) > 0.05)
-        audio.currentTime = current.position;
-    });
-    on('ratechange', () => {
-      if (audio.playbackRate !== 1) audio.playbackRate = 1;
-    });
-
-    audio.src = audioPath;
-    // Call play during the click so browsers receive the user's playback gesture.
-    void audio.play().catch(() => {
-      if (run === current && !bindings.signal.aborted)
-        finish('안내 음성을 시작할 수 없어요. 다시 시작해 주세요.');
-    });
+    update({ ...initialState, phase: 'starting' });
     current.stopTick = every(() => tick(current));
     try {
       const session = await api.start();
@@ -229,34 +199,36 @@ export function createMeditationPlayer({
       };
     },
     start,
-    togglePlayback() {
+    togglePause() {
       if (!run || state.phase !== 'active') return;
       const current = run;
-      if (!current.audio.paused) current.audio.pause();
-      else {
-        update({ playback: 'waiting' });
-        void current.audio.play().catch(() => {
-          if (run === current && !current.bindings.signal.aborted)
-            update({
-              playback: 'paused',
-              message: '음성을 다시 재생하지 못했어요. 재개를 눌러 주세요.',
-            });
-        });
+      if (current.resumedAt === null) {
+        current.resumedAt = now();
+        update({ paused: false });
+      } else {
+        current.countedMs += now() - current.resumedAt;
+        current.resumedAt = null;
+        readClock(current);
+        update({ paused: true });
       }
     },
     finish,
     retrySave() {
       if (run && state.record === 'retry') void save(run);
     },
+    /** Ends any run (saving it if it already qualified) and returns to idle. */
     leave() {
-      if (!run) return;
       const current = run;
-      current.audio.pause();
-      readPlayback(current);
-      if (state.seconds >= minimumSeconds) void save(current, true);
-      else if (current.id) abandon(current.id);
-      detach(current);
-      update(initialState);
+      if (current) {
+        readClock(current);
+        current.resumedAt = null;
+        if (state.seconds >= minimumSeconds) void save(current, true);
+        else if (current.id) abandon(current.id);
+        detach(current);
+      }
+      if (state !== initialState) update(initialState);
     },
   };
 }
+
+export type MeditationPlayer = ReturnType<typeof createMeditationPlayer>;

@@ -32,6 +32,7 @@ type Statuses = Partial<Record<RoomItemKey, RoomItemStatus>>;
 function RoomScene({
   runtime,
   focused,
+  sitting,
   statuses,
   avatar,
   onHoverChange,
@@ -40,6 +41,7 @@ function RoomScene({
 }: {
   runtime: RoomRuntime;
   focused: RoomItemKey | null;
+  sitting: boolean;
   statuses: Statuses;
   avatar?: Avatar;
   onHoverChange: (key: RoomItemKey | null) => void;
@@ -66,6 +68,7 @@ function RoomScene({
   useEffect(() => runtime.setRenderer(gl), [runtime, gl]);
   useEffect(() => runtime.setControls(controls), [runtime, controls]);
   useEffect(() => runtime.focus(focused, camera as PerspectiveCamera), [runtime, focused, camera]);
+  useEffect(() => runtime.sit(sitting ? focused : null), [runtime, sitting, focused]);
   useEffect(
     () => runtime.resize(size.width, size.height, camera),
     [runtime, camera, size.width, size.height],
@@ -163,6 +166,7 @@ const ignoreSelect = () => undefined;
 /** The 3D room: an object for each of today's records; hover shows a tooltip, click selects. */
 export function RoomViewer({
   focused = null,
+  sitting = false,
   onFocusAmount,
   statuses,
   avatar,
@@ -172,6 +176,8 @@ export function RoomViewer({
 }: {
   /** Record object the camera zooms toward while its panel is open. */
   focused?: RoomItemKey | null;
+  /** Sits the character on the focused object (the meditation cushion). */
+  sitting?: boolean;
   /** Each frame while the camera moves: 0 = whole room, 1 = fully focused. */
   onFocusAmount?: (amount: number) => void;
   statuses: Statuses;
@@ -237,6 +243,7 @@ export function RoomViewer({
             <RoomScene
               runtime={runtime}
               focused={focused}
+              sitting={sitting}
               statuses={statuses}
               avatar={avatar}
               onHoverChange={setHovered}
