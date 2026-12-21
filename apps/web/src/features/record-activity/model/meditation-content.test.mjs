@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   MEDITATION_MINIMUM_SECONDS,
   MEDITATION_SCRIPT,
+  MEDITATION_THEMES,
   lineIndexAt,
   scheduleScript,
 } from './meditation-content.ts';
@@ -36,10 +37,14 @@ test('a recorded line waits for its recording instead of the estimate', () => {
   assert.equal(totalSeconds, 13);
 });
 
-test('the guide runs past the minimum, so finishing it always records', () => {
-  const { lines, totalSeconds } = scheduleScript(MEDITATION_SCRIPT);
-  assert.ok(totalSeconds > MEDITATION_MINIMUM_SECONDS + 30);
-  assert.ok(lines.at(-1).at > MEDITATION_MINIMUM_SECONDS);
+test('every theme runs past the minimum, so finishing it always records', () => {
+  assert.ok(MEDITATION_THEMES.length >= 3);
+  assert.equal(new Set(MEDITATION_THEMES.map((theme) => theme.id)).size, MEDITATION_THEMES.length);
+  for (const theme of MEDITATION_THEMES) {
+    const { lines, totalSeconds } = scheduleScript(theme.script);
+    assert.ok(totalSeconds > MEDITATION_MINIMUM_SECONDS + 30, theme.id);
+    assert.ok(lines.at(-1).at > MEDITATION_MINIMUM_SECONDS, theme.id);
+  }
 });
 
 test('finds the line showing at a moment', () => {

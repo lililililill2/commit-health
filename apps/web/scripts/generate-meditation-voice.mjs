@@ -6,7 +6,10 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-import { MEDITATION_SCRIPT } from '../src/features/record-activity/model/meditation-content.ts';
+import {
+  MEDITATION_SCRIPT,
+  MEDITATION_THEMES,
+} from '../src/features/record-activity/model/meditation-content.ts';
 
 const key = process.env.GOOGLE_TTS_API_KEY;
 const CALM =
@@ -86,7 +89,7 @@ async function synthesize(text, voice) {
         ...(voice.model && { modelName: voice.model }),
       },
       // Gemini voices set their pace from the prompt.
-      audioConfig: { audioEncoding: 'MP3', ...(!voice.model && { speakingRate: 0.9 }) },
+      audioConfig: { audioEncoding: 'MP3', ...(!voice.model && { speakingRate: 0.78 }) },
     }),
   });
   if (!response.ok) {
@@ -114,20 +117,22 @@ if (process.argv.includes('--samples')) {
 }
 
 await rm(audioDir, { recursive: true, force: true });
+// Every theme's lines, once each: a sentence shared by two themes is recorded once.
+const texts = [
+  ...new Set(MEDITATION_THEMES.flatMap((theme) => theme.script.map((line) => line.text))),
+];
 const voices = [];
 for (const voice of VOICES) {
   await mkdir(`${audioDir}${voice.id}`, { recursive: true });
   const lines = [];
-  for (const [index, line] of MEDITATION_SCRIPT.entries()) {
-    const file = `${voice.id}/line-${String(index + 1).padStart(2, '0')}.mp3`;
-    const audio = await synthesize(line.text, voice);
+  for (const [index, text] of texts.entries()) {
+    const file = `${voice.id}/line-${String(index + 1).padStart(3, '0')}.mp3`;
+    const audio = await synthesize(text, voice);
     await writeFile(`${audioDir}${file}`, audio);
-    lines.push({ text: line.text, file: `/audio/meditation/${file}`, seconds: mp3Seconds(audio) });
-    console.log(`${voice.label} ${index + 1}/${MEDITATION_SCRIPT.length} ${lines.at(-1).seconds}s`);
+    lines.push({ text, file: `/audio/meditation/${file}`, seconds: mp3Seconds(audio) });
+    console.log(`${voice.label} ${index + 1}/${texts.length} ${lines.at(-1).seconds}s`);
   }
   voices.push({ id: voice.id, label: voice.label, name: voice.name, lines });
 }
 await writeFile(manifest, `${JSON.stringify({ voices }, null, 2)}\n`);
-console.log(
-  `완료: ${voices.map((voice) => voice.label).join(', ')} 각 ${MEDITATION_SCRIPT.length}개`,
-);
+console.log(`완료: ${MEDITATION_THEMES.length}개 주제, 문장 ${texts.length}개`);

@@ -8,7 +8,7 @@ import { useSession } from '@/entities/session';
 import { activityError, activityTimerApi } from './activity-api';
 import {
   MEDITATION_MINIMUM_SECONDS,
-  MEDITATION_SCRIPT,
+  MEDITATION_THEMES,
   lineIndexAt,
   scheduleScript,
   type VoiceLine,
@@ -28,10 +28,13 @@ interface VoiceOption {
 export const MEDITATION_VOICES = (manifest as { voices: VoiceOption[] }).voices;
 const VOICE_KEY = 'commit-health:meditation-voice';
 const AMBIENT_KEY = 'commit-health:meditation-ambient';
-const scripts = new Map(
-  MEDITATION_VOICES.map((voice) => [voice.id, scheduleScript(MEDITATION_SCRIPT, voice.lines)]),
-);
-const browserScript = scheduleScript(MEDITATION_SCRIPT);
+const THEME_KEY = 'commit-health:meditation-theme';
+/** Timed scripts for every theme, read by the given voice's recordings (or estimated). */
+const scheduleThemes = (voice: readonly VoiceLine[] = []) =>
+  new Map(MEDITATION_THEMES.map((theme) => [theme.id, scheduleScript(theme.script, voice)]));
+const scripts = new Map(MEDITATION_VOICES.map((voice) => [voice.id, scheduleThemes(voice.lines)]));
+const browserScripts = scheduleThemes();
+const longest = Math.max(...[...browserScripts.values()].map((script) => script.totalSeconds));
 const recorded = MEDITATION_VOICES.length > 0;
 const noVoice = () => false;
 const noSubscribe = () => () => undefined;
@@ -47,12 +50,17 @@ export function useMeditation() {
     const saved = typeof window === 'undefined' ? null : window.localStorage.getItem(VOICE_KEY);
     return MEDITATION_VOICES.find((voice) => voice.id === saved)?.id ?? MEDITATION_VOICES[0]?.id;
   });
-  const script = (voiceId && scripts.get(voiceId)) || browserScript;
+  const [themeId, setThemeId] = useState(() => {
+    const saved = typeof window === 'undefined' ? null : window.localStorage.getItem(THEME_KEY);
+    return MEDITATION_THEMES.find((theme) => theme.id === saved)?.id ?? MEDITATION_THEMES[0].id;
+  });
+  const themeScripts = (voiceId && scripts.get(voiceId)) || browserScripts;
+  const script = themeScripts.get(themeId)!;
   const player = useMemo(
     () =>
       createMeditationPlayer({
         minimumSeconds: MEDITATION_MINIMUM_SECONDS,
-        totalSeconds: browserScript.totalSeconds,
+        totalSeconds: longest,
         api: activityTimerApi(userId, 'meditation'),
         onResult: () => {
           void queryClient.invalidateQueries({ queryKey: activityQueryKey(userId) });
@@ -110,6 +118,17 @@ export function useMeditation() {
     minimumSeconds: MEDITATION_MINIMUM_SECONDS,
     hasVoice,
     voices: MEDITATION_VOICES,
+    themes: MEDITATION_THEMES.map((theme) => ({
+      ...theme,
+      minutes: Math.round(themeScripts.get(theme.id)!.totalSeconds / 60),
+    })),
+    themeId,
+    /** Only between meditations. */
+    chooseTheme(id: string) {
+      if (state.phase !== 'idle') return;
+      setThemeId(id);
+      window.localStorage.setItem(THEME_KEY, id);
+    },
     voiceId,
     /** Only between meditations; the guide's timing depends on the voice. */
     chooseVoice(id: string) {

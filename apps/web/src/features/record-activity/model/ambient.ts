@@ -23,7 +23,7 @@ export function seamlessLoop(data: Float32Array, fade: number) {
   return loop;
 }
 
-const VOLUME = 0.05;
+const VOLUME = 0.09;
 const LOOP_SECONDS = 12;
 /** One slow swell every ~12 seconds, like waves. */
 const SWELL_HZ = 0.08;

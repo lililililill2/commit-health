@@ -27,15 +27,37 @@ export function MeditationPanel({
 
   return (
     <div className="space-y-4">
-      <section className="panel-card space-y-4 p-5" aria-labelledby="meditation-intro">
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 id="meditation-intro" className="text-lg font-bold">
-            호흡 · 바디스캔 명상
-          </h3>
-          <p className="text-[13px] text-[#55656f]">
-            약 {Math.round(meditation.totalSeconds / 60)}분
-          </p>
+      <fieldset className="space-y-2.5">
+        <legend className="mb-2.5 text-[13px] font-bold text-[#55656f]">주제 고르기</legend>
+        <div className="grid grid-cols-2 gap-2.5">
+          {meditation.themes.map((theme) => (
+            <label
+              key={theme.id}
+              className="flex cursor-pointer flex-col gap-1 rounded-2xl border border-[#d9e3e6] bg-white/80 p-3.5 transition-colors hover:bg-white has-checked:border-[#397ea9] has-checked:bg-[#e6f1f6] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[#397ea9]"
+            >
+              <input
+                type="radio"
+                name="meditation-theme"
+                value={theme.id}
+                checked={meditation.themeId === theme.id}
+                onChange={() => meditation.chooseTheme(theme.id)}
+                className="sr-only"
+              />
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[15px] font-bold">
+                  <span aria-hidden="true">{theme.icon}</span> {theme.title}
+                </span>
+                <span className="shrink-0 text-[12px] text-[#55656f]">약 {theme.minutes}분</span>
+              </span>
+              <span className="text-[13px] leading-snug text-[#4a5f69]">{theme.summary}</span>
+            </label>
+          ))}
         </div>
+      </fieldset>
+      <section className="panel-card space-y-4 p-5" aria-labelledby="meditation-intro">
+        <h3 id="meditation-intro" className="text-[15px] font-bold">
+          이렇게 진행해요
+        </h3>
         <ol className="space-y-2.5">
           {STEPS.map((step, index) => (
             <li key={step} className="flex items-start gap-3 text-[15px] leading-relaxed">
