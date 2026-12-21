@@ -1,0 +1,126 @@
+{
+  "voices": [
+    {
+      "id": "leda",
+      "label": "안내 목소리",
+      "name": "ko-KR-Chirp3-HD-Leda",
+      "lines": [
+        {
+          "text": "방석에 편하게 앉았어요. 지금부터 잠시 쉬어 갈게요.",
+          "file": "/audio/meditation/leda/line-01.mp3",
+          "seconds": 3.91
+        },
+        {
+          "text": "등은 곧게 세우고, 어깨는 힘을 빼서 아래로 내려놓아요.",
+          "file": "/audio/meditation/leda/line-02.mp3",
+          "seconds": 4.85
+        },
+        {
+          "text": "괜찮다면 눈을 살며시 감아도 좋아요.",
+          "file": "/audio/meditation/leda/line-03.mp3",
+          "seconds": 3.5
+        },
+        {
+          "text": "코로 천천히 숨을 들이마셔요.",
+          "file": "/audio/meditation/leda/line-04.mp3",
+          "seconds": 2.06
+        },
+        {
+          "text": "입으로 길게 내쉬어요.",
+          "file": "/audio/meditation/leda/line-05.mp3",
+          "seconds": 2.3
+        },
+        {
+          "text": "한 번 더, 천천히 들이마시고.",
+          "file": "/audio/meditation/leda/line-06.mp3",
+          "seconds": 2.45
+        },
+        {
+          "text": "길게 내쉬어요.",
+          "file": "/audio/meditation/leda/line-07.mp3",
+          "seconds": 1.06
+        },
+        {
+          "text": "이제 호흡은 편한 속도로 그냥 두어요. 억지로 조절하지 않아도 괜찮아요.",
+          "file": "/audio/meditation/leda/line-08.mp3",
+          "seconds": 6.22
+        },
+        {
+          "text": "숨이 들어올 때 배가 부풀고, 나갈 때 가라앉는 걸 느껴 봐요.",
+          "file": "/audio/meditation/leda/line-09.mp3",
+          "seconds": 4.7
+        },
+        {
+          "text": "이제 주의를 발끝으로 옮겨요. 발이 바닥에 닿은 느낌을 살펴봐요.",
+          "file": "/audio/meditation/leda/line-10.mp3",
+          "seconds": 6.31
+        },
+        {
+          "text": "종아리와 무릎, 허벅지로 천천히 올라가요. 힘이 들어간 곳이 있다면 살짝 풀어 줘요.",
+          "file": "/audio/meditation/leda/line-11.mp3",
+          "seconds": 6.82
+        },
+        {
+          "text": "방석에 닿아 있는 몸의 무게를 느껴요. 몸을 방석에 맡겨요.",
+          "file": "/audio/meditation/leda/line-12.mp3",
+          "seconds": 4.46
+        },
+        {
+          "text": "배와 가슴으로 올라와요. 숨 쉴 때마다 오르내리는 움직임을 지켜봐요.",
+          "file": "/audio/meditation/leda/line-13.mp3",
+          "seconds": 5.45
+        },
+        {
+          "text": "등과 어깨를 살펴봐요. 오늘 쌓인 긴장이 있다면 내쉬는 숨에 같이 내보내요.",
+          "file": "/audio/meditation/leda/line-14.mp3",
+          "seconds": 5.95
+        },
+        {
+          "text": "팔을 따라 손끝까지 내려가요. 손이 따뜻한지, 시원한지 느껴 봐요.",
+          "file": "/audio/meditation/leda/line-15.mp3",
+          "seconds": 4.61
+        },
+        {
+          "text": "목과 턱, 눈썹 사이에 힘을 빼요. 얼굴 전체가 부드럽게 풀려요.",
+          "file": "/audio/meditation/leda/line-16.mp3",
+          "seconds": 4.85
+        },
+        {
+          "text": "이제 몸 전체를 한 번에 느껴 봐요. 머리부터 발끝까지, 그대로 괜찮아요.",
+          "file": "/audio/meditation/leda/line-17.mp3",
+          "seconds": 5.76
+        },
+        {
+          "text": "생각이 떠올라도 괜찮아요. 알아차리고 다시 호흡으로 돌아오면 돼요.",
+          "file": "/audio/meditation/leda/line-18.mp3",
+          "seconds": 5.4
+        },
+        {
+          "text": "숨이 들어오고 나가는 것만 느껴요.",
+          "file": "/audio/meditation/leda/line-19.mp3",
+          "seconds": 2.16
+        },
+        {
+          "text": "마지막으로 크게 한 번 들이마시고.",
+          "file": "/audio/meditation/leda/line-20.mp3",
+          "seconds": 2.62
+        },
+        {
+          "text": "천천히 내쉬어요.",
+          "file": "/audio/meditation/leda/line-21.mp3",
+          "seconds": 1.42
+        },
+        {
+          "text": "손가락과 발가락을 살짝 움직여 봐요.",
+          "file": "/audio/meditation/leda/line-22.mp3",
+          "seconds": 4.1
+        },
+        {
+          "text": "준비가 되면 천천히 눈을 떠요. 오늘도 잘했어요.",
+          "file": "/audio/meditation/leda/line-23.mp3",
+          "seconds": 4.06
+        }
+      ]
+    }
+  ]
+}

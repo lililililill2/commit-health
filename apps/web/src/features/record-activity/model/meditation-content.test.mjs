@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  MEDITATION_MINIMUM_SECONDS,
+  MEDITATION_SCRIPT,
+  lineIndexAt,
+  scheduleScript,
+} from './meditation-content.ts';
+import { pickKoreanVoice } from './speech.ts';
+
+test('each line waits for the previous one to be read and its pause', () => {
+  const { lines, totalSeconds } = scheduleScript([
+    { text: 'abcdefghij', pause: 3 },
+    { text: '다음', pause: 2 },
+  ]);
+  assert.deepEqual(
+    lines.map((line) => line.at),
+    [0, 5],
+  );
+  assert.equal(totalSeconds, 8);
+});
+
+test('a recorded line waits for its recording instead of the estimate', () => {
+  const { lines, totalSeconds } = scheduleScript(
+    [
+      { text: 'abcdefghij', pause: 3 },
+      { text: '다음', pause: 2 },
+    ],
+    [{ text: 'abcdefghij', file: '/a.mp3', seconds: 6.2 }],
+  );
+  assert.deepEqual(lines, [
+    { at: 0, text: 'abcdefghij', file: '/a.mp3' },
+    { at: 10, text: '다음', file: null },
+  ]);
+  assert.equal(totalSeconds, 13);
+});
+
+test('the guide runs past the minimum, so finishing it always records', () => {
+  const { lines, totalSeconds } = scheduleScript(MEDITATION_SCRIPT);
+  assert.ok(totalSeconds > MEDITATION_MINIMUM_SECONDS + 30);
+  assert.ok(lines.at(-1).at > MEDITATION_MINIMUM_SECONDS);
+});
+
+test('finds the line showing at a moment', () => {
+  const { lines } = scheduleScript(MEDITATION_SCRIPT);
+  assert.equal(lineIndexAt(lines, 0), 0);
+  assert.equal(lineIndexAt(lines, lines[3].at - 1), 2);
+  assert.equal(lineIndexAt(lines, lines[3].at), 3);
+  assert.equal(lineIndexAt(lines, 10_000), lines.length - 1);
+});
+
+test('prefers a natural Korean voice and ignores other languages', () => {
+  const voice = (name, lang, localService = true) => ({ name, lang, localService });
+  assert.equal(pickKoreanVoice([voice('Samantha', 'en-US')]), null);
+  assert.equal(
+    pickKoreanVoice([
+      voice('Microsoft Heami', 'ko-KR'),
+      voice('Microsoft SunHi Online (Natural)', 'ko-KR', false),
+      voice('Google US English', 'en-US'),
+    ]).name,
+    'Microsoft SunHi Online (Natural)',
+  );
+  assert.equal(
+    pickKoreanVoice([voice('Yuna', 'ko_KR'), voice('Google 한국의', 'ko-KR')]).name,
+    'Google 한국의',
+  );
+});
