@@ -12,6 +12,7 @@ import { DevRecordsModule } from './modules/dev-records/dev-records.module.js';
 import { MobileAppModule } from './modules/mobile-app/mobile-app.module.js';
 import { ProfileModule } from './modules/profile/profile.module.js';
 import { RecordsModule } from './modules/records/records.module.js';
+import { FriendsModule } from './modules/friends/friends.module.js';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { RecordsModule } from './modules/records/records.module.js';
     MobileAppModule,
     ProfileModule,
     RecordsModule,
+    FriendsModule,
   ],
 })
 export class AppModule {}

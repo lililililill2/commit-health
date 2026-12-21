@@ -31,15 +31,16 @@ Read manifests/lockfile for exact versions instead of maintaining duplicate vers
 4. [ESLint](../apps/web/eslint.config.mjs) restricts upward/same-layer imports and slice deep imports by alias.
    Use `index.ts` public APIs. Keep [pages/README.md](../apps/web/pages/README.md) to prevent router conflicts.
 
-| Route           | Current behavior                                                            | Source                                                                                     |
-| --------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `/`             | Session lookup: login, onboarding, or the 3D room with record panel         | [HomePage](../apps/web/src/pages/home/ui/home-page.tsx)                                    |
-| `/3d-preview`   | Public 3D preview                                                           | [Route](../apps/web/app/3d-preview/page.tsx)                                               |
-| `/auth/error`   | Auth failure guidance                                                       | [Route](../apps/web/app/auth/error/page.tsx)                                               |
-| `/download`     | Public Android APK download (QR on wide screens) and install steps          | [AppDownloadPage](../apps/web/src/pages/app-download/ui/app-download-page.tsx)             |
-| `/settings`     | Protected settings, phone connection, and logout                            | [SettingsPage](../apps/web/src/pages/settings/ui/settings-page.tsx)                        |
-| `/records`      | Protected my page: profile and goal edits, a year heatmap, record summaries | [MyPage](../apps/web/src/pages/my-page/ui/my-page.tsx)                                     |
-| `/achievements` | Protected placeholder with a title and back link                            | [MenuPlaceholderPage](../apps/web/src/pages/menu-placeholder/ui/menu-placeholder-page.tsx) |
+| Route           | Current behavior                                                                                                     | Source                                                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `/`             | Session lookup: login, onboarding, or the 3D room with record panel                                                  | [HomePage](../apps/web/src/pages/home/ui/home-page.tsx)                        |
+| `/3d-preview`   | Public 3D preview                                                                                                    | [Route](../apps/web/app/3d-preview/page.tsx)                                   |
+| `/auth/error`   | Auth failure guidance                                                                                                | [Route](../apps/web/app/auth/error/page.tsx)                                   |
+| `/download`     | Public Android APK download (QR on wide screens) and install steps                                                   | [AppDownloadPage](../apps/web/src/pages/app-download/ui/app-download-page.tsx) |
+| `/settings`     | Protected settings, phone connection, and logout                                                                     | [SettingsPage](../apps/web/src/pages/settings/ui/settings-page.tsx)            |
+| `/records`      | Protected my page: profile and goal edits, a year heatmap, record summaries                                          | [MyPage](../apps/web/src/pages/my-page/ui/my-page.tsx)                         |
+| `/friends`      | Protected friends page: friend cards with today's records, requests panel, picked friend's 12-week grass, add dialog | [FriendsPage](../apps/web/src/pages/friends/ui/friends-page.tsx)               |
+| `/friends/[id]` | Protected read-only room of an accepted friend: look around, done/not-done per record object                         | [FriendRoomPage](../apps/web/src/pages/friend-room/ui/friend-room-page.tsx)    |
 
 [DormStage](../apps/web/src/widgets/dorm-stage/ui/dorm-stage.tsx) overlays menus, a clock, and glass header/footer on 3D,
 hiding UI during rotation. [DormHud](../apps/web/src/widgets/dorm-stage/ui/dorm-hud.tsx) shows static quests with no completion API.
@@ -51,7 +52,7 @@ centers and measures `public/models/dorm.glb`, fits the camera, and disables zoo
 
 [main.ts](../apps/server/src/main.ts), [AppModule](../apps/server/src/app.module.ts), and
 [configureApp](../apps/server/src/config/configure-app.ts) configure startup, `/api`, ValidationPipe, and CORS.
-Feature modules include `health`, `auth`, `sleep`, `caffeine`, `activity`, `meals`, `mobile-app`, and `profile` (`GET`/`PUT /api/profile`). [AuthModule](../apps/server/src/modules/auth/auth.module.ts)
+Feature modules include `health`, `auth`, `sleep`, `caffeine`, `activity`, `meals`, `mobile-app`, `profile` (`GET`/`PUT /api/profile`), and `friends`. [AuthModule](../apps/server/src/modules/auth/auth.module.ts)
 registers SessionGuard as `APP_GUARD`, requiring authentication by default.
 
 See [auth.md](auth.md) for the auth contract and cookie policy. Relevant implementation:
@@ -84,6 +85,8 @@ User stores Google sub, an internal ID, and timestamps. Migration files describe
 which does not establish host safety or replace target approval.
 
 The my page reads `GET /api/records/overview` from the `records` module: per-day counts of the six hand-entered records (steps excluded) over 53 Monday-first weeks, the streak of days with any record, and 7-day averages. Picking a record card (`/records?view=<record>`) folds the profile and heatmap away and shows that record's graph from `GET /api/records/daily/:kind` (one value per day from the 1st of last month; meals count main meals, not calories). The [record-graph](../apps/web/src/widgets/record-graph/index.ts) widget compares this month with the same days of last month.
+
+The `friends` module stores one `Friendship` row per pair of users (`pairKey`), PENDING until the receiver accepts. `POST /api/friends/requests` takes an exact nickname and accepts the other user's pending request if there is one; `POST /api/friends/requests/:id/accept` works only for the receiver; `DELETE /api/friends/:id` declines, cancels or unfriends for either party. `GET /api/friends` shows how many of the six daily records each friend saved today against their own goal, by the heatmap's rules, never the values. Each friend and `GET /api/friends/:id/room` carry a done/not-done flag per room object (steps: any phone data today); the room also returns the friend's character and 12 Monday-first weeks of daily record counts from the records overview, without its summaries. the web reuses `RoomViewer` without `onSelect`, so objects cannot be opened.
 
 Meal records use the protected `meals` module, `MealRecord` and `UserSchool`, and the web `meal` entity and `record-meal` feature. See the [meal record guide](meals.md) for configuration and catalog versioning.
 Constrain ownership using server-validated identity. Quest completion, health analysis, and app linking

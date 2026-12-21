@@ -30,7 +30,7 @@ import { RecordPanel } from './record-panel';
 
 const MENU = [
   { href: '/records', label: '마이페이지', icon: '/room/menu-user.svg' },
-  { href: '/achievements', label: '업적', icon: '/room/menu-star.svg' },
+  { href: '/friends', label: '친구', icon: '/room/menu-friends.svg' },
   { href: '/settings', label: '설정', icon: '/room/menu-cog.svg' },
 ];
 
