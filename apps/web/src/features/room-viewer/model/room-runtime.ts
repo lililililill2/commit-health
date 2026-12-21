@@ -23,6 +23,45 @@ import {
 import { blockArea, createFloorGrid, planWalk, type FloorGrid } from './floor-grid';
 import { mergeMeshes } from './merge-meshes';
 
+/** Parts of the room the shop can keep clear or fade while previewing goods. */
+export type RoomLayer = 'character' | 'furniture' | 'walls';
+const LAYERS: readonly RoomLayer[] = ['character', 'furniture', 'walls'];
+/** Opacity of the parts the previewed goods do not change. */
+const FADED = 0.28;
+/** Camera zoom and aim height while the shop shows the character from the front. */
+const CLOSE_UP_ZOOM = 3.6;
+const CLOSE_UP_HEIGHT = 0.95;
+const UP = new Vector3(0, 1, 0);
+/** Horizontal angle the room opens at; leaving the close-up turns back to it. */
+const HOME_AZIMUTH = Math.atan2(ROOM_CAMERA.direction[0], ROOM_CAMERA.direction[2]);
+
+export interface RoomShowcase {
+  /** Layers shown clearly; the others fade. */
+  clear: readonly RoomLayer[];
+  /** Turns the camera to the character's front and zooms in. */
+  closeUp: boolean;
+}
+
+/** Sets a material's opacity as a share of its own, keeping it opaque at full strength. */
+function fadeMaterial(material: Material, amount: number) {
+  const base = (material.userData.baseOpacity as number | undefined) ?? 1;
+  const transparent = amount < 0.999 || base < 1;
+  if (material.transparent !== transparent) {
+    material.transparent = transparent;
+    material.needsUpdate = true;
+  }
+  material.opacity = base * amount;
+  material.depthWrite = amount > 0.95;
+}
+
+/** Furniture is a record object or a piece the room exporter gave a height; the rest is the shell. */
+function isFurniture(object: Object3D) {
+  for (let node: Object3D | null = object; node; node = node.parent)
+    if (node.name.startsWith('record_') || node.userData.h != null || node.userData.key)
+      return true;
+  return false;
+}
+
 interface Wall {
   object: Object3D;
   normal: { x: number; z: number };
@@ -155,13 +194,32 @@ export function createRoomRuntime() {
   let height = 1;
   const view = new Vector3();
   const screen = new Vector3();
+  // Shop preview: materials per layer (walls fade with their own materials), and how clear
+  // each layer is now and should become.
+  const layerMaterials: Record<Exclude<RoomLayer, 'walls'> | 'floor', Material[]> = {
+    character: [],
+    furniture: [],
+    floor: [],
+  };
+  const layerGoal: Record<RoomLayer, number> = { character: 1, furniture: 1, walls: 1 };
+  const layerAmount: Record<RoomLayer, number> = { character: 1, furniture: 1, walls: 1 };
+  let browsing = false;
+  let closeUp = false;
+  let showcaseMoving = false;
+  const offset = new Vector3();
+  const aim = new Vector3();
 
   return {
     get hovered() {
       return hovered;
     },
+    /** True while the shop previews goods: record objects are not hovered or opened then. */
+    get browsing() {
+      return browsing;
+    },
     /** Returns true when the hovered object changed. */
-    hover(key: RoomItemKey | null) {
+    hover(next: RoomItemKey | null) {
+      const key = browsing ? null : next;
       const changed = hovered !== key;
       hovered = key;
       return changed;
@@ -197,6 +255,15 @@ export function createRoomRuntime() {
         faceTo = item.top.clone().setY(at.y);
       }
     },
+    /** Shop preview: fades the layers the goods do not change (null shows the room as usual). */
+    showcase(next: RoomShowcase | null) {
+      browsing = next !== null;
+      for (const layer of LAYERS)
+        layerGoal[layer] = !next || next.clear.includes(layer) ? 1 : FADED;
+      const nextCloseUp = Boolean(next?.closeUp);
+      if (nextCloseUp !== closeUp) showcaseMoving = true;
+      closeUp = nextCloseUp;
+    },
     /** Sits the character on an object once it has walked there (null stands it back up). */
     sit(key: RoomItemKey | null) {
       sitOn = key;
@@ -218,12 +285,42 @@ export function createRoomRuntime() {
       items.clear();
       detachRecordsFromWalls(scene);
       floor = mapFloor(scene);
+      if (!scene.userData.merged)
+        scene.traverse((object) => {
+          if ((object as Mesh).isMesh)
+            object.userData.layer = isFurniture(object) ? 'furniture' : 'floor';
+        });
       mergeMeshes(scene);
+      layerMaterials.furniture = [];
+      layerMaterials.floor = [];
+      const copies = new Map<string, Material>();
       scene.traverse((object) => {
         const mesh = object as Mesh;
         if (mesh.isMesh) {
           mesh.castShadow = true;
           mesh.receiveShadow = true;
+          // Walls get their own materials below; the rest gets one copy per layer, so the
+          // shop can fade furniture without fading the floor that shares its material.
+          const layer = mesh.userData.layer as 'furniture' | 'floor' | undefined;
+          let inWall = false;
+          for (let node: Object3D | null = mesh; node; node = node.parent)
+            if (node.name.startsWith('wall_')) inWall = true;
+          if (layer && !inWall && !Array.isArray(mesh.material)) {
+            if (!mesh.userData.layerMaterial) {
+              const source = mesh.material as Material;
+              const key = `${layer}|${source.uuid}`;
+              let copy = copies.get(key);
+              if (!copy) {
+                copy = source.clone();
+                copy.userData.baseOpacity = source.opacity;
+                copies.set(key, copy);
+              }
+              mesh.material = copy;
+              mesh.userData.layerMaterial = true;
+            }
+            const material = mesh.material as Material;
+            if (!layerMaterials[layer].includes(material)) layerMaterials[layer].push(material);
+          }
         }
         if (object.name.startsWith('wall_')) {
           const n = object.userData.n as { x: number; z: number } | undefined;
@@ -281,7 +378,19 @@ export function createRoomRuntime() {
       character = next;
       seated = null;
       if (renderer) renderer.shadowMap.needsUpdate = true;
+      for (const material of layerMaterials.character) material.dispose();
+      layerMaterials.character = [];
+      layerAmount.character = -1;
       if (!next) return;
+      // The avatar material is shared with portraits elsewhere; the room fades its own copies.
+      next.object.traverse((object) => {
+        const mesh = object as Mesh;
+        if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+        const copy = (mesh.material as Material).clone();
+        copy.userData.baseOpacity = copy.opacity;
+        mesh.material = copy;
+        layerMaterials.character.push(copy);
+      });
       next.object.scale.setScalar(AVATAR_SCALE);
       next.object.position.copy(AVATAR_POSITION);
       next.object.rotation.y = Math.PI / 4;
@@ -314,6 +423,49 @@ export function createRoomRuntime() {
         onAmount?.(amount);
       }
 
+      const ease = reducedMotion ? 1 : 1 - Math.exp(-Math.min(delta, 0.05) * 8);
+      for (const layer of LAYERS) {
+        const goal = layerGoal[layer];
+        const current = layerAmount[layer];
+        let next = current < 0 ? goal : current + (goal - current) * ease;
+        if (Math.abs(next - goal) < 0.002) next = goal;
+        if (next === current) continue;
+        layerAmount[layer] = next;
+        changed = true;
+        if (layer === 'walls')
+          for (const material of layerMaterials.floor) fadeMaterial(material, next);
+        else for (const material of layerMaterials[layer]) fadeMaterial(material, next);
+      }
+
+      if (showcaseMoving && controls) {
+        // Glide to the character's front (or back to the room) around the orbit target.
+        const perspective = camera as PerspectiveCamera;
+        if (closeUp && character) aim.copy(character.object.position).setY(CLOSE_UP_HEIGHT);
+        else aim.copy(TARGET);
+        offset.copy(camera.position).sub(controls.target);
+        controls.target.lerp(aim, ease);
+        // In: to the character's front. Out: back to the angle the room opens at.
+        const azimuth = Math.atan2(offset.x, offset.z);
+        const goal = closeUp && character ? character.object.rotation.y : HOME_AZIMUTH;
+        const turn = Math.atan2(Math.sin(goal - azimuth), Math.cos(goal - azimuth));
+        offset.applyAxisAngle(UP, turn * ease);
+        camera.position.copy(controls.target).add(offset);
+        camera.lookAt(controls.target);
+        const zoom = closeUp ? CLOSE_UP_ZOOM : 1;
+        perspective.zoom += (zoom - perspective.zoom) * ease;
+        if (
+          controls.target.distanceTo(aim) < 0.005 &&
+          Math.abs(zoom - perspective.zoom) < 0.005 &&
+          Math.abs(turn * (1 - ease)) < 0.002
+        ) {
+          controls.target.copy(aim);
+          perspective.zoom = zoom;
+          showcaseMoving = false;
+        }
+        perspective.updateProjectionMatrix();
+        changed = true;
+      }
+
       view
         .copy(camera.position)
         .sub(controls?.target ?? TARGET)
@@ -324,18 +476,14 @@ export function createRoomRuntime() {
         // The first frame snaps so the room never opens behind a fading wall.
         wall.opacity =
           reducedMotion || firstFrame ? goal : wall.opacity + (goal - wall.opacity) * 0.22;
-        if (Math.abs(wall.opacity - wall.applied) < 0.001) continue;
-        wall.applied = wall.opacity;
+        const shown = wall.opacity * layerAmount.walls;
+        if (Math.abs(shown - wall.applied) < 0.001) continue;
+        wall.applied = shown;
         changed = true;
         wall.object.visible = wall.opacity > 0.02;
         wall.object.traverse((child) => {
           const mesh = child as Mesh;
-          if (!mesh.isMesh) return;
-          const material = mesh.material as Material;
-          const base = (material.userData.baseOpacity as number | undefined) ?? 1;
-          material.transparent = wall.opacity < 0.999 || base < 1;
-          material.opacity = base * wall.opacity;
-          material.depthWrite = wall.opacity > 0.95;
+          if (mesh.isMesh) fadeMaterial(mesh.material as Material, shown);
         });
       }
 
@@ -351,6 +499,7 @@ export function createRoomRuntime() {
           isShown(item.object) &&
           screen.z < 1 &&
           hovered !== key &&
+          !browsing &&
           seated?.key !== key &&
           (focused === null || focused === key);
         label.style.transform = `translate(${((screen.x + 1) / 2) * width}px, ${((1 - screen.y) / 2) * height}px) translate(-50%, -100%)`;

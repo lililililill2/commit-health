@@ -25,7 +25,14 @@ import {
   type RoomItemKey,
   type RoomItemStatus,
 } from '../model/room-config';
-import { createRoomRuntime, isShown, itemKeyOf, type RoomRuntime } from '../model/room-runtime';
+import {
+  createRoomRuntime,
+  isShown,
+  itemKeyOf,
+  type RoomLayer,
+  type RoomRuntime,
+  type RoomShowcase,
+} from '../model/room-runtime';
 
 type Statuses = Partial<Record<RoomItemKey, RoomItemStatus>>;
 
@@ -35,6 +42,7 @@ function RoomScene({
   sitting,
   statuses,
   avatar,
+  showcase,
   onHoverChange,
   onSelect,
   onReady,
@@ -44,6 +52,7 @@ function RoomScene({
   sitting: boolean;
   statuses: Statuses;
   avatar?: Avatar;
+  showcase: RoomShowcase | null;
   onHoverChange: (key: RoomItemKey | null) => void;
   onSelect: (key: RoomItemKey) => void;
   onReady: () => void;
@@ -69,6 +78,17 @@ function RoomScene({
   useEffect(() => runtime.setControls(controls), [runtime, controls]);
   useEffect(() => runtime.focus(focused, camera as PerspectiveCamera), [runtime, focused, camera]);
   useEffect(() => runtime.sit(sitting ? focused : null), [runtime, sitting, focused]);
+  // Compared by value: the stage passes a new object on every render.
+  const clearKey = showcase ? showcase.clear.join(',') : null;
+  const closeUp = Boolean(showcase?.closeUp);
+  useEffect(() => {
+    runtime.showcase(
+      clearKey === null
+        ? null
+        : { clear: clearKey.split(',').filter(Boolean) as RoomLayer[], closeUp },
+    );
+    if (clearKey !== null && runtime.hover(null)) onHoverChange(null);
+  }, [runtime, clearKey, closeUp, onHoverChange]);
   useEffect(
     () => runtime.resize(size.width, size.height, camera),
     [runtime, camera, size.width, size.height],
@@ -136,7 +156,7 @@ function RoomScene({
         }}
         onClick={(event: ThreeEvent<MouseEvent>) => {
           // A drag that turned the room is not a click.
-          if (event.delta > 6) return;
+          if (event.delta > 6 || runtime.browsing) return;
           const key = hitKey(event);
           if (key) onSelect(key);
         }}
@@ -170,6 +190,7 @@ export function RoomViewer({
   onFocusAmount,
   statuses,
   avatar,
+  showcase = null,
   onSelect,
   onRotate,
   label = '내 방. 드래그해서 돌리고, 이름표가 붙은 물건을 누르면 기록해요.',
@@ -182,6 +203,8 @@ export function RoomViewer({
   onFocusAmount?: (amount: number) => void;
   statuses: Statuses;
   avatar?: Avatar;
+  /** Shop preview: which parts stay clear, and whether to face the character up close. */
+  showcase?: RoomShowcase | null;
   /** Omitted for a friend's room: objects only show whether they are done and cannot be opened. */
   onSelect?: (key: RoomItemKey) => void;
   /** Accessible name of the canvas. */
@@ -246,6 +269,7 @@ export function RoomViewer({
               sitting={sitting}
               statuses={statuses}
               avatar={avatar}
+              showcase={showcase}
               onHoverChange={setHovered}
               onSelect={onSelect ?? ignoreSelect}
               onReady={markReady}
