@@ -134,18 +134,12 @@ test('peer sleep line follows the age group and feedback points to the recommend
 
   const adult = peerComparison('sleep', 'ADULT', 450);
   assert.equal(adult.line.value, 408);
-  assert.equal(
-    adult.feedback,
-    '성인 평균보다 하루 42분 더 자요. 권장 7~9시간 안에 들어와 있어요.',
-  );
+  assert.equal(adult.feedback, '성인 평균보다 하루 42분 더 자요. 권장 7~9시간 안에 들어와 있어요.');
   assert.match(peerComparison('sleep', 'ADULT', 400).feedback, /^성인 평균만큼 자고 있어요/);
 });
 
 test('peer caffeine feedback compares the daily average with the age group', () => {
-  assert.equal(
-    peerComparison('caffeine', 'TEEN', 18).feedback,
-    '청소년 평균과 비슷하게 마셔요.',
-  );
+  assert.equal(peerComparison('caffeine', 'TEEN', 18).feedback, '청소년 평균과 비슷하게 마셔요.');
   assert.equal(
     peerComparison('caffeine', 'TEEN', 60).feedback,
     '청소년 평균보다 하루 44mg 더 마셔요. 오후에는 디카페인으로 바꿔 보는 건 어때요?',
