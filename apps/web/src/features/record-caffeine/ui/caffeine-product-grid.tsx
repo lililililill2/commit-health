@@ -26,8 +26,8 @@ export function CaffeineProductGrid({ products, selectedId, onSelect }: Caffeine
             />
             <span
               className={cn(
-                'flex h-full min-w-0 flex-col gap-2 rounded-xl border border-[#d9e3e6] bg-[#19191b] p-2 text-sm transition-colors hover:border-[#397ea9]/60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#397ea9] peer-disabled:cursor-default sm:p-3',
-                item.id === selectedId && 'border-[#397ea9] bg-[#397ea9]/10',
+                'flex h-full min-w-0 flex-col gap-2 rounded-xl border border-[#c9d6da] bg-white p-2 text-sm text-[#1b2a31] transition-colors hover:border-[#397ea9]/60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#397ea9] peer-disabled:cursor-default sm:p-3',
+                item.id === selectedId && 'border-[#397ea9] bg-[#e3eef5]',
               )}
             >
               <span aria-hidden="true" className="block aspect-[4/3] rounded-lg bg-[#eef3f4]" />

@@ -81,6 +81,8 @@ const BODY_MARGIN = 0.35;
 /** Meshes lower than this are walked over (rugs), higher than this are walked under. */
 const STEP_HEIGHT = 0.15;
 const HEAD_HEIGHT = 1.6;
+/** Hip height of the character model once its `sit` clip has lowered it (model units). */
+const SEATED_HIP = 0.026;
 
 /** Marks where furniture stands, from the meshes before they are merged together. */
 function mapFloor(room: Object3D): FloorGrid | null {
@@ -159,13 +161,16 @@ export function itemKeyOf(object: Object3D | null): RoomItemKey | null {
  */
 export function createRoomRuntime() {
   const walls: Wall[] = [];
-  const items = new Map<RoomItemKey, { object: Object3D; top: Vector3 }>();
+  const items = new Map<RoomItemKey, { object: Object3D; top: Vector3; seat: Vector3 }>();
   const labels: Partial<Record<RoomItemKey, HTMLElement | null>> = {};
   let character: AvatarInstance | null = null;
   let floor: FloorGrid | null = null;
   // Turning points still to walk through; empty while the character stands still.
   const route: Vector3[] = [];
   let faceTo: Vector3 | null = null;
+  // Object the character should sit on once it gets there, and where it stood before sitting.
+  let sitOn: RoomItemKey | null = null;
+  let seated: { key: RoomItemKey; standAt: Vector3; rotation: number } | null = null;
   const step = new Vector3();
   let hovered: RoomItemKey | null = null;
   let firstFrame = true;
@@ -259,6 +264,17 @@ export function createRoomRuntime() {
       if (nextCloseUp !== closeUp) showcaseMoving = true;
       closeUp = nextCloseUp;
     },
+    /** Sits the character on an object once it has walked there (null stands it back up). */
+    sit(key: RoomItemKey | null) {
+      sitOn = key;
+      if (!key && seated && character) {
+        character.object.position.copy(seated.standAt);
+        character.object.rotation.y = seated.rotation;
+        character.play('idle');
+        seated = null;
+        if (renderer) renderer.shadowMap.needsUpdate = true;
+      }
+    },
     /** Called every animation frame with the focus amount (0–1) while the camera moves. */
     onFocusAmount(listener: ((amount: number) => void) | null) {
       onAmount = listener;
@@ -322,13 +338,14 @@ export function createRoomRuntime() {
         }
         if (object.name.startsWith('record_') && isRoomItemKey(object.userData.key)) {
           const box = new Box3().setFromObject(object);
+          const center = { x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2 };
           items.set(object.userData.key, {
             object,
-            top: new Vector3(
-              (box.min.x + box.max.x) / 2,
-              box.max.y + 0.35,
-              (box.min.z + box.max.z) / 2,
-            ),
+            top: new Vector3(center.x, box.max.y + 0.35, center.z),
+            // The object's origin is the middle of its main piece (a candle can widen the box).
+            seat: object
+              .getWorldPosition(new Vector3())
+              .setY(box.max.y - SEATED_HIP * AVATAR_SCALE),
           });
         }
       });
@@ -359,6 +376,7 @@ export function createRoomRuntime() {
 
     setCharacter(next: AvatarInstance | null) {
       character = next;
+      seated = null;
       if (renderer) renderer.shadowMap.needsUpdate = true;
       for (const material of layerMaterials.character) material.dispose();
       layerMaterials.character = [];
@@ -482,6 +500,7 @@ export function createRoomRuntime() {
           screen.z < 1 &&
           hovered !== key &&
           !browsing &&
+          seated?.key !== key &&
           (focused === null || focused === key);
         label.style.transform = `translate(${((screen.x + 1) / 2) * width}px, ${((1 - screen.y) / 2) * height}px) translate(-50%, -100%)`;
         label.style.opacity = visible ? '1' : '0';
@@ -519,6 +538,17 @@ export function createRoomRuntime() {
         turn = Math.atan2(Math.sin(turn), Math.cos(turn));
         body.rotation.y += reducedMotion ? turn : turn * Math.min(1, delta * 10);
         if (!route.length && Math.abs(turn) < 0.01) faceTo = null;
+      }
+      const seat = sitOn ? items.get(sitOn)?.seat : undefined;
+      if (character && seat && sitOn && !seated && !route.length) {
+        // Arrived: settle onto the object facing the camera, so the face shows.
+        const body = character.object;
+        seated = { key: sitOn, standAt: body.position.clone(), rotation: body.rotation.y };
+        body.position.copy(seat);
+        body.rotation.y = Math.atan2(camera.position.x - seat.x, camera.position.z - seat.z);
+        faceTo = null;
+        character.play('sit');
+        changed = true;
       }
       if (renderer && (changed || (character && frameCount % SHADOW_EVERY_FRAMES === 0)))
         renderer.shadowMap.needsUpdate = true;
