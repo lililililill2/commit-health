@@ -57,7 +57,7 @@ export class CalorieEstimateService {
     if (cached) return cached;
     this.limit(userId);
 
-    const model = this.config.get<string>('GEMINI_MODEL')?.trim() || 'gemini-2.5-flash';
+    const model = this.config.get<string>('GEMINI_MODEL')?.trim() || 'gemini-3.5-flash';
     let text = '';
     try {
       const response = await fetch(
@@ -70,7 +70,7 @@ export class CalorieEstimateService {
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: prompt(name) }] }],
             tools: [{ googleSearch: {} }],
-            generationConfig: { temperature: 0, thinkingConfig: { thinkingBudget: 0 } },
+            generationConfig: { temperature: 0, thinkingConfig: { thinkingLevel: 'low' } },
           }),
         },
       );
