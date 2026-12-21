@@ -17,6 +17,7 @@ import {
   itemEnergy,
   pendingInput,
   readKcal,
+  slotEnergy,
   type DraftItem,
   type DraftSlot,
 } from '../model/meal-draft';
@@ -95,8 +96,7 @@ export function MealEditor({
   }
   const batchCount = Math.min(batch.size, availableSlots);
   const energies = items.map(itemEnergy);
-  const calculated = energies.filter((energy) => energy !== null);
-  const total = Math.round(calculated.reduce((sum, energy) => sum + energy, 0) * 100) / 100;
+  const energy = slotEnergy({ items, school });
   const invalidKcal = items.some((item) => Number.isNaN(readKcal(item.kcal)));
 
   function add(newItems: DraftItem[], clearManual = false) {
@@ -432,7 +432,13 @@ export function MealEditor({
                       </>
                     )}
                     <span className={mealMuted}>
-                      {energies[index] == null ? '열량 미입력' : `약 ${energies[index]} kcal`}
+                      {item.source === 'SCHOOL'
+                        ? energy.schoolKcal == null
+                          ? '급식 열량 정보 없음'
+                          : '급식 한 끼 열량에 포함'
+                        : energies[index] == null
+                          ? '열량 미입력'
+                          : `약 ${energies[index]} kcal`}
                     </span>
                     {item.referenceUrl && (
                       <a
@@ -460,8 +466,8 @@ export function MealEditor({
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#d9e3e6] pt-3">
           <p className="text-sm font-medium" aria-live="polite">
-            {calculated.length
-              ? `합계 약 ${total} kcal (${calculated.length}/${items.length}개)`
+            {energy.counted
+              ? `합계 약 ${energy.total} kcal (${energy.counted}/${energy.dishes}개)`
               : '합계 — kcal'}
           </p>
         </div>
