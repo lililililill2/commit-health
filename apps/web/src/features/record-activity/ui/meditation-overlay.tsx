@@ -31,7 +31,7 @@ export function MeditationOverlay({ meditation }: { meditation: Meditation }) {
             id="meditation-result"
             className={cn('text-lg font-bold', saved ? 'text-[#2f7d57]' : 'text-[#1f2e3b]')}
           >
-            {saved ? '명상 완료 🎉' : qualified ? '기록을 저장하는 중이에요' : '명상을 마쳤어요'}
+            {saved ? '명상 완료' : qualified ? '기록을 저장하는 중이에요' : '명상을 마쳤어요'}
           </h2>
           {saved && (
             <p className="text-sm text-[#4a5f69]">
@@ -65,7 +65,7 @@ export function MeditationOverlay({ meditation }: { meditation: Meditation }) {
           className="rounded-full bg-white/85 px-4 py-2.5 text-sm font-medium tabular-nums shadow-[0_4px_12px_rgb(31_51_71/0.1)]"
           aria-label={`남은 시간 ${timerDigits(left).slice(3)}`}
         >
-          {qualified && state.record === 'saved' ? '✓ 기록됨 · ' : ''}
+          {qualified && state.record === 'saved' ? '기록됨 · ' : ''}
           {timerDigits(left).slice(3)}
         </p>
         <button

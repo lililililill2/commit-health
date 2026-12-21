@@ -44,9 +44,7 @@ export function MeditationPanel({
                 className="sr-only"
               />
               <span className="flex items-center justify-between gap-2">
-                <span className="text-[15px] font-bold">
-                  <span aria-hidden="true">{theme.icon}</span> {theme.title}
-                </span>
+                <span className="text-[15px] font-bold">{theme.title}</span>
                 <span className="shrink-0 text-[12px] text-[#55656f]">약 {theme.minutes}분</span>
               </span>
               <span className="text-[13px] leading-snug text-[#4a5f69]">{theme.summary}</span>
@@ -94,14 +92,14 @@ export function MeditationPanel({
         )}
         <p className="rounded-xl bg-[#f2f6f5] px-4 py-3 text-[13px] leading-relaxed text-[#4a5f69]">
           {meditation.hasVoice
-            ? '🔈 소리를 켜 주세요. 안내 음성이 자막을 읽어 줘요.'
+            ? '소리를 켜 주세요. 안내 음성이 자막을 읽어 줘요.'
             : '이 브라우저에는 한국어 음성이 없어서 자막으로만 안내해요.'}
         </p>
       </section>
 
       {count > 0 && (
         <p className="flex items-center gap-2 rounded-xl bg-[#eaf6ef] px-4 py-3 text-sm text-[#2f7d57]">
-          <span aria-hidden="true">✓</span> 오늘 {count}번 명상했어요. 더 해도 좋아요.
+          오늘 {count}번 명상했어요. 더 해도 좋아요.
         </p>
       )}
       {today.isError && !today.data && (

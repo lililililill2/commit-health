@@ -119,7 +119,6 @@ export interface MeditationTheme {
   id: string;
   title: string;
   summary: string;
-  icon: string;
   script: readonly ScriptLine[];
 }
 
@@ -129,28 +128,24 @@ export const MEDITATION_THEMES: readonly MeditationTheme[] = [
     id: 'body-scan',
     title: '호흡 · 바디스캔',
     summary: '발끝부터 머리까지 몸의 긴장을 풀어요',
-    icon: '🌬️',
     script: MEDITATION_SCRIPT,
   },
   {
     id: 'sleep',
     title: '잠들기 전',
     summary: '하루를 내려놓고 몸을 편안하게 이완해요',
-    icon: '🌙',
     script: SLEEP,
   },
   {
     id: 'focus',
     title: '공부 전 집중',
     summary: '숨을 세며 흩어진 생각을 한곳에 모아요',
-    icon: '📚',
     script: FOCUS,
   },
   {
     id: 'comfort',
     title: '마음 다독이기',
     summary: '힘든 마음을 밀어내지 않고 다정하게 대해요',
-    icon: '🤍',
     script: COMFORT,
   },
 ];
