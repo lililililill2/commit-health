@@ -241,7 +241,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         <p className={`${chipClass} hidden rounded-full px-4.5 py-3 text-sm font-medium sm:block`}>
           {today.format(new Date())}
         </p>
-        <CoinChip className="mr-1" />
+        <CoinChip />
         <button
           type="button"
           aria-label="상점 열기"

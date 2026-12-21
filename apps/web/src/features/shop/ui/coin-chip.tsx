@@ -11,45 +11,38 @@ const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFracti
 export const formatCoins = (coins: number) =>
   coins < 10_000 ? full.format(coins) : compact.format(coins);
 
-/** A gold coin, drawn here so it needs no image file. */
+/** A flat coin in the shop's amber tones, drawn here so it needs no image file. */
 function CoinIcon({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 40 40" aria-hidden="true" className={className}>
-      <defs>
-        <linearGradient id="coin-face" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffe27a" />
-          <stop offset="1" stopColor="#f2a91c" />
-        </linearGradient>
-      </defs>
-      <circle cx="20" cy="20" r="18.5" fill="#c97f10" />
-      <circle cx="20" cy="19" r="17" fill="url(#coin-face)" />
-      <circle cx="20" cy="19" r="12.5" fill="none" stroke="#d9901a" strokeWidth="1.6" />
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
+      <circle cx="12" cy="12" r="10.5" fill="#ffd36a" stroke="#e0a630" strokeWidth="1.5" />
+      <circle cx="12" cy="12" r="6.6" fill="none" stroke="#e0a630" strokeWidth="1.2" />
       <path
-        d="M24.6 14.6a6.4 6.4 0 1 0 0 8.8"
+        d="M14.4 9.6a3.4 3.4 0 1 0 0 4.8"
         fill="none"
-        stroke="#b86e0c"
-        strokeWidth="3.2"
+        stroke="#8a5a00"
+        strokeWidth="1.8"
         strokeLinecap="round"
       />
-      <ellipse cx="13.5" cy="11" rx="4" ry="2.2" fill="#fff6c8" opacity="0.7" />
     </svg>
   );
 }
 
-/** The coin balance pill on the room screen; nothing until it has loaded. */
+/** The coin balance chip on the room screen, styled like the date chip beside it; nothing until it has loaded. */
 export function CoinChip({ className }: { className?: string }) {
   const wallet = useWallet();
   if (!wallet.data) return null;
   const balance = wallet.data.balance;
   return (
     <p
-      className={cn('relative flex items-center', className)}
+      className={cn(
+        'flex h-11 items-center gap-2 rounded-full bg-white py-2.5 pr-4.5 pl-2.5 text-[15px] font-bold text-[#1f2e3b] tabular-nums shadow-[0_8px_12px_rgb(31_51_71/0.1)]',
+        className,
+      )}
       aria-label={`보유 코인 ${full.format(balance)}`}
     >
-      <CoinIcon className="relative z-10 size-10 drop-shadow-[0_2px_2px_rgb(0_0_0/0.25)]" />
-      <span className="-ml-5 flex h-8 min-w-20 items-center rounded-full bg-[#24323f]/88 pr-4 pl-7 text-[15px] font-extrabold text-white tabular-nums shadow-[inset_0_2px_0_rgb(255_255_255/0.12),0_4px_10px_rgb(31_51_71/0.2)]">
-        {formatCoins(balance)}
-      </span>
+      <CoinIcon className="size-6" />
+      {formatCoins(balance)}
     </p>
   );
 }
