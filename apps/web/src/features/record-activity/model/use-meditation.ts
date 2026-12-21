@@ -14,6 +14,7 @@ import {
   type VoiceLine,
 } from './meditation-content';
 import { createMeditationPlayer } from './meditation-player';
+import { createAmbient } from './ambient';
 import { createSpeaker } from './speech';
 import manifest from './meditation-voice.json';
 
@@ -26,6 +27,7 @@ interface VoiceOption {
 /** Recorded voices (scripts/generate-meditation-voice.mjs); empty means the browser reads. */
 export const MEDITATION_VOICES = (manifest as { voices: VoiceOption[] }).voices;
 const VOICE_KEY = 'commit-health:meditation-voice';
+const AMBIENT_KEY = 'commit-health:meditation-ambient';
 const scripts = new Map(
   MEDITATION_VOICES.map((voice) => [voice.id, scheduleScript(MEDITATION_SCRIPT, voice.lines)]),
 );
@@ -70,6 +72,10 @@ export function useMeditation() {
     noVoice,
   );
   const [muted, setMuted] = useState(false);
+  const [ambient] = useState(() => (typeof window === 'undefined' ? undefined : createAmbient()));
+  const [ambientOn, setAmbientOn] = useState(
+    () => typeof window === 'undefined' || window.localStorage.getItem(AMBIENT_KEY) !== 'off',
+  );
 
   useEffect(() => {
     window.addEventListener('pagehide', player.leave);
@@ -89,6 +95,13 @@ export function useMeditation() {
     else speaker.stop();
   }, [speaker, speaking, index, script]);
   useEffect(() => () => speaker?.stop(), [speaker]);
+  // The background sound runs under the voice while the meditation runs and fades on pause.
+  const ambientPlaying = running && !state.paused && ambientOn;
+  useEffect(() => {
+    if (ambientPlaying) ambient?.play();
+    else ambient?.stop();
+  }, [ambient, ambientPlaying]);
+  useEffect(() => () => ambient?.stop(), [ambient]);
 
   return {
     state,
@@ -106,8 +119,14 @@ export function useMeditation() {
     },
     muted,
     toggleMute: () => setMuted((value) => !value),
+    ambientOn,
+    toggleAmbient() {
+      window.localStorage.setItem(AMBIENT_KEY, ambientOn ? 'off' : 'on');
+      setAmbientOn(!ambientOn);
+    },
     start() {
       speaker?.prime();
+      ambient?.prime();
       void player.start(script.totalSeconds);
     },
     togglePause: player.togglePause,

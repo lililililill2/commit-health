@@ -68,6 +68,14 @@ export function MeditationOverlay({ meditation }: { meditation: Meditation }) {
           {qualified && state.record === 'saved' ? '✓ 기록됨 · ' : ''}
           {timerDigits(left).slice(3)}
         </p>
+        <button
+          type="button"
+          className={control}
+          aria-pressed={meditation.ambientOn}
+          onClick={meditation.toggleAmbient}
+        >
+          {meditation.ambientOn ? '배경음 끄기' : '배경음 켜기'}
+        </button>
         {meditation.hasVoice && (
           <button
             type="button"
@@ -75,7 +83,7 @@ export function MeditationOverlay({ meditation }: { meditation: Meditation }) {
             aria-pressed={meditation.muted}
             onClick={meditation.toggleMute}
           >
-            {meditation.muted ? '소리 켜기' : '소리 끄기'}
+            {meditation.muted ? '목소리 켜기' : '목소리 끄기'}
           </button>
         )}
         <button

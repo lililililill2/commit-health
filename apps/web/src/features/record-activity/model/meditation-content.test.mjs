@@ -7,6 +7,7 @@ import {
   scheduleScript,
 } from './meditation-content.ts';
 import { pickKoreanVoice } from './speech.ts';
+import { brownNoise, seamlessLoop } from './ambient.ts';
 
 test('each line waits for the previous one to be read and its pause', () => {
   const { lines, totalSeconds } = scheduleScript([
@@ -64,4 +65,17 @@ test('prefers a natural Korean voice and ignores other languages', () => {
     pickKoreanVoice([voice('Yuna', 'ko_KR'), voice('Google 한국의', 'ko-KR')]).name,
     'Google 한국의',
   );
+});
+
+test('the background noise loops without a jump at the seam', () => {
+  let seed = 1;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const noise = brownNoise(48_000 + 4_800, random);
+  const loop = seamlessLoop(noise, 4_800);
+  assert.equal(loop.length, 48_000);
+  const steps = [];
+  for (let index = 1; index < loop.length; index++)
+    steps.push(Math.abs(loop[index] - loop[index - 1]));
+  const seam = Math.abs(loop[0] - loop.at(-1));
+  assert.ok(seam <= Math.max(...steps), `seam ${seam} is no larger than any step inside the loop`);
 });
