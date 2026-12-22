@@ -88,7 +88,7 @@ The my page reads `GET /api/records/overview` from the `records` module: per-day
 
 The `friends` module stores one `Friendship` row per pair of users (`pairKey`), PENDING until the receiver accepts. `POST /api/friends/requests` takes an exact nickname and accepts the other user's pending request if there is one; `POST /api/friends/requests/:id/accept` works only for the receiver; `DELETE /api/friends/:id` declines, cancels or unfriends for either party. `GET /api/friends` shows how many of the six daily records each friend saved today against their own goal, by the heatmap's rules, never the values. Each friend and `GET /api/friends/:id/room` carry a done/not-done flag per room object (steps: any phone data today); the room also returns the friend's character and 12 Monday-first weeks of daily record counts from the records overview, without its summaries. the web reuses `RoomViewer` without `onSelect`, so objects cannot be opened.
 
-Meal records use the protected `meals` module, `MealRecord` and `UserSchool`, and the web `meal` entity and `record-meal` feature. See the [meal record guide](meals.md) for configuration and catalog versioning.
+Meal records use the protected `meals` module, `MealRecord`, `UserSchool` and the shared `FoodCalorie` table, and the web `meal` entity and `record-meal` feature. See the [meal record guide](meals.md) for configuration and the AI calorie lookup.
 Constrain ownership using server-validated identity. Quest completion, health analysis, and app linking
 need contracts before implementation; their absence alone is not a bug or vulnerability.
 

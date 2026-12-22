@@ -6,7 +6,7 @@ import { csrfHeaders } from '@/entities/session';
 import { apiClient } from '@/shared/api';
 
 export type SchoolRef = Pick<School, 'officeCode' | 'schoolCode'>;
-export type FoodInput = ({ savedId: string } | { foodId: string } | { name: string }) & {
+export type FoodInput = ({ savedId: string } | { name: string }) & {
   portions?: number;
   kcalPerPortion?: number | null;
 };
@@ -14,7 +14,6 @@ export type FoodInput = ({ savedId: string } | { foodId: string } | { name: stri
 type DayMealInput = {
   kind: MealKind;
   items: FoodInput[];
-  catalogVersion?: string;
   school?: SchoolRef & { menu: string[] };
   skipped?: boolean;
   previous?: { id: string; revision: number };

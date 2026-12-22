@@ -2,21 +2,12 @@
 
 import { useState } from 'react';
 
-import {
-  mealLabels,
-  normalizeFoodName,
-  searchFoodTerms,
-  useFoodCatalog,
-  useMealHistory,
-  type CatalogFood,
-  type MealKind,
-} from '@/entities/meal';
+import { mealLabels, normalizeFoodName, useMealHistory, type MealKind } from '@/entities/meal';
 import { cn } from '@/shared/lib';
 
 import { mealError, useCalorieEstimate } from '../model/meal-actions';
 import {
   itemEnergy,
-  pendingInput,
   readKcal,
   slotEnergy,
   type DraftItem,
@@ -27,23 +18,10 @@ import { SchoolPanel } from './school-panel';
 
 const modes = [
   { id: 'school', label: '급식' },
-  { id: 'catalog', label: '음식 검색' },
-  { id: 'manual', label: '직접 입력' },
+  { id: 'manual', label: '음식 추가' },
 ] as const;
 
 const portionChoices = [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20];
-
-function catalogItem(food: CatalogFood): DraftItem {
-  return {
-    key: food.id,
-    name: food.name,
-    input: { foodId: food.id },
-    source: 'CATALOG',
-    portions: 1,
-    kcal: String(food.kcalPerPortion ?? ''),
-    referenceUrl: food.servingSourceUrl,
-  };
-}
 
 function manualItem(name: string, kcal = ''): DraftItem {
   return {
@@ -72,32 +50,13 @@ export function MealEditor({
   onChange: (draft: DraftSlot) => void;
 }) {
   const { items, school, manualName: name = '', manualKcal = '' } = draft;
-  const [query, setQuery] = useState('');
-  const [picks, setPicks] = useState<Record<string, string>>({});
-  const [mode, setMode] = useState<(typeof modes)[number]['id']>(
-    pendingInput(draft) ? 'manual' : 'catalog',
-  );
+  const [mode, setMode] = useState<(typeof modes)[number]['id']>('manual');
   const estimate = useCalorieEstimate();
   const [estimateNote, setEstimateNote] = useState('');
-  const catalog = useFoodCatalog(mode === 'catalog');
-  const history = useMealHistory(userId, mode === 'catalog');
-  const foods = catalog.data?.foods ?? [];
-  const groups = searchFoodTerms(foods, query);
+  const history = useMealHistory(userId, mode === 'manual');
   const usedNames = new Set(items.map((item) => normalizeFoodName(item.name)));
   const availableSlots = 40 - items.length - (school?.menu.length ?? 0);
   const full = availableSlots <= 0;
-  const batch = new Map<string, CatalogFood>();
-  for (const group of groups) {
-    const selected = picks[group.key];
-    const candidate =
-      selected !== undefined
-        ? group.matches.find((food) => food.id === selected)
-        : (group.matches.find((food) => normalizeFoodName(food.name) === group.key) ??
-          (group.matches.length === 1 ? group.matches[0] : undefined));
-    if (candidate && !usedNames.has(normalizeFoodName(candidate.name)))
-      batch.set(candidate.id, candidate);
-  }
-  const batchCount = Math.min(batch.size, availableSlots);
   const energies = items.map(itemEnergy);
   const energy = slotEnergy({ items, school });
   const invalidKcal = items.some((item) => Number.isNaN(readKcal(item.kcal)));
@@ -116,10 +75,23 @@ export function MealEditor({
       ...draft,
       skipped: false,
       items: [...items, ...additions],
-      catalogVersion: additions.some((item) => 'foodId' in item.input)
-        ? catalog.data?.version
-        : draft.catalogVersion,
       ...(clearManual ? { manualName: '', manualKcal: '' } : {}),
+    });
+  }
+
+  /** Fills the kcal box from the shared food table, or from the AI when the food is new. */
+  function findKcal(foodName: string) {
+    setEstimateNote('');
+    estimate.mutate(foodName, {
+      onSuccess: (found) => {
+        onChange({
+          ...draft,
+          skipped: false,
+          manualName: foodName,
+          manualKcal: String(found.kcal),
+        });
+        setEstimateNote(`AI 추정 · ${found.serving} 기준이에요. 실제와 다를 수 있어요.`);
+      },
     });
   }
 
@@ -179,242 +151,103 @@ export function MealEditor({
             />
           ))}
 
-        {mode === 'catalog' && (
+        {mode === 'manual' && (
           <div className="space-y-3">
-            <label className="block space-y-1 text-sm">
-              <span>음식 이름</span>
-              <input
-                className={mealInput}
-                placeholder="예: 김밥, 김치찌개, 쌀밥"
-                maxLength={240}
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setPicks({});
-                }}
-              />
-            </label>
-            {catalog.isPending && (
-              <p role="status" className={mealMuted}>
-                음식 목록을 불러오는 중…
-              </p>
-            )}
-            {catalog.isError && (
-              <p role="alert" className={mealAlert}>
-                음식 목록을 불러오지 못했어요.{' '}
-                <button type="button" className={mealButton} onClick={() => void catalog.refetch()}>
-                  다시 시도
-                </button>
-              </p>
-            )}
-            {catalog.data &&
-              groups.length === 1 &&
-              (groups[0].matches.length > 0 ? (
-                <ul className="max-h-48 divide-y divide-[#d9e3e6] overflow-y-auto">
-                  {groups[0].matches.map((food) => (
-                    <li key={food.id} className="flex items-center justify-between gap-2 py-1">
-                      <p className="min-w-0 break-words text-sm">
-                        {food.name}{' '}
-                        {food.kcalPerPortion != null && (
-                          <span className={mealMuted}>약 {food.kcalPerPortion} kcal / 인분</span>
-                        )}
-                      </p>
-                      <button
-                        type="button"
-                        className={cn(mealButton, 'shrink-0')}
-                        aria-label={`${food.name} 담기`}
-                        disabled={full || usedNames.has(normalizeFoodName(food.name))}
-                        onClick={() => add([catalogItem(food)])}
-                      >
-                        담기
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className={mealMuted}>검색 결과가 없어요.</p>
-                  <button
-                    type="button"
-                    className={mealButton}
-                    onClick={() => {
-                      onChange({
-                        ...draft,
-                        skipped: false,
-                        manualName: query.trim().slice(0, 120),
-                      });
-                      setEstimateNote('');
-                      estimate.reset();
-                      setMode('manual');
-                    }}
-                  >
-                    직접 입력하고 칼로리 찾기
-                  </button>
-                </div>
-              ))}
-            {catalog.data && groups.length > 1 && (
-              <>
-                <div className="max-h-48 space-y-2 overflow-y-auto pr-1">
-                  {groups.map(({ key, term, matches }) => {
-                    const first =
-                      matches.find((food) => normalizeFoodName(food.name) === key) ??
-                      (matches.length === 1 ? matches[0] : undefined);
-                    return matches.length ? (
-                      <label
-                        key={key}
-                        className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-2 text-sm"
-                      >
-                        <span className="truncate">{term}</span>
-                        <select
-                          className={mealInput}
-                          value={picks[key] ?? first?.id ?? ''}
-                          onChange={(event) =>
-                            setPicks((current) => ({ ...current, [key]: event.target.value }))
-                          }
-                        >
-                          <option value="">선택 안 함</option>
-                          {matches.map((food) => (
-                            <option key={food.id} value={food.id}>
-                              {food.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ) : (
-                      <p key={key} className={mealMuted}>
-                        {term} · 결과 없음
-                      </p>
-                    );
-                  })}
-                </div>
+            <form
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_auto]"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!name.trim() || Number.isNaN(readKcal(manualKcal))) return;
+                add([manualItem(name.trim(), manualKcal.trim())], true);
+                setEstimateNote('');
+                estimate.reset();
+              }}
+            >
+              <label className="col-span-2 min-w-0 space-y-1 text-sm sm:col-span-1">
+                <span>음식 이름</span>
+                <input
+                  className={mealInput}
+                  value={name}
+                  maxLength={120}
+                  onChange={(event) => {
+                    onChange({ ...draft, skipped: false, manualName: event.target.value });
+                    setEstimateNote('');
+                    estimate.reset();
+                  }}
+                />
+              </label>
+              <label className="min-w-0 space-y-1 text-sm">
+                <span>
+                  1인분 kcal <span className={mealMuted}>(선택)</span>
+                </span>
+                <input
+                  className={mealInput}
+                  inputMode="decimal"
+                  value={manualKcal}
+                  maxLength={8}
+                  aria-invalid={Number.isNaN(readKcal(manualKcal))}
+                  onChange={(event) => {
+                    onChange({ ...draft, skipped: false, manualKcal: event.target.value });
+                    setEstimateNote('');
+                  }}
+                />
+              </label>
+              <button
+                type="submit"
+                className={mealButton}
+                disabled={
+                  full ||
+                  !name.trim() ||
+                  usedNames.has(normalizeFoodName(name)) ||
+                  Number.isNaN(readKcal(manualKcal))
+                }
+              >
+                담기
+              </button>
+              <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-3">
                 <button
                   type="button"
                   className={mealButton}
-                  disabled={!batchCount}
-                  onClick={() => add([...batch.values()].slice(0, batchCount).map(catalogItem))}
+                  disabled={!name.trim() || estimate.isPending}
+                  onClick={() => findKcal(name.trim())}
                 >
-                  {batchCount}개 한 번에 담기
+                  {estimate.isPending ? '칼로리 찾는 중…' : '1인분 칼로리 찾기'}
                 </button>
-              </>
-            )}
-            {!groups.length &&
-              (['recent', 'frequent'] as const).map((key) => {
-                const entries = history.data?.[key];
-                if (!entries?.length) return null;
-                return (
-                  <div key={key} className="space-y-2">
-                    <p className={mealMuted}>{key === 'recent' ? '최근 기록' : '자주 먹은 음식'}</p>
-                    <ul className="flex max-h-28 flex-wrap gap-2 overflow-y-auto">
-                      {entries.map(({ name: recentName, foodId }) => {
-                        const food = foodId ? foods.find((row) => row.id === foodId) : undefined;
-                        return (
-                          <li key={foodId ?? recentName}>
-                            <button
-                              type="button"
-                              className={mealButton}
-                              disabled={
-                                full ||
-                                usedNames.has(normalizeFoodName(recentName)) ||
-                                Boolean(foodId && !food)
-                              }
-                              onClick={() =>
-                                add([food ? catalogItem(food) : manualItem(recentName)])
-                              }
-                            >
-                              {recentName}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                );
-              })}
+                <p role="status" className={estimate.isError ? mealAlert : mealMuted}>
+                  {estimate.isError
+                    ? mealError(estimate.error, '칼로리를 찾지 못했어요. 직접 입력해 주세요.')
+                    : estimateNote}
+                </p>
+              </div>
+            </form>
+            {(['recent', 'frequent'] as const).map((key) => {
+              const entries = history.data?.[key];
+              if (!entries?.length) return null;
+              return (
+                <div key={key} className="space-y-2">
+                  <p className={mealMuted}>{key === 'recent' ? '최근 기록' : '자주 먹은 음식'}</p>
+                  <ul className="flex max-h-28 flex-wrap gap-2 overflow-y-auto">
+                    {entries.map(({ name: recentName }) => (
+                      <li key={recentName}>
+                        <button
+                          type="button"
+                          className={mealButton}
+                          disabled={
+                            full ||
+                            estimate.isPending ||
+                            usedNames.has(normalizeFoodName(recentName))
+                          }
+                          onClick={() => findKcal(recentName)}
+                        >
+                          {recentName}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
           </div>
-        )}
-
-        {mode === 'manual' && (
-          <form
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_auto]"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!name.trim() || Number.isNaN(readKcal(manualKcal))) return;
-              add([manualItem(name.trim(), manualKcal.trim())], true);
-              setEstimateNote('');
-              estimate.reset();
-            }}
-          >
-            <label className="col-span-2 min-w-0 space-y-1 text-sm sm:col-span-1">
-              <span>음식 이름</span>
-              <input
-                className={mealInput}
-                value={name}
-                maxLength={120}
-                onChange={(event) => {
-                  onChange({ ...draft, skipped: false, manualName: event.target.value });
-                  setEstimateNote('');
-                  estimate.reset();
-                }}
-              />
-            </label>
-            <label className="min-w-0 space-y-1 text-sm">
-              <span>
-                1인분 kcal <span className={mealMuted}>(선택)</span>
-              </span>
-              <input
-                className={mealInput}
-                inputMode="decimal"
-                value={manualKcal}
-                maxLength={8}
-                aria-invalid={Number.isNaN(readKcal(manualKcal))}
-                onChange={(event) => {
-                  onChange({ ...draft, skipped: false, manualKcal: event.target.value });
-                  setEstimateNote('');
-                }}
-              />
-            </label>
-            <button
-              type="submit"
-              className={mealButton}
-              disabled={
-                full ||
-                !name.trim() ||
-                usedNames.has(normalizeFoodName(name)) ||
-                Number.isNaN(readKcal(manualKcal))
-              }
-            >
-              담기
-            </button>
-            <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-3">
-              <button
-                type="button"
-                className={mealButton}
-                disabled={!name.trim() || estimate.isPending}
-                onClick={() =>
-                  estimate.mutate(name.trim(), {
-                    onSuccess: (found) => {
-                      onChange({
-                        ...draft,
-                        skipped: false,
-                        manualName: name,
-                        manualKcal: String(found.kcal),
-                      });
-                      setEstimateNote(
-                        `AI 추정 · ${found.serving} 기준이에요. 실제와 다를 수 있어요.`,
-                      );
-                    },
-                  })
-                }
-              >
-                {estimate.isPending ? '칼로리 찾는 중…' : '1인분 칼로리 찾기'}
-              </button>
-              <p role="status" className={estimate.isError ? mealAlert : mealMuted}>
-                {estimate.isError
-                  ? mealError(estimate.error, '칼로리를 찾지 못했어요. 직접 입력해 주세요.')
-                  : estimateNote}
-              </p>
-            </div>
-          </form>
         )}
 
         <div className="border-t border-[#d9e3e6] pt-3">

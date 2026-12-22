@@ -19,7 +19,6 @@ export type DraftSlot = {
   skipped: boolean;
   school?: SchoolRef & { menu: string[]; mealKcal: number | null };
   previous?: { id: string; revision: number };
-  catalogVersion?: string;
   manualName?: string;
   manualKcal?: string;
 };
@@ -137,11 +136,10 @@ export function dayInput(
     date,
     requestId: draft.requestId,
     meals: kinds.map((kind) => {
-      const { school, items, previous, catalogVersion, skipped } = slots[kind];
+      const { school, items, previous, skipped } = slots[kind];
       return {
         kind,
         previous,
-        catalogVersion,
         skipped,
         school: school && {
           officeCode: school.officeCode,

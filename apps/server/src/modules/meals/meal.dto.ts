@@ -84,10 +84,6 @@ class MealItemDto {
   savedId?: string;
 
   @IsOptional()
-  @Matches(/^food_[a-f0-9]{16}$/)
-  foodId?: string;
-
-  @IsOptional()
   @Transform(trim)
   @IsString()
   @Length(1, 120)
@@ -97,10 +93,6 @@ class MealItemDto {
 export class MealEntryDto {
   @IsIn(mealKinds)
   kind!: MealKind;
-
-  @IsOptional()
-  @Matches(/^[a-f0-9]{64}$/)
-  catalogVersion?: string;
 
   @IsArray()
   @ArrayMaxSize(40)

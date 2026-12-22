@@ -229,3 +229,12 @@ model Friendship {
   @@index([requesterId, status])
   @@index([addresseeId, status])
 }
+
+/// One-serving energy found by the AI lookup, shared by every user and keyed by a normalized food name.
+model FoodCalorie {
+  key       String   @id @db.VarChar(120)
+  name      String   @db.VarChar(60)
+  kcal      Int
+  serving   String   @db.VarChar(40)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}

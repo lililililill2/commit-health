@@ -8,10 +8,11 @@ import {
 import { ConfigService } from '@nestjs/config';
 
 import { koreanDay } from '../../common/korean-day.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
 
 export type CalorieEstimate = { name: string; kcal: number; serving: string };
 
-const CACHE_SIZE = 500;
+const USERS_TRACKED = 500;
 const WINDOW_MS = 60_000;
 const REQUESTS_PER_WINDOW = 10;
 /** A quiet site-wide cap per Korean day; past it the lookup just looks unavailable. */
@@ -45,21 +46,32 @@ export function parseEstimate(text: string): Omit<CalorieEstimate, 'name'> | nul
   }
 }
 
-/** Asks Gemini on Vertex AI, grounded in Google Search, for one serving's energy of a food name. */
+/** Spacing and case do not make a different food: "김치 찌개" and "김치찌개" share one row. */
+export const foodKey = (name: string) =>
+  name.normalize('NFKC').replace(/\s/gu, '').toLowerCase().slice(0, 120);
+
+/**
+ * One serving's energy of a food name. Answers already found are read from the shared
+ * FoodCalorie table; only a new name asks Gemini on Vertex AI, grounded in Google Search,
+ * and only a found answer is stored.
+ */
 @Injectable()
 export class CalorieEstimateService {
-  private readonly cache = new Map<string, CalorieEstimate>();
   private readonly recent = new Map<string, number[]>();
   private daily = { day: '', count: 0 };
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async estimate(userId: string, name: string): Promise<CalorieEstimate> {
+    const db = this.prisma.client.foodCalorie;
+    const foodName = name.trim();
+    const stored = await db.findUnique({ where: { key: foodKey(foodName) } });
+    if (stored) return { name: foodName, kcal: stored.kcal, serving: stored.serving };
     const key = this.config.get<string>('GEMINI_API_KEY')?.trim();
     if (!key) throw new ServiceUnavailableException('칼로리 찾기가 아직 설정되지 않았어요.');
-    const cacheKey = name.normalize('NFKC').replace(/\s+/gu, ' ').trim().toLowerCase();
-    const cached = this.cache.get(cacheKey);
-    if (cached) return cached;
     this.limit(userId);
     const day = koreanDay(new Date()).recordDate;
     if (this.daily.day !== day) this.daily = { day, count: 0 };
@@ -78,7 +90,7 @@ export class CalorieEstimateService {
           redirect: 'error',
           headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt(name) }] }],
+            contents: [{ role: 'user', parts: [{ text: prompt(foodName) }] }],
             tools: [{ googleSearch: {} }],
             generationConfig: { temperature: 0, thinkingConfig: { thinkingLevel: 'low' } },
           }),
@@ -97,10 +109,12 @@ export class CalorieEstimateService {
     const found = parseEstimate(text);
     if (!found)
       throw new NotFoundException('이 음식의 칼로리를 찾지 못했어요. 직접 입력해 주세요.');
-    const estimate = { name, ...found };
-    if (this.cache.size >= CACHE_SIZE) this.cache.delete(this.cache.keys().next().value!);
-    this.cache.set(cacheKey, estimate);
-    return estimate;
+    // Two people asking at once may both reach here; the first row wins and both answers are fine.
+    await db.createMany({
+      data: [{ key: foodKey(foodName), name: foodName.slice(0, 60), ...found }],
+      skipDuplicates: true,
+    });
+    return { name: foodName, ...found };
   }
 
   /** A small per-user cap so one account cannot run up the Vertex AI bill. */
@@ -110,7 +124,7 @@ export class CalorieEstimateService {
     if (times.length >= REQUESTS_PER_WINDOW)
       throw new HttpException('조금 뒤에 다시 찾아 주세요.', HttpStatus.TOO_MANY_REQUESTS);
     times.push(now);
-    if (this.recent.size >= CACHE_SIZE) this.recent.clear();
+    if (this.recent.size >= USERS_TRACKED) this.recent.clear();
     this.recent.set(userId, times);
   }
 }

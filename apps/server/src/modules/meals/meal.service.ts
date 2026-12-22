@@ -9,7 +9,6 @@ import { randomUUID } from 'node:crypto';
 import { koreanDay } from '../../common/korean-day.js';
 import { Prisma, type MealRecord } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { catalogById, catalogVersion, servingById } from './meal-catalog.js';
 import {
   mealKinds,
   type MealKind,
@@ -134,18 +133,17 @@ export class MealService {
       take: 120,
       select: historySelect,
     });
-    const foods = new Map<string, { name: string; foodId: string | null; count: number }>();
+    const foods = new Map<string, { name: string; count: number }>();
     for (const record of records) {
       const counted = new Set<string>();
       for (const item of asItems(record.items)) {
         if (item.source === 'SCHOOL') continue;
-        const foodId = item.source === 'CATALOG' ? item.foodId : null;
-        const key = foodId ?? item.name.normalize('NFKC').replace(/\s/gu, '').toLowerCase();
+        const key = item.name.normalize('NFKC').replace(/\s/gu, '').toLowerCase();
         if (counted.has(key)) continue;
         counted.add(key);
         const entry = foods.get(key);
         if (entry) entry.count += 1;
-        else foods.set(key, { name: item.name, foodId, count: 1 });
+        else foods.set(key, { name: item.name, count: 1 });
       }
     }
     const entries = [...foods.values()];
@@ -199,15 +197,10 @@ export class MealService {
   }
 
   private async snapshot(userId: string, input: MealSnapshotInput, current?: MealRecord) {
-    if (input.items.some((item) => item.foodId) && input.catalogVersion !== catalogVersion)
-      throw new ConflictException(
-        '음식 목록이 바뀌었어요. 목록을 새로 불러온 뒤 다시 저장해 주세요.',
-      );
-
     const saved = new Map(current ? asItems(current.items).map((item) => [item.id, item]) : []);
     const items: MealItem[] = [];
     for (const item of input.items) {
-      if ([item.savedId, item.foodId, item.name].filter(Boolean).length !== 1)
+      if ([item.savedId, item.name].filter(Boolean).length !== 1)
         throw new BadRequestException('음식 항목을 확인해 주세요.');
       if (item.savedId) {
         const snapshot = saved.get(item.savedId);
@@ -241,30 +234,6 @@ export class MealService {
           items.push(snapshot);
         }
         saved.delete(item.savedId);
-      } else if (item.foodId) {
-        const food = catalogById.get(item.foodId);
-        if (!food) throw new BadRequestException('음식 목록에서 다시 선택해 주세요.');
-        const serving = servingById.get(food.id);
-        const reference =
-          serving && food.basis === '100g'
-            ? { kcal: energyFor(food.kcal, serving.grams)!, sourceUrl: serving.sourceUrl }
-            : undefined;
-        items.push({
-          id: randomUUID(),
-          source: 'CATALOG',
-          name: food.name,
-          foodId: food.id,
-          kcal: food.kcal,
-          amount: item.amount ?? null,
-          energyKcal: energyFor(food.kcal, item.amount ?? null),
-          basis: food.basis,
-          sourceCode: food.sourceCode,
-          sourceName: food.sourceName,
-          dataset: food.dataset,
-          catalogVersion,
-          ...(food.referenceType ? { referenceType: food.referenceType } : {}),
-          ...portionSnapshot(item, reference),
-        });
       } else if (item.name) {
         if (item.amount != null)
           throw new BadRequestException('검색한 음식에만 양을 입력할 수 있어요.');
