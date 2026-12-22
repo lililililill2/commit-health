@@ -31,11 +31,10 @@ const SPANS: Record<Period, string> = {
   month: '지난 한 달',
 };
 
-function prompt(nickname: string, facts: Facts) {
+function prompt(facts: Facts) {
   const list = (items: string[]) => (items.length ? items.join(' / ') : '없음');
   return [
     '너는 사용자의 방에 같이 사는 다정한 캐릭터야.',
-    `사용자 이름: ${JSON.stringify(nickname)}`,
     `아래 사실만 가지고 ${SPANS[facts.period]} 회고를 4~6개의 짧은 대사로 말해 줘.`,
     '규칙:',
     '- 존댓말 "~요"체로, 친구처럼 다정하게. 대사 하나는 60자 이내.',
@@ -43,6 +42,8 @@ function prompt(nickname: string, facts: Facts) {
     '- 사실에 있는 숫자만 그대로 쓰고, 새 숫자나 새 사실을 만들지 마.',
     '- 잘한 점을 먼저 칭찬하고, 아쉬운 점은 부드럽게 말해.',
     '- 마지막 대사는 "다음에 해볼 것"을 자연스럽게 권해.',
+    '- 사용자 이름이나 호칭은 부르지 마.',
+    '- 기록이 없거나 적은 것은 기록을 안 했다는 뜻이야. 굶었다거나 안 했다고 걱정하지 마.',
     '- 병명, 진단, 약, 치료 같은 의학적인 말과 이모지는 쓰지 마.',
     '- 다른 말 없이 JSON 한 줄로만 답해: {"lines":["대사1","대사2"]}',
     '사실:',
@@ -107,7 +108,6 @@ export class RetrospectiveService {
     const profile = await db.userProfile.findUnique({
       where: { userId },
       select: {
-        nickname: true,
         sleepGoalMinutes: true,
         caffeineLimitMg: true,
         stretchingPerWeek: true,
@@ -126,7 +126,7 @@ export class RetrospectiveService {
     if (facts.recordedDays && geminiKey(this.config) && this.allowAi(today)) {
       try {
         const lines = parseLines(
-          await generateText(this.config, prompt(profile.nickname, facts), {
+          await generateText(this.config, prompt(facts), {
             timeoutMs: 15_000,
             temperature: 0.7,
           }),

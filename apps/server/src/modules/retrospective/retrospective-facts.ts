@@ -32,7 +32,13 @@ export interface Goals {
 }
 
 type WatchKind =
-  'late-caffeine' | 'caffeine-over' | 'sleep-short' | 'sleep-missing' | 'condition-drop' | 'meals';
+  | 'late-caffeine'
+  | 'caffeine-over'
+  | 'sleep-short'
+  | 'sleep-missing'
+  | 'condition-drop'
+  | 'meals'
+  | 'meals-missing';
 
 export interface Facts {
   period: Period;
@@ -98,7 +104,8 @@ const SUGGESTIONS: Record<WatchKind, string> = {
   'sleep-short': '오늘은 평소보다 30분 일찍 누워보는 건 어때요?',
   'sleep-missing': '오늘은 일어나면 잠 기록부터 남겨볼까요?',
   'condition-drop': '오늘은 명상 5분으로 잠깐 쉬어가는 건 어때요?',
-  meals: '오늘은 아침 한 끼를 챙겨보는 건 어때요?',
+  meals: '오늘은 먹은 끼니를 빠짐없이 기록해 볼까요?',
+  'meals-missing': '오늘은 먹은 걸 한 끼라도 기록해 볼까요?',
 };
 
 /**
@@ -165,6 +172,9 @@ export function buildFacts({
       kind: 'sleep-missing',
       text: single ? '어제는 수면 기록이 없어요.' : `${span} 수면 기록이 없어요.`,
     });
+  } else if (!single && sleeps.length < current.length / 2) {
+    // An average over a few days says little, so only ask for more records.
+    watch.push({ kind: 'sleep-missing', text: `수면 기록이 ${sleeps.length}일뿐이에요.` });
   } else {
     const label = single ? `${formatMinutes(sleep)} 잤어요` : `평균 ${formatMinutes(sleep)} 잤어요`;
     if (sleep >= goals.sleepGoalMinutes)
@@ -180,8 +190,6 @@ export function buildFacts({
       else if (!watch.some((item) => item.kind === 'sleep-short'))
         watch.push({ kind: 'sleep-short', text: `잠이 ${before}보다 ${gap} 줄었어요.` });
     }
-    if (!single && sleeps.length < current.length / 2)
-      watch.push({ kind: 'sleep-missing', text: `수면 기록이 ${sleeps.length}일뿐이에요.` });
   }
 
   // Condition
@@ -234,15 +242,15 @@ export function buildFacts({
   else if (!single && stepDays.length && stepGoalDays >= stepDays.length / 2)
     good.push(`걸음 목표를 ${stepGoalDays}일 채웠어요.`);
 
-  // Meals
-  const meals = mean(current.map((day) => day.meals));
-  if (meals !== null && recordedDays && meals < 2)
+  // Meals: few records usually mean the user did not write them down, not that they skipped.
+  const mealDays = current.filter((day) => day.meals > 0).length;
+  if (!mealDays)
     watch.push({
-      kind: 'meals',
-      text: single
-        ? `식사 기록이 ${current[0].meals}끼예요.`
-        : `식사 기록이 하루 평균 ${Math.round(meals * 10) / 10}끼예요.`,
+      kind: 'meals-missing',
+      text: single ? '어제는 식사 기록이 비어 있어요.' : `${span} 식사 기록이 비어 있어요.`,
     });
+  else if (!single && mealDays < current.length / 2)
+    watch.push({ kind: 'meals', text: `식사를 기록한 날이 ${mealDays}일이에요.` });
 
   // Links between records, only with enough days on both sides.
   if (!single) {

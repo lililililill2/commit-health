@@ -125,6 +125,34 @@ describe('retrospective facts', () => {
     });
     expect(fewDays.links).toEqual([]);
     expect(fewDays.watch.map((item) => item.text)).toContain('수면 기록이 2일뿐이에요.');
+    // Two nights are too few to praise or blame an average.
+    expect(fewDays.good.join(' ')).not.toContain('평균');
+    expect(fewDays.watch.some((item) => item.text.includes('평균'))).toBe(false);
+  });
+
+  it('treats meals without records as not written down, not as skipped', () => {
+    const noMeals = buildFacts({
+      period: 'day',
+      current: days(1, 21, () => ({ sleepMinutes: 450 })),
+      previous: [],
+      recent: [],
+      nextMorningSleep: new Map(),
+      goals,
+    });
+    expect(noMeals.watch).toEqual([
+      { kind: 'meals-missing', text: '어제는 식사 기록이 비어 있어요.' },
+    ]);
+    expect(noMeals.suggestion).toBe('오늘은 먹은 걸 한 끼라도 기록해 볼까요?');
+
+    const someMeals = buildFacts({
+      period: 'week',
+      current: days(7, 15, (index) => ({ sleepMinutes: 450, meals: index < 2 ? 2 : 0 })),
+      previous: [],
+      recent: [],
+      nextMorningSleep: new Map(),
+      goals,
+    });
+    expect(someMeals.watch.map((item) => item.text)).toEqual(['식사를 기록한 날이 2일이에요.']);
   });
 
   it('keeps the plain lines to six with the suggestion last', () => {

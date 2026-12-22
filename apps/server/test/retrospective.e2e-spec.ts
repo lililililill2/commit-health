@@ -143,9 +143,9 @@ describe('Retrospectives', () => {
   it('keeps AI-worded lines once and reads them back without another call', async () => {
     config.set('GEMINI_API_KEY', 'test-key');
     const lines = [
-      '어제 하루를 돌아볼게요!',
-      '7시간 30분이나 잤네요.',
-      '오늘은 3시 이후 커피는 쉬어요.',
+      '지난 일주일을 돌아볼게요!',
+      '잠 기록이 1일뿐이라 조금 아쉬워요.',
+      '오늘은 일어나자마자 잠부터 기록해요.',
     ];
     const network = jest.spyOn(globalThis, 'fetch').mockImplementation(() => aiAnswer(lines));
     const { body } = (await get('week').expect(200)) as { body: { lines: string[] } };
