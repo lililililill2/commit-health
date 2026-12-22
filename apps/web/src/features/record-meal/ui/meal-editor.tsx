@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { mealLabels, normalizeFoodName, useMealHistory, type MealKind } from '@/entities/meal';
 import { cn } from '@/shared/lib';
@@ -51,6 +51,13 @@ export function MealEditor({
 }) {
   const { items, school, manualName: name = '', manualKcal = '' } = draft;
   const [mode, setMode] = useState<(typeof modes)[number]['id']>('manual');
+  const sectionRef = useRef<HTMLElement>(null);
+  // Bring the editor into view once when it opens. The browser's own smooth scroll stops as
+  // soon as the person scrolls, so it never fights their input.
+  useEffect(() => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    sectionRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+  }, []);
   const estimate = useCalorieEstimate();
   const [estimateNote, setEstimateNote] = useState('');
   const history = useMealHistory(userId, mode === 'manual');
@@ -114,7 +121,8 @@ export function MealEditor({
 
   return (
     <section
-      className="space-y-3 rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-4 sm:p-5"
+      ref={sectionRef}
+      className="space-y-3 rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-4 transition duration-300 ease-out motion-reduce:transition-none starting:-translate-y-2 starting:opacity-0 sm:p-5"
       aria-labelledby="meal-editor-title"
     >
       <h4 id="meal-editor-title" className="font-medium">

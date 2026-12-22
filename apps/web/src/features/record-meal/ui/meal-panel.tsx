@@ -120,51 +120,49 @@ function DayMeals({ userId, date, today }: { userId: string; date: string; today
           <h3 className="font-medium">
             {mealLabels[kind]} {snacks && <span className={mealMuted}>선택</span>}
           </h3>
-          <div className="flex flex-col items-end gap-1.5">
-            <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              className={mealButton}
+              disabled={change.isPending}
+              aria-expanded={editor === kind}
+              onClick={() => setEditor(editor === kind ? undefined : kind)}
+            >
+              {editor === kind ? '닫기' : count ? '음식 수정' : '음식 담기'}
+            </button>
+            {!snacks && (
+              <button
+                type="button"
+                aria-pressed={slot.skipped}
+                className={slot.skipped ? mealPrimary : mealButton}
+                disabled={change.isPending}
+                onClick={() =>
+                  editSlot(kind, {
+                    previous: slot.previous,
+                    items: [],
+                    skipped: !slot.skipped,
+                  })
+                }
+              >
+                안 먹었어요
+              </button>
+            )}
+            {snacks && (count > 0 || pendingInput(slot)) && (
               <button
                 type="button"
                 className={mealButton}
                 disabled={change.isPending}
-                aria-expanded={editor === kind}
-                onClick={() => setEditor(editor === kind ? undefined : kind)}
+                onClick={() =>
+                  editSlot(kind, { previous: slot.previous, items: [], skipped: false })
+                }
               >
-                {editor === kind ? '닫기' : count ? '음식 수정' : '음식 담기'}
+                간식 비우기
               </button>
-              {!snacks && (
-                <button
-                  type="button"
-                  aria-pressed={slot.skipped}
-                  className={slot.skipped ? mealPrimary : mealButton}
-                  disabled={change.isPending}
-                  onClick={() =>
-                    editSlot(kind, {
-                      previous: slot.previous,
-                      items: [],
-                      skipped: !slot.skipped,
-                    })
-                  }
-                >
-                  안 먹었어요
-                </button>
-              )}
-              {snacks && (count > 0 || pendingInput(slot)) && (
-                <button
-                  type="button"
-                  className={mealButton}
-                  disabled={change.isPending}
-                  onClick={() =>
-                    editSlot(kind, { previous: slot.previous, items: [], skipped: false })
-                  }
-                >
-                  간식 비우기
-                </button>
-              )}
-            </div>
+            )}
             {quickSchool && (
               <button
                 type="button"
-                className={cn(mealButton, 'min-h-8 rounded-md px-2 py-1 text-xs')}
+                className={cn(mealButton, 'px-3')}
                 disabled={change.isPending}
                 title={`${mealLabels[kind]} 급식 바로 담기`}
                 aria-label={`${mealLabels[kind]} 급식 바로 담기: ${quickSchool.menu.items.join(', ')}`}
