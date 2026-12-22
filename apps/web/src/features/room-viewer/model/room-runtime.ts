@@ -164,7 +164,7 @@ export function createRoomRuntime() {
   const items = new Map<RoomItemKey, { object: Object3D; top: Vector3; seat: Vector3 }>();
   const labels: Partial<Record<RoomItemKey, HTMLElement | null>> = {};
   let character: AvatarInstance | null = null;
-  // The bubble above the character's head: it follows the head bone, plus how far the top of
+  // The name tag above the character's head: it follows the head bone, plus how far the top of
   // the head (or hair) sits above that bone.
   let characterLabel: HTMLElement | null = null;
   let headBone: Object3D | null = null;
@@ -536,7 +536,6 @@ export function createRoomRuntime() {
           characterLabel.style.transform = `translate(${((screen.x + 1) / 2) * width}px, ${((1 - screen.y) / 2) * height}px) translate(-50%, -100%)`;
         }
         characterLabel.style.opacity = visible ? '1' : '0';
-        characterLabel.style.pointerEvents = visible ? 'auto' : 'none';
       }
       if (walls.length) firstFrame = false;
       frameCount += 1;

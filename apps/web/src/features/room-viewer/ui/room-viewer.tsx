@@ -215,7 +215,7 @@ export function RoomViewer({
   onSelect,
   onRotate,
   onCharacterSelect,
-  characterNotice = null,
+  characterTag = null,
   characterHint,
   label = '내 방. 드래그해서 돌리고, 이름표가 붙은 물건을 누르면 기록해요.',
 }: {
@@ -233,8 +233,8 @@ export function RoomViewer({
   onSelect?: (key: RoomItemKey) => void;
   /** Pressing the character; omitted where it cannot be talked to. */
   onCharacterSelect?: () => void;
-  /** Text of a [ ! ] bubble above the character's head: it has something to say. */
-  characterNotice?: string | null;
+  /** Name tag above the character's head, like the record objects'; a check once done today. */
+  characterTag?: { title: string; done: boolean } | null;
   /** Tooltip while hovering the character: what pressing it does. */
   characterHint?: { title: string; text: string };
   /** Accessible name of the canvas. */
@@ -362,26 +362,23 @@ export function RoomViewer({
           )}
         </div>
       ))}
-      {characterNotice && onCharacterSelect && (
-        <button
-          type="button"
+      {characterTag && onCharacterSelect && (
+        <div
           ref={(element) => {
             runtime.setCharacterLabel(element);
             return () => runtime.setCharacterLabel(null);
           }}
-          onClick={onCharacterSelect}
-          className="absolute top-0 left-0 cursor-pointer opacity-0 transition-opacity duration-200 focus-visible:outline-none"
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-0 opacity-0 transition-opacity duration-200"
         >
-          <span className="relative mb-3 flex items-center gap-1.5 rounded-full bg-white py-1.5 pr-3.5 pl-1.5 text-[13px] font-bold whitespace-nowrap text-[#1f2e3b] shadow-[0_6px_14px_rgb(31_51_71/0.18)] motion-safe:animate-bounce after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-x-[6px] after:border-t-[8px] after:border-x-transparent after:border-t-white">
-            <span
-              aria-hidden="true"
-              className="grid size-6 place-items-center rounded-full bg-[#e0793a] text-sm font-black text-white"
-            >
-              !
+          {characterTag.done ? (
+            <Image src="/room/check.svg" alt="" width={48} height={48} className="translate-y-2" />
+          ) : (
+            <span className="rounded-full bg-white/94 px-2.5 py-0.75 text-xs font-bold whitespace-nowrap text-[#397ea9] shadow-[0_2px_8px_rgb(31_51_71/0.12)]">
+              {characterTag.title}
             </span>
-            {characterNotice}
-          </span>
-        </button>
+          )}
+        </div>
       )}
       <div
         ref={tooltip}

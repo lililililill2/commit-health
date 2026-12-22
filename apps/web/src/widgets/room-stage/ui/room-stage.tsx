@@ -11,12 +11,7 @@ import { useTodayMealProgress } from '@/entities/meal';
 import type { Profile } from '@/entities/profile';
 import { useTodaySleep } from '@/entities/sleep';
 import { MeditationOverlay, useMeditation } from '@/features/record-activity';
-import {
-  hasSeenRetrospective,
-  koreanToday,
-  markRetrospectiveSeen,
-  RetrospectiveDialogue,
-} from '@/features/room-retrospective';
+import { RetrospectiveDialogue } from '@/features/room-retrospective';
 import {
   hasSeenTutorial,
   markTutorialSeen,
@@ -38,6 +33,7 @@ import {
   GiftInbox,
   ShopPanel,
   useShopSelection,
+  useWallet,
   type PreviewLayer,
 } from '@/features/shop';
 import { cn } from '@/shared/lib';
@@ -129,18 +125,10 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
     markTutorialSeen(window.localStorage, userId);
     setTutorialDone(true);
   }, [userId]);
-  // Pressing the character looks back over past records; the [ ! ] bubble shows until the
-  // user has talked to it today (stored per browser, like the tutorial); `?retro` shows it
-  // again (handy for demos).
+  // Pressing the character looks back over past records. Its name tag turns into a check once
+  // today's look back was heard to the end (the server's coin for it), on any device.
   const [talking, setTalking] = useState(false);
-  const [talkedNow, setTalkedNow] = useState(false);
-  const talkedToday = useSyncExternalStore(
-    noSubscribe,
-    () =>
-      hasSeenRetrospective(window.localStorage, userId, koreanToday()) &&
-      !new URLSearchParams(window.location.search).has('retro'),
-    () => true,
-  );
+  const wallet = useWallet();
   const closeTalk = useCallback(() => setTalking(false), []);
   const sleep = useTodaySleep(userId);
   const caffeine = useTodayCaffeine(userId);
@@ -176,8 +164,6 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
   const canTalk = !tutorialActive && !panel && !shop && !meditating;
   const startTalk = () => {
     if (!canTalk) return;
-    markRetrospectiveSeen(window.localStorage, userId, koreanToday());
-    setTalkedNow(true);
     setTalking(true);
   };
   const nextStep = () => {
@@ -218,8 +204,10 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           avatar={profile.avatar}
           showcase={showcase}
           onCharacterSelect={startTalk}
-          characterNotice={
-            canTalk && !talking && !talkedToday && !talkedNow ? '어제 기록을 돌아볼까요?' : null
+          characterTag={
+            canTalk && !talking && wallet.data
+              ? { title: '회고', done: wallet.data.today.retrospective }
+              : null
           }
           characterHint={{ title: '기록 돌아보기', text: '눌러서 지난 기록 이야기 듣기' }}
           onRotate={(radians) => {
