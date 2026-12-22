@@ -54,7 +54,7 @@ export function CoinChip({ className }: { className?: string }) {
       aria-label={`보유 코인 ${full.format(balance)}`}
     >
       <CoinIcon className="relative z-10 size-7 drop-shadow-[0_2px_3px_rgb(31_51_71/0.18)]" />
-      <span className="-ml-3.5 flex h-6 items-center rounded-full bg-[#2f6c92] pr-2.5 pl-4.5 text-xs font-bold text-white tabular-nums shadow-[0_4px_8px_rgb(31_51_71/0.12)]">
+      <span className="-ml-3.5 flex h-9 min-w-20 items-center rounded-full bg-[#2f6c92] pr-4.5 pl-5.5 text-[15px] font-bold text-white tabular-nums shadow-[0_8px_12px_rgb(31_51_71/0.12)]">
         {formatCoins(balance)}
       </span>
     </p>
