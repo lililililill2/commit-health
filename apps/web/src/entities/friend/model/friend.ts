@@ -28,6 +28,8 @@ export interface Friend {
   /** The friend's own daily goal: 2, 4 or 6 records. */
   dailyRecordTarget: number;
   done: FriendRoomRecords;
+  /** Whether the user already sent this friend today's reminder. */
+  giftedToday: boolean;
   since: string;
 }
 

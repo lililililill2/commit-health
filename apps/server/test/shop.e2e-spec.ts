@@ -8,6 +8,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/config/configure-app.js';
 import { koreanDay } from '../src/common/korean-day.js';
+import { Prisma } from '../src/generated/prisma/client.js';
 import { AuthService } from '../src/modules/auth/auth.service.js';
 import { RecordsService } from '../src/modules/records/records.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -16,11 +17,23 @@ const origin = 'http://localhost:3000';
 const sessionToken = 'a'.repeat(43);
 const csrfToken = 'b'.repeat(43);
 const me = '11111111-1111-4111-8111-111111111111';
+const friend = '22222222-2222-4222-8222-222222222222';
+const friendshipId = '33333333-3333-4333-8333-333333333333';
+const giftId = '44444444-4444-4444-8444-444444444444';
 
 type Fn = (args: unknown) => Promise<unknown>;
 const db = {
   userProfile: { findUnique: jest.fn<Fn>() },
   shopPurchase: { findMany: jest.fn<Fn>(), create: jest.fn<Fn>() },
+  dailyAppMetric: { findMany: jest.fn<Fn>() },
+  friendship: { findFirst: jest.fn<Fn>() },
+  coinGift: {
+    aggregate: jest.fn<Fn>(),
+    findMany: jest.fn<Fn>(),
+    count: jest.fn<Fn>(),
+    create: jest.fn<Fn>(),
+    updateMany: jest.fn<Fn>(),
+  },
   $queryRaw: jest.fn<Fn>(),
   $transaction: jest.fn<(action: (tx: unknown) => Promise<unknown>) => Promise<unknown>>(),
 };
@@ -60,6 +73,13 @@ describe('Shop', () => {
     db.shopPurchase.findMany.mockResolvedValue([]);
     db.shopPurchase.create.mockResolvedValue({});
     db.$queryRaw.mockResolvedValue([]);
+    db.dailyAppMetric.findMany.mockResolvedValue([]);
+    db.friendship.findFirst.mockResolvedValue({ requesterId: me, addresseeId: friend });
+    db.coinGift.aggregate.mockResolvedValue({ _sum: { coins: null } });
+    db.coinGift.findMany.mockResolvedValue([]);
+    db.coinGift.count.mockResolvedValue(0);
+    db.coinGift.create.mockResolvedValue({});
+    db.coinGift.updateMany.mockResolvedValue({ count: 1 });
     db.$transaction.mockImplementation((action) => action(db));
     // Three days: 6 records (goal met), 4 records (goal met, today), 2 records (not met).
     records.overview.mockResolvedValue({
@@ -78,7 +98,7 @@ describe('Shop', () => {
     expect(db.shopPurchase.create).not.toHaveBeenCalled();
   });
 
-  it('earns 10 coins a record and 20 more on days that reach the goal', async () => {
+  it('earns 10 coins a record and 5 per goal record on days that reach the goal', async () => {
     const { body } = (await session(http().get('/api/shop/wallet')).expect(200)) as {
       body: Record<string, unknown>;
     };
@@ -118,6 +138,96 @@ describe('Shop', () => {
     await buy('star-pin').expect(409);
     await buy('cherry-field').expect(400);
     expect(db.shopPurchase.create).not.toHaveBeenCalled();
+  });
+
+  it('scales the goal bonus with the goal and adds step tiers and opened gifts', async () => {
+    db.userProfile.findUnique.mockResolvedValue({ dailyRecordTarget: 2 });
+    db.dailyAppMetric.findMany.mockResolvedValue([
+      { recordDate: new Date('2026-12-01'), steps: 2_999 },
+      { recordDate: new Date('2026-12-02'), steps: 6_000 },
+      { recordDate: new Date(today), steps: 12_000 },
+    ]);
+    db.coinGift.aggregate.mockResolvedValue({ _sum: { coins: 20 } });
+    const { body } = (await session(http().get('/api/shop/wallet')).expect(200)) as {
+      body: Record<string, unknown>;
+    };
+    // records (60+10)+(20+10)+(40+10) = 150, steps 0+15+30 = 45, gifts 20
+    expect(body).toMatchObject({
+      earned: 215,
+      today: { records: 4, target: 2, coins: 50, steps: 12_000, stepCoins: 30 },
+      rule: { goalBonus: 10, gift: 10 },
+    });
+  });
+
+  it('sends one free reminder a day per friend, three in all, without costing the sender', async () => {
+    const send = (message: string, friendId = friendshipId) =>
+      session(http().post('/api/shop/gifts'))
+        .set('X-CSRF-Token', csrfToken)
+        .send({ friendId, message });
+    await session(http().post('/api/shop/gifts'))
+      .send({ friendId: friendshipId, message: '물 마셔' })
+      .expect(403);
+    await send('   ').expect(400);
+    await send('가'.repeat(41)).expect(400);
+    await send('  물 마셔  ').expect(200);
+    expect(db.coinGift.create).toHaveBeenCalledWith({
+      data: {
+        senderId: me,
+        receiverId: friend,
+        recordDate: new Date(today),
+        message: '물 마셔',
+        coins: 10,
+      },
+    });
+    expect(db.shopPurchase.create).not.toHaveBeenCalled();
+
+    db.coinGift.create.mockRejectedValueOnce(
+      Object.assign(Object.create(Prisma.PrismaClientKnownRequestError.prototype) as object, {
+        code: 'P2002',
+      }),
+    );
+    await send('또').expect(409);
+    db.coinGift.count.mockResolvedValue(3);
+    await send('세 번 넘음').expect(409);
+    db.friendship.findFirst.mockResolvedValue(null);
+    await send('남남').expect(404);
+  });
+
+  it('lists unopened reminders and opens each only once', async () => {
+    db.coinGift.findMany.mockResolvedValue([
+      {
+        id: giftId,
+        message: '잠 좀 자라',
+        coins: 10,
+        createdAt: new Date('2026-12-22T01:00:00Z'),
+        sender: { profile: { nickname: '철수' } },
+      },
+    ]);
+    db.coinGift.count.mockResolvedValue(1);
+    const { body } = (await session(http().get('/api/shop/gifts')).expect(200)) as {
+      body: Record<string, unknown>;
+    };
+    expect(body).toEqual({
+      inbox: [
+        {
+          id: giftId,
+          from: '철수',
+          message: '잠 좀 자라',
+          coins: 10,
+          sentAt: '2026-12-22T01:00:00.000Z',
+        },
+      ],
+      remainingToday: 2,
+    });
+    const claim = () =>
+      session(http().post(`/api/shop/gifts/${giftId}/claim`)).set('X-CSRF-Token', csrfToken);
+    await claim().expect(200);
+    expect(db.coinGift.updateMany).toHaveBeenCalledWith({
+      where: { id: giftId, receiverId: me, claimedAt: null },
+      data: { claimedAt: expect.any(Date) },
+    });
+    db.coinGift.updateMany.mockResolvedValue({ count: 0 });
+    await claim().expect(404);
   });
 
   it('needs a profile', async () => {

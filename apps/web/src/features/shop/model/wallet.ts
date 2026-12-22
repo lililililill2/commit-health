@@ -10,8 +10,20 @@ export interface Wallet {
   balance: number;
   earned: number;
   spent: number;
-  today: { records: number; target: number; coins: number; bonus: boolean };
-  rule: { perRecord: number; goalBonus: number };
+  today: {
+    records: number;
+    target: number;
+    coins: number;
+    bonus: boolean;
+    steps: number;
+    stepCoins: number;
+  };
+  rule: {
+    perRecord: number;
+    goalBonus: number;
+    steps: readonly { steps: number; coins: number }[];
+    gift: number;
+  };
   /** Item ids owned, packages already opened into their contents. */
   owned: string[];
 }

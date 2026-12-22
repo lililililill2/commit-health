@@ -101,7 +101,7 @@ export function ShopPanel({
           </p>
           {wallet.data && (
             <p className="mt-1 text-[12px] text-[#55656f]">
-              오늘 +{wallet.data.today.coins}
+              오늘 +{wallet.data.today.coins + wallet.data.today.stepCoins}
               {wallet.data.today.bonus && ' · 목표 보너스'}
             </p>
           )}
@@ -225,7 +225,7 @@ export function ShopPanel({
             : bought
               ? `${bought}을(를) 샀어요.`
               : wallet.data
-                ? `기록 하나에 ${wallet.data.rule.perRecord}코인, 하루 목표를 채우면 ${wallet.data.rule.goalBonus}코인을 더 받아요. 아이템 모습은 준비 중이에요.`
+                ? `기록 하나에 ${wallet.data.rule.perRecord}코인, 하루 목표를 채우면 ${wallet.data.rule.goalBonus}코인, 걸음 ${wallet.data.rule.steps.map((tier) => tier.steps.toLocaleString('ko-KR')).join(' · ')}보마다 코인을 더 받아요. 아이템 모습은 준비 중이에요.`
                 : wallet.isError
                   ? '코인을 불러오지 못했어요.'
                   : ''}

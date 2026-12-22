@@ -139,9 +139,11 @@ export function FriendDetail({
         </div>
       </div>
 
+      <GiftForm key={friend.id} userId={userId} friend={friend} />
+
       <Link
         href={`/friends/${friend.id}`}
-        className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[#397ea9] text-[15px] font-bold text-white transition-colors hover:bg-[#2f6f98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
+        className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[#397ea9] text-[15px] font-bold text-white transition-colors hover:bg-[#2f6f98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
       >
         <Image
           src="/friends/home.svg"
@@ -158,5 +160,58 @@ export function FriendDetail({
         </p>
       )}
     </section>
+  );
+}
+
+/** One line to a friend once a day; the friend gets coins from the system with it. */
+function GiftForm({ userId, friend }: { userId: string; friend: Friend }) {
+  const { gift } = useFriendActions();
+  const [message, setMessage] = useState('');
+  const sent = friend.giftedToday || gift.isSuccess;
+  return (
+    <form
+      className="mt-5 w-full space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const text = message.trim();
+        if (!text || sent || gift.isPending) return;
+        gift.mutate({ userId, id: friend.id, message: text });
+      }}
+    >
+      <div className="flex items-baseline justify-between leading-[1.4]">
+        <label htmlFor="gift-message" className="text-sm font-bold">
+          한마디 보내기
+        </label>
+        <p className="text-xs text-[#6b7c85]">친구가 10코인을 받아요 · 하루 한 번</p>
+      </div>
+      <div className="flex gap-2">
+        <input
+          id="gift-message"
+          value={message}
+          maxLength={40}
+          disabled={sent}
+          placeholder={sent ? '오늘은 보냈어요' : `예: ${friend.nickname}, 물 좀 마셔!`}
+          onChange={(event) => setMessage(event.target.value)}
+          className="h-11 min-w-0 flex-1 rounded-xl border border-[#d9e3e6] bg-white px-3 text-sm placeholder:text-[#8a9aa2] focus-visible:border-[#397ea9] focus-visible:outline-2 focus-visible:outline-[#397ea9] disabled:bg-[#f5f9fa]"
+        />
+        <button
+          type="submit"
+          disabled={sent || gift.isPending || !message.trim()}
+          className="h-11 shrink-0 cursor-pointer rounded-xl bg-[#e3f0f7] px-4 text-sm font-bold text-[#2f6c92] transition-colors hover:bg-[#d4e8ed] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {gift.isPending ? '보내는 중…' : sent ? '보냄' : '보내기'}
+        </button>
+      </div>
+      {gift.isSuccess && (
+        <p role="status" className="text-xs text-[#2f6c92]">
+          {friend.nickname}님에게 보냈어요.
+        </p>
+      )}
+      {gift.isError && (
+        <p role="alert" className="text-xs text-[#9a3324]">
+          {friendErrorMessage(gift.error, '보내지 못했어요. 잠시 뒤 다시 시도해 주세요.')}
+        </p>
+      )}
+    </form>
   );
 }

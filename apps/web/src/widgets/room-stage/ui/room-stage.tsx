@@ -27,7 +27,13 @@ import {
   type RoomItemStatus,
   type RoomLayer,
 } from '@/features/room-viewer';
-import { CoinChip, ShopPanel, useShopSelection, type PreviewLayer } from '@/features/shop';
+import {
+  CoinChip,
+  GiftInbox,
+  ShopPanel,
+  useShopSelection,
+  type PreviewLayer,
+} from '@/features/shop';
 import { cn } from '@/shared/lib';
 
 import { RecordPanel } from './record-panel';
@@ -265,6 +271,12 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
             <circle cx="17" cy="19.5" r="1.3" />
           </svg>
         </button>
+      </div>
+      <div
+        hidden={panel !== null || shop !== null || meditating}
+        className="absolute top-20 right-5 sm:top-24 sm:right-8"
+      >
+        <GiftInbox />
       </div>
       {shop && (
         <ShopPanel

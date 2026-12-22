@@ -27,6 +27,8 @@ model User {
   friendsSent      Friendship[]      @relation("FriendshipRequester")
   friendsReceived  Friendship[]      @relation("FriendshipAddressee")
   shopPurchases    ShopPurchase[]
+  giftsSent        CoinGift[]        @relation("CoinGiftSender")
+  giftsReceived    CoinGift[]        @relation("CoinGiftReceiver")
 }
 
 enum MealKind {
@@ -242,4 +244,23 @@ model ShopPurchase {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, itemId])
+}
+
+/// A friend's daily reminder: the sender writes one line and the system, not the sender, gives
+/// the receiver coins once they open it. One per sender, receiver and Korean day.
+model CoinGift {
+  id         String    @id @default(uuid()) @db.Uuid
+  senderId   String    @db.Uuid
+  receiverId String    @db.Uuid
+  recordDate DateTime  @db.Date
+  message    String    @db.VarChar(40)
+  coins      Int
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  claimedAt  DateTime? @db.Timestamptz(3)
+  sender     User      @relation("CoinGiftSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   User      @relation("CoinGiftReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, receiverId, recordDate])
+  @@index([senderId, recordDate])
+  @@index([receiverId, claimedAt])
 }

@@ -26,12 +26,28 @@ export const SHOP_CATALOG: Readonly<Record<string, { price: number; includes?: s
 
 /** Coins for each of the six daily records saved on a day. */
 export const COINS_PER_RECORD = 10;
-/** Extra coins on a day that reaches the user's own daily record goal. */
-export const GOAL_BONUS = 20;
+/** Goal bonus per record of the user's own daily goal, so a harder goal pays more. */
+export const GOAL_BONUS_PER_TARGET = 5;
+/** Steps a day must reach, and the coins each step adds on top of the one before. */
+export const STEP_TIERS = [
+  { steps: 3_000, coins: 5 },
+  { steps: 6_000, coins: 10 },
+  { steps: 10_000, coins: 15 },
+] as const;
+/** Coins the system gives a friend for each reminder; the sender loses nothing. */
+export const GIFT_COINS = 10;
+/** Reminders one person can send a day, one per friend. */
+export const GIFTS_PER_DAY = 3;
+
+export const goalBonus = (target: number) => target * GOAL_BONUS_PER_TARGET;
 
 /** Coins a day of records earns: each record, plus the bonus once the goal is met. */
 export const coinsForDay = (records: number, target: number) =>
-  records * COINS_PER_RECORD + (records >= target ? GOAL_BONUS : 0);
+  records * COINS_PER_RECORD + (records >= target ? goalBonus(target) : 0);
+
+/** Coins a day's step count earns, adding each tier it reaches. */
+export const coinsForSteps = (steps: number | null | undefined) =>
+  STEP_TIERS.reduce((sum, tier) => sum + ((steps ?? 0) >= tier.steps ? tier.coins : 0), 0);
 
 /** Everything the purchases give, packages opened into their contents. */
 export function ownedItems(purchased: Iterable<string>) {
