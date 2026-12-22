@@ -74,19 +74,47 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
         )}
       >
         {/* On wide screens the preview leaves the narrow side panel for the free space to its
-            left: the panel is the nearest positioned box, so it slides in with the panel and is
-            not clipped by the panel's scrolling body. Its height leaves the top row (profile and
-            coins) visible. */}
-        <video
-          ref={video}
-          muted
-          playsInline
-          aria-label="카메라 미리보기"
-          className={cn(
-            'aspect-square w-full rounded-lg bg-black object-cover lg:absolute lg:top-1/2 lg:right-[calc(100%+1.5rem)] lg:w-[min(calc(100vw-520px-6rem),calc(100vh-14rem),720px)] lg:-translate-y-1/2 lg:rounded-[28px] lg:border lg:border-white/80 lg:shadow-[0_12px_48px_rgb(57_126_169/0.25)]',
-            exercise.flipInput && '-scale-x-100',
-          )}
-        />
+            left, in a window styled like the panel: the panel is the nearest positioned box, so
+            the window slides in with it and is not clipped by the panel's scrolling body. Its
+            height leaves the top row (profile and coins) visible. */}
+        <div className="lg:absolute lg:top-1/2 lg:right-[calc(100%+1.5rem)] lg:w-[min(calc(100vw-520px-6rem),calc(100vh-18rem),720px)] lg:-translate-y-1/2 lg:space-y-3 lg:rounded-[28px] lg:border lg:border-white/80 lg:bg-gradient-to-b lg:from-white/85 lg:to-white/95 lg:p-4 lg:shadow-[0_12px_48px_rgb(57_126_169/0.2),inset_0_1px_0_rgb(255_255_255/0.95)]">
+          <div className="hidden items-center justify-between gap-3 px-1 lg:flex">
+            <p className="flex items-center gap-2 text-sm font-bold text-[#1f2d3a]">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'size-2 rounded-full',
+                  status === 'running' ? 'animate-pulse bg-[#d9534f]' : 'bg-[#9fb3bd]',
+                )}
+              />
+              카메라
+            </p>
+            <p className="text-xs text-[#55656f]">영상은 기기에서만 분석해요</p>
+          </div>
+          <div className="relative">
+            <video
+              ref={video}
+              muted
+              playsInline
+              aria-label="카메라 미리보기"
+              className={cn(
+                'aspect-square w-full rounded-lg bg-black object-cover lg:rounded-2xl',
+                exercise.flipInput && '-scale-x-100',
+              )}
+            />
+            {status === 'running' && (
+              <p
+                aria-hidden="true"
+                className="absolute top-3 left-3 hidden items-center gap-2 rounded-full bg-[#1f2d3a]/70 px-3.5 py-1.5 text-sm font-bold text-white backdrop-blur lg:flex"
+              >
+                {direction === 'left' ? '왼팔' : '오른팔'}
+                <span className="tabular-nums">
+                  {Math.ceil((DIRECTION_MS - elapsed) / 1_000)}초
+                </span>
+              </p>
+            )}
+          </div>
+        </div>
         {status === 'running' && (
           <div className="space-y-4">
             <p role="status" className="text-sm text-[#2f6c92]">
