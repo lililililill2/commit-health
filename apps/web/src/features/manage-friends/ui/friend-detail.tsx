@@ -166,7 +166,8 @@ export function FriendDetail({
 /** One line to a friend once a day; the friend gets coins from the system with it. */
 function GiftForm({ userId, friend }: { userId: string; friend: Friend }) {
   const { gift } = useFriendActions();
-  const [message, setMessage] = useState('');
+  // A ready line so one tap sends it; anyone who wants to can write their own.
+  const [message, setMessage] = useState('오늘도 화이팅!');
   const sent = friend.giftedToday || gift.isSuccess;
   return (
     <form
@@ -190,7 +191,7 @@ function GiftForm({ userId, friend }: { userId: string; friend: Friend }) {
           value={message}
           maxLength={40}
           disabled={sent}
-          placeholder={sent ? '오늘은 보냈어요' : `예: ${friend.nickname}, 물 좀 마셔!`}
+          placeholder={sent ? '오늘은 보냈어요' : '한마디를 적어 주세요'}
           onChange={(event) => setMessage(event.target.value)}
           className="h-11 min-w-0 flex-1 rounded-xl border border-[#d9e3e6] bg-white px-3 text-sm placeholder:text-[#8a9aa2] focus-visible:border-[#397ea9] focus-visible:outline-2 focus-visible:outline-[#397ea9] disabled:bg-[#f5f9fa]"
         />
