@@ -173,7 +173,7 @@ describe('Retrospectives', () => {
     expect(body.lines).toEqual(lines);
     expect(network).toHaveBeenCalledTimes(1);
     // Rewording known facts: the AI is asked to think as little as it can, which costs least.
-    const sent = JSON.parse(String(network.mock.calls[0][1]?.body)) as {
+    const sent = JSON.parse(network.mock.calls[0][1]?.body as string) as {
       generationConfig: { thinkingConfig: { thinkingLevel: string } };
     };
     expect(sent.generationConfig.thinkingConfig.thinkingLevel).toBe('minimal');
