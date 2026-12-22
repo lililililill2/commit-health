@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { useEffect, useState } from 'react';
 
 import type { Friend } from '@/entities/friend';
 import { cn } from '@/shared/lib';
@@ -23,6 +24,13 @@ export function GiftButton({
   className?: string;
 }) {
   const { gift } = useFriendActions();
+  const [justSent, setJustSent] = useState(false);
+  // A short "sent" note after a tap, then it goes away on its own.
+  useEffect(() => {
+    if (!justSent) return;
+    const timer = window.setTimeout(() => setJustSent(false), 2_500);
+    return () => window.clearTimeout(timer);
+  }, [justSent]);
   const sent = friend.giftedToday || gift.isSuccess;
   const error = gift.isError
     ? friendErrorMessage(gift.error, '보내지 못했어요. 잠시 뒤 다시 시도해 주세요.')
@@ -35,7 +43,12 @@ export function GiftButton({
       <button
         type="button"
         disabled={sent || gift.isPending}
-        onClick={() => gift.mutate({ userId, id: friend.id, message: readGiftMessage() })}
+        onClick={() =>
+          gift.mutate(
+            { userId, id: friend.id, message: readGiftMessage() },
+            { onSuccess: () => setJustSent(true) },
+          )
+        }
         aria-label={label}
         title={label}
         className={cn(
@@ -55,6 +68,14 @@ export function GiftButton({
           )}
         />
       </button>
+      {justSent && (
+        <p
+          role="status"
+          className="absolute top-full right-0 z-10 mt-1.5 rounded-lg bg-[#397ea9] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-[0_8px_16px_rgb(31_51_71/0.16)] transition duration-300 ease-out motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0"
+        >
+          {friend.nickname}님에게 선물을 보냈어요!
+        </p>
+      )}
       {error && (
         <p
           role="alert"
