@@ -172,6 +172,11 @@ describe('Retrospectives', () => {
     const { body } = (await get('day').expect(200)) as { body: { lines: string[] } };
     expect(body.lines).toEqual(lines);
     expect(network).toHaveBeenCalledTimes(1);
+    // Rewording known facts: the AI is asked to think as little as it can, which costs least.
+    const sent = JSON.parse(String(network.mock.calls[0][1]?.body)) as {
+      generationConfig: { thinkingConfig: { thinkingLevel: string } };
+    };
+    expect(sent.generationConfig.thinkingConfig.thinkingLevel).toBe('minimal');
     expect(db.retrospective.createMany).toHaveBeenCalledWith({
       data: [{ userId: me, period: 'day', endDate: new Date(yesterday), lines }],
       skipDuplicates: true,

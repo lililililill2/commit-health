@@ -13,7 +13,18 @@ export const geminiKey = (config: ConfigService) =>
 export async function generateText(
   config: ConfigService,
   prompt: string,
-  { search = false, timeoutMs = 20_000, temperature = 0 } = {},
+  {
+    search = false,
+    timeoutMs = 20_000,
+    temperature = 0,
+    // Thinking is billed as output and is most of the cost; rewording known facts needs little.
+    thinking = 'low',
+  }: {
+    search?: boolean;
+    timeoutMs?: number;
+    temperature?: number;
+    thinking?: 'minimal' | 'low';
+  } = {},
 ): Promise<string> {
   const key = geminiKey(config);
   if (!key) throw new Error('Gemini is not configured');
@@ -28,7 +39,7 @@ export async function generateText(
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         ...(search ? { tools: [{ googleSearch: {} }] } : {}),
-        generationConfig: { temperature, thinkingConfig: { thinkingLevel: 'low' } },
+        generationConfig: { temperature, thinkingConfig: { thinkingLevel: thinking } },
       }),
     },
   );

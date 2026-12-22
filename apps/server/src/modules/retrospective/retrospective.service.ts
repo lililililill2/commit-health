@@ -201,6 +201,8 @@ export class RetrospectiveService {
           await generateText(this.config, prompt(facts), {
             timeoutMs: 15_000,
             temperature: 0.7,
+            // Only rewording facts already worked out: about a sixth of the cost of "low".
+            thinking: 'minimal',
           }),
           facts,
         );
