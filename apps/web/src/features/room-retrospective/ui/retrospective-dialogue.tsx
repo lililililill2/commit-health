@@ -8,7 +8,9 @@ import { cn, useTypewriter } from '@/shared/lib';
 import { RETRO_PERIODS, type RetroPeriod } from '../model/retrospective';
 import { useRetrospective } from '../model/use-retrospective';
 
-const ASK = '어떤 기간을 같이 돌아볼까요?';
+// Says what a look back is before asking, since the user may not know what to expect.
+const ASK =
+  '제가 남겨 주신 기록을 살펴보고 잘한 점, 아쉬운 점, 다음에 해볼 것을 말해 드릴게요. 어느 기간을 돌아볼까요?';
 const LOADING = '잠깐만요, 기록을 살펴보고 있어요…';
 const FAILED = '지금은 기록을 불러오지 못했어요. 잠시 뒤에 다시 물어봐 주세요.';
 
@@ -69,9 +71,10 @@ export function RetrospectiveDialogue({
             key={item.period}
             type="button"
             onClick={() => choose(item.period)}
-            className={primaryClass}
+            className={cn(primaryClass, 'flex-col items-start gap-0 leading-tight')}
           >
             {item.label}
+            <span className="text-[11px] font-medium text-white/75">{item.range}</span>
           </button>
         ))}
       </>

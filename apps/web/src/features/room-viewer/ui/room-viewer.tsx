@@ -215,7 +215,8 @@ export function RoomViewer({
   onSelect,
   onRotate,
   onCharacterSelect,
-  characterNotice = false,
+  characterNotice = null,
+  characterHint,
   label = '내 방. 드래그해서 돌리고, 이름표가 붙은 물건을 누르면 기록해요.',
 }: {
   /** Record object the camera zooms toward while its panel is open. */
@@ -232,8 +233,10 @@ export function RoomViewer({
   onSelect?: (key: RoomItemKey) => void;
   /** Pressing the character; omitted where it cannot be talked to. */
   onCharacterSelect?: () => void;
-  /** Shows a [ ! ] bubble above the character's head: it has something to say. */
-  characterNotice?: boolean;
+  /** Text of a [ ! ] bubble above the character's head: it has something to say. */
+  characterNotice?: string | null;
+  /** Tooltip while hovering the character: what pressing it does. */
+  characterHint?: { title: string; text: string };
   /** Accessible name of the canvas. */
   label?: string;
   /** While the user drags the room around: how far it just turned, in radians (always positive). */
@@ -366,12 +369,17 @@ export function RoomViewer({
             runtime.setCharacterLabel(element);
             return () => runtime.setCharacterLabel(null);
           }}
-          aria-label="캐릭터와 이야기하기"
           onClick={onCharacterSelect}
           className="absolute top-0 left-0 cursor-pointer opacity-0 transition-opacity duration-200 focus-visible:outline-none"
         >
-          <span className="relative mb-3 grid size-10 place-items-center rounded-full bg-white text-lg font-black text-[#e0793a] shadow-[0_6px_14px_rgb(31_51_71/0.18)] motion-safe:animate-bounce after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-x-[6px] after:border-t-[8px] after:border-x-transparent after:border-t-white">
-            !
+          <span className="relative mb-3 flex items-center gap-1.5 rounded-full bg-white py-1.5 pr-3.5 pl-1.5 text-[13px] font-bold whitespace-nowrap text-[#1f2e3b] shadow-[0_6px_14px_rgb(31_51_71/0.18)] motion-safe:animate-bounce after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-x-[6px] after:border-t-[8px] after:border-x-transparent after:border-t-white">
+            <span
+              aria-hidden="true"
+              className="grid size-6 place-items-center rounded-full bg-[#e0793a] text-sm font-black text-white"
+            >
+              !
+            </span>
+            {characterNotice}
           </span>
         </button>
       )}
@@ -380,9 +388,15 @@ export function RoomViewer({
         role="tooltip"
         className={cn(
           'pointer-events-none absolute top-0 left-0 rounded-xl bg-[#1b2a31] px-3 py-2 text-white shadow-lg transition-opacity duration-150',
-          hovered ? 'opacity-100' : 'opacity-0',
+          hovered || (characterHovered && characterHint) ? 'opacity-100' : 'opacity-0',
         )}
       >
+        {!hovered && characterHovered && characterHint && (
+          <>
+            <p className="text-[13px] font-bold">{characterHint.title}</p>
+            <p className="text-xs text-white/80">{characterHint.text}</p>
+          </>
+        )}
         {hovered && (
           <>
             <p className="text-[13px] font-bold">{ROOM_ITEMS[hovered].title}</p>

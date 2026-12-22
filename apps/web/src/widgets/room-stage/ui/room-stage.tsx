@@ -215,7 +215,10 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           avatar={profile.avatar}
           showcase={showcase}
           onCharacterSelect={startTalk}
-          characterNotice={canTalk && !talking && !talkedToday && !talkedNow}
+          characterNotice={
+            canTalk && !talking && !talkedToday && !talkedNow ? '어제 기록을 돌아볼까요?' : null
+          }
+          characterHint={{ title: '기록 돌아보기', text: '눌러서 지난 기록 이야기 듣기' }}
           onRotate={(radians) => {
             // A real drag, not a click: the room has to turn a fair way before moving on.
             if (step?.waitFor !== 'rotate') return;

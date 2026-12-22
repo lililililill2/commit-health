@@ -164,9 +164,11 @@ export function createRoomRuntime() {
   const items = new Map<RoomItemKey, { object: Object3D; top: Vector3; seat: Vector3 }>();
   const labels: Partial<Record<RoomItemKey, HTMLElement | null>> = {};
   let character: AvatarInstance | null = null;
-  // The bubble above the character's head, and how high the head is above its feet.
+  // The bubble above the character's head: it follows the head bone, plus how far the top of
+  // the head (or hair) sits above that bone.
   let characterLabel: HTMLElement | null = null;
-  let headHeight = 0;
+  let headBone: Object3D | null = null;
+  let headTop = 0;
   const head = new Vector3();
   let floor: FloorGrid | null = null;
   // Turning points still to walk through; empty while the character stands still.
@@ -383,6 +385,7 @@ export function createRoomRuntime() {
 
     setCharacter(next: AvatarInstance | null) {
       character = next;
+      headBone = null;
       seated = null;
       if (renderer) renderer.shadowMap.needsUpdate = true;
       for (const material of layerMaterials.character) material.dispose();
@@ -404,7 +407,18 @@ export function createRoomRuntime() {
       next.object.traverse((object) => {
         object.castShadow = true;
       });
-      headHeight = new Box3().setFromObject(next.object).max.y - next.object.position.y;
+      // Measured in the bind pose from the geometry itself: Box3 on a skinned mesh comes out
+      // several times too tall here.
+      next.object.updateWorldMatrix(true, true);
+      headBone = next.object.getObjectByName('head') ?? null;
+      const top = new Box3();
+      next.object.traverse((object) => {
+        const mesh = object as Mesh;
+        if (!mesh.isMesh || !mesh.visible) return;
+        mesh.geometry.computeBoundingBox();
+        top.union(mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld));
+      });
+      headTop = headBone ? top.max.y - headBone.getWorldPosition(head).y : 0;
     },
 
     frame(
@@ -514,10 +528,10 @@ export function createRoomRuntime() {
         label.style.opacity = visible ? '1' : '0';
       }
       if (characterLabel) {
-        const visible = Boolean(character) && !browsing && focused === null && !seated;
-        if (character) {
-          head.copy(character.object.position);
-          head.y += headHeight;
+        const visible = Boolean(headBone) && !browsing && focused === null && !seated;
+        if (headBone) {
+          headBone.getWorldPosition(head);
+          head.y += headTop;
           screen.copy(head).project(camera);
           characterLabel.style.transform = `translate(${((screen.x + 1) / 2) * width}px, ${((1 - screen.y) / 2) * height}px) translate(-50%, -100%)`;
         }
