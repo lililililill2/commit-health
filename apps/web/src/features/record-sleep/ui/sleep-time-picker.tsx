@@ -1,9 +1,8 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 
-import { shiftSleepTime } from '@/entities/sleep';
+import { shiftSleepTime, sleepHourOptions } from '@/entities/sleep';
 import { cn } from '@/shared/lib';
 
-const hours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'));
 const minutes = ['00', '15', '30', '45'];
 
 // The viewport is three rows tall with a row of padding at each end.
@@ -117,8 +116,8 @@ function TimeWheel({
         ref={viewport}
         role="spinbutton"
         aria-label={`${label} ${unit}`}
-        aria-valuemin={0}
-        aria-valuemax={Number(options[lastIndex])}
+        aria-valuemin={Math.min(...options.map(Number))}
+        aria-valuemax={Math.max(...options.map(Number))}
         aria-valuenow={index < 0 ? undefined : Number(value)}
         aria-valuetext={
           index < 0 ? `선택 안 함, ${previewValue}${unit}부터 표시` : `${value}${unit}`
@@ -193,7 +192,7 @@ export function SleepTimePicker({
         <TimeWheel
           label={label}
           unit="시"
-          options={hours}
+          options={sleepHourOptions}
           value={hour}
           previewValue={previewHour}
           onChange={(nextHour) => onChange(`${nextHour}:${minute || '00'}`)}

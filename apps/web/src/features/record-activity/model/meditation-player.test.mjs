@@ -1,53 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createMeditationPlayer, playedSeconds } from './meditation-player.ts';
+import { createMeditationPlayer } from './meditation-player.ts';
 
-const ranges = (segments) => ({
-  length: segments.length,
-  start: (index) => segments[index][0],
-  end: (index) => segments[index][1],
-});
-
-class Audio extends EventTarget {
-  paused = true;
-  playingTime = 0;
-  played = ranges([]);
-  currentTime = 0;
-  playbackRate = 1;
-
-  async play() {
-    this.paused = false;
-    this.dispatchEvent(new Event('playing'));
-  }
-
-  pause() {
-    this.paused = true;
-    this.dispatchEvent(new Event('pause'));
-  }
-
-  removeAttribute() {
-    this.src = undefined;
-  }
-  load() {
-    this.currentTime = 0;
-  }
-
-  advance(seconds) {
-    if (this.paused) return;
-    this.playingTime += seconds;
-    this.currentTime += seconds;
-    this.played = ranges([[0, this.playingTime]]);
-  }
-}
-
-function fixture(apiOverrides = {}) {
+function fixture(apiOverrides = {}, totalSeconds = 240) {
   let now = 0;
   let tick;
   const calls = { save: [], fail: [], ping: [] };
-  const audio = new Audio();
   const player = createMeditationPlayer({
-    audioPath: '/meditation.mp3',
     minimumSeconds: 180,
+    totalSeconds,
     api: {
       start: async () => ({ id: 'meditation' }),
       heartbeat: async (id) => {
@@ -73,97 +34,87 @@ function fixture(apiOverrides = {}) {
   });
   return {
     player,
-    audio,
     calls,
-    advance(seconds, buffering = false) {
+    advance(seconds) {
       now += seconds * 1_000;
-      if (!buffering) audio.advance(seconds);
       tick?.();
     },
+    ticking: () => tick !== undefined,
   };
 }
 
 const flush = () => new Promise(setImmediate);
 
-test('counts positions that played and floors fractional time without counting gaps', () => {
-  assert.equal(playedSeconds(ranges([])), 0);
-  assert.equal(playedSeconds(ranges([[0, 179.999]])), 179);
-  assert.equal(
-    playedSeconds(
-      ranges([
-        [0, 40],
-        [100, 239],
-      ]),
-    ),
-    179,
-  );
-  assert.equal(
-    playedSeconds(
-      ranges([
-        [0, 40],
-        [100, 240],
-      ]),
-    ),
-    180,
-  );
-});
-
-test('pause and buffering do not count toward 180 seconds, and playback can continue after a single save', async () => {
+test('paused time does not count, and the record saves once at 180 seconds', async () => {
   const f = fixture();
-  assert.equal(f.audio.src, undefined);
-  await f.player.start(f.audio);
+  await f.player.start();
   f.advance(80);
   await flush();
-  f.player.togglePlayback();
+  f.player.togglePause();
   f.advance(30);
   await flush();
   assert.equal(f.player.getSnapshot().seconds, 80);
-  assert.equal(f.calls.ping.length, 2);
-  f.player.togglePlayback();
-  f.advance(20, true);
-  assert.equal(f.player.getSnapshot().seconds, 80);
+  assert.equal(f.player.getSnapshot().paused, true);
+  // The session is kept alive while paused.
+  assert.ok(f.calls.ping.length >= 2);
+  f.player.togglePause();
   f.advance(99);
+  await flush();
   assert.equal(f.calls.save.length, 0);
   f.advance(1);
   await flush();
   assert.deepEqual(f.calls.save, [['meditation', 180]]);
   assert.equal(f.player.getSnapshot().record, 'saved');
-  assert.equal(f.audio.paused, false);
+  assert.equal(f.player.getSnapshot().phase, 'active');
   f.advance(30);
   assert.equal(f.player.getSnapshot().seconds, 210);
   f.player.finish();
-  assert.equal(f.audio.paused, true);
+  assert.equal(f.player.getSnapshot().phase, 'finished');
   assert.equal(f.calls.save.length, 1);
   assert.deepEqual(f.calls.fail, []);
+  assert.equal(f.ticking(), false);
 });
 
-test('guards seek and playback rate, and leaving early releases audio without saving', async () => {
+test('the guide ends by itself at its total length', async () => {
+  const f = fixture({}, 200);
+  await f.player.start();
+  f.advance(199);
+  await flush();
+  assert.equal(f.player.getSnapshot().phase, 'active');
+  f.advance(5);
+  await flush();
+  const state = f.player.getSnapshot();
+  assert.equal(state.phase, 'finished');
+  assert.equal(state.seconds, 200);
+  assert.equal(state.record, 'saved');
+});
+
+test('stopping before 180 seconds ends the session without saving', async () => {
   const f = fixture();
-  await f.player.start(f.audio);
-  f.advance(10);
-  f.audio.currentTime = 200;
-  f.audio.dispatchEvent(new Event('seeking'));
-  assert.equal(f.audio.currentTime, 10);
-  f.audio.playbackRate = 2;
-  f.audio.dispatchEvent(new Event('ratechange'));
-  assert.equal(f.audio.playbackRate, 1);
-  f.player.leave();
-  assert.equal(f.audio.paused, true);
-  assert.equal(f.audio.src, undefined);
-  assert.deepEqual(f.calls.fail, ['meditation']);
+  await f.player.start();
+  f.advance(100);
+  f.player.finish();
+  await flush();
+  const state = f.player.getSnapshot();
+  assert.equal(state.phase, 'finished');
+  assert.match(state.message, /저장되지 않았어요/);
   assert.deepEqual(f.calls.save, []);
+  assert.deepEqual(f.calls.fail, ['meditation']);
+  f.player.leave();
+  assert.equal(f.player.getSnapshot().phase, 'idle');
 });
 
-test('an ended track or failed sound before the minimum cannot save', async () => {
-  for (const event of ['ended', 'error']) {
-    const f = fixture();
-    await f.player.start(f.audio);
-    f.advance(100);
-    f.audio.dispatchEvent(new Event(event));
-    assert.equal(f.player.getSnapshot().phase, 'finished');
-    assert.deepEqual(f.calls.save, []);
-    assert.deepEqual(f.calls.fail, ['meditation']);
-  }
+test('a lost connection before 180 seconds ends the meditation', async () => {
+  const f = fixture({
+    heartbeat: async () => {
+      throw new Error('offline');
+    },
+  });
+  await f.player.start();
+  f.advance(5);
+  await flush();
+  assert.equal(f.player.getSnapshot().phase, 'finished');
+  assert.match(f.player.getSnapshot().message, /연결이 끊겨/);
 });
 
 test('a retry after an uncertain save reuses the same activity id', async () => {
@@ -174,7 +125,7 @@ test('a retry after an uncertain save reuses the same activity id', async () => 
       if (saves.length === 1) throw new Error('lost response');
     },
   });
-  await f.player.start(f.audio);
+  await f.player.start();
   f.advance(180);
   await flush();
   assert.equal(f.player.getSnapshot().record, 'retry');
@@ -189,7 +140,7 @@ test('a retry after an uncertain save reuses the same activity id', async () => 
   assert.deepEqual(f.calls.fail, []);
 });
 
-test('ending before the start response still cleans up the eventual session', async () => {
+test('leaving before the start response still cleans up the eventual session', async () => {
   let resolveStart;
   const f = fixture({
     start: () =>
@@ -197,10 +148,10 @@ test('ending before the start response still cleans up the eventual session', as
         resolveStart = resolve;
       }),
   });
-  const starting = f.player.start(f.audio);
+  const starting = f.player.start();
   f.player.leave();
   resolveStart({ id: 'late' });
   await starting;
-  assert.equal(f.audio.src, undefined);
   assert.deepEqual(f.calls.fail, ['late']);
+  assert.equal(f.player.getSnapshot().phase, 'idle');
 });

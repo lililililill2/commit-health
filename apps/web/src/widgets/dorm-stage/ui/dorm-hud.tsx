@@ -43,11 +43,12 @@ const menus = [
     ),
   },
   {
-    label: '업적',
-    href: '/achievements',
+    label: '친구',
+    href: '/friends',
     icon: (
       <>
-        <path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4M16 5h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6" />
+        <circle cx="9" cy="7" r="3.5" />
+        <path d="M2.5 20v-1a6 6 0 0 1 6-6h1a6 6 0 0 1 6 6v1M15.5 3.6a3.5 3.5 0 0 1 0 6.8M18.5 13.4a6 6 0 0 1 3 5.6v1" />
       </>
     ),
   },

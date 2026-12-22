@@ -78,7 +78,17 @@ export function ChartFrame({
   );
 }
 
-/** Dashed goal or limit line with a pill label on the right. */
+export type LineTone = 'blue' | 'red' | 'peer';
+
+const LINE_COLOR: Record<LineTone, string> = { blue: '#8fbfd6', red: '#e2675a', peer: '#9aa9b0' };
+const LINE_LABEL: Record<LineTone, string> = {
+  blue: 'right-0 bg-[#e3f1f6] text-[#2f6c92]',
+  red: 'right-0 bg-[#fde7e3] text-[#c2493b]',
+  // The peer label sits on the left so it does not cover the goal label on the right.
+  peer: 'left-0 bg-[#eef1f3] text-[#4a5f69]',
+};
+
+/** Dashed goal or limit line (dotted for the peer average) with a pill label. */
 export function GoalLine({
   at,
   label,
@@ -86,21 +96,21 @@ export function GoalLine({
 }: {
   at: number;
   label: string;
-  tone?: 'blue' | 'red';
+  tone?: LineTone;
 }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 animate-fade-in border-t-2 border-dashed [animation-delay:400ms]"
-      style={{
-        bottom: `${Math.min(at, 1) * 100}%`,
-        borderColor: tone === 'red' ? '#e2675a' : '#8fbfd6',
-      }}
+      className={cn(
+        'pointer-events-none absolute inset-x-0 animate-fade-in border-t-2 [animation-delay:400ms]',
+        tone === 'peer' ? 'border-dotted' : 'border-dashed',
+      )}
+      style={{ bottom: `${Math.min(at, 1) * 100}%`, borderColor: LINE_COLOR[tone] }}
     >
       <span
         className={cn(
-          'absolute right-0 -translate-y-[calc(100%+6px)] rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap',
-          tone === 'red' ? 'bg-[#fde7e3] text-[#c2493b]' : 'bg-[#e3f1f6] text-[#2f6c92]',
+          'absolute -translate-y-[calc(100%+6px)] rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap',
+          LINE_LABEL[tone],
         )}
       >
         {label}

@@ -1,10 +1,30 @@
-# Local container stack: proxy (HTTPS) -> web + api, using an existing database.
+# Local container stack: proxy (HTTPS) -> web + api, with a disposable local PostgreSQL.
 #   cp apps/server/.env.production.example apps/server/.env.container   # fill in non-production values
 #   docker compose up --build
 # Open https://localhost (Caddy's local CA). Production cookies need HTTPS, so do not use :3000/:8080.
-# Migrations are not part of `up`; run them only against an approved target:
-#   docker compose --profile migrate run --rm migrate
+# The api and migrate services always use the local db below, whatever .env.container says, and
+# migrations run on every `up`. Start over with an empty database: docker compose down -v
+x-local-database: &local-database
+  DATABASE_URL: postgresql://commit_health:local_only@db:5432/commit_health_local?schema=public
+  DATABASE_URL_UNPOOLED: postgresql://commit_health:local_only@db:5432/commit_health_local?schema=public
+
 services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: commit_health
+      # Local-only credentials for a database that never leaves this machine.
+      POSTGRES_PASSWORD: local_only
+      POSTGRES_DB: commit_health_local
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U commit_health -d commit_health_local']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   proxy:
     image: caddy:2
     restart: unless-stopped
@@ -37,20 +57,28 @@ services:
     restart: unless-stopped
     env_file: apps/server/.env.container
     environment:
+      <<: *local-database
       FRONTEND_URL: https://localhost
       CORS_ORIGIN: https://localhost
       GOOGLE_CALLBACK_URL: https://localhost/api/auth/google/callback
     ports:
       - '127.0.0.1:8080:8080'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   migrate:
-    profiles: [migrate]
     build:
       context: .
       dockerfile: apps/server/Dockerfile
       target: migrate
     image: commit-health-migrate:local
     env_file: apps/server/.env.container
+    environment: *local-database
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   caddy-data:
+  db-data:

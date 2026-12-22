@@ -80,9 +80,10 @@ android {
                 buildSetting("commitHealth.releaseGoogleWebClientId")
             )
             buildConfigField("String", "WEB_URL", buildSetting("commitHealth.releaseWebUrl"))
+            // Shrinking stays off: R8 stripped classes that WorkManager and lifecycle load by
+            // reflection, and the release app crashed on start. Size matters less than a safe demo.
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }

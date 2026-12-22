@@ -9,10 +9,10 @@ datasource db {
 }
 
 model User {
-  id               String            @id @default(uuid()) @db.Uuid
-  googleSub        String            @unique @db.VarChar(255)
-  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  id               String              @id @default(uuid()) @db.Uuid
+  googleSub        String              @unique @db.VarChar(255)
+  createdAt        DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime            @updatedAt @db.Timestamptz(3)
   sessions         Session[]
   sleepRecords     SleepRecord[]
   conditionRecords ConditionRecord[]
@@ -22,8 +22,16 @@ model User {
   mealRecords      MealRecord[]
   school           UserSchool?
   appDevice        AppDevice?
+  desktopDevice    DesktopDevice?
+  desktopPairing   DesktopPairingCode?
   profile          UserProfile?
   appMetrics       DailyAppMetric[]
+  friendsSent      Friendship[]        @relation("FriendshipRequester")
+  friendsReceived  Friendship[]        @relation("FriendshipAddressee")
+  shopPurchases    ShopPurchase[]
+  giftsSent        CoinGift[]          @relation("CoinGiftSender")
+  giftsReceived    CoinGift[]          @relation("CoinGiftReceiver")
+  coinSettlement   CoinSettlement?
 }
 
 enum MealKind {
@@ -121,6 +129,7 @@ model ConditionRecord {
   userId     String   @db.Uuid
   recordDate DateTime @db.Date
   score      Int
+  note       String?  @db.VarChar(60)
   updatedAt  DateTime @updatedAt @db.Timestamptz(3)
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -173,6 +182,27 @@ model AppSignInNonce {
   @@index([expiresAt])
 }
 
+model DesktopDevice {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @unique @db.Uuid
+  tokenHash  String   @unique @db.Char(64)
+  name       String   @db.VarChar(100)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime @db.Timestamptz(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model DesktopPairingCode {
+  codeHash  String   @id @db.Char(64)
+  userId    String   @unique @db.Uuid
+  /// S256 PKCE challenge when the code was issued for the widget's browser hand-off.
+  challenge String?  @db.VarChar(64)
+  expiresAt DateTime @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+}
+
 model DailyAppMetric {
   userId         String   @db.Uuid
   recordDate     DateTime @db.Date
@@ -204,4 +234,78 @@ model UserProfile {
   createdAt         DateTime @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime @updatedAt @db.Timestamptz(3)
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+}
+
+/// A friend request from requester to addressee; ACCEPTED makes them friends both ways.
+model Friendship {
+  id          String           @id @default(uuid()) @db.Uuid
+  requesterId String           @db.Uuid
+  addresseeId String           @db.Uuid
+  /// The two user ids sorted and joined, so a pair has at most one row in either direction.
+  pairKey     String           @unique @db.VarChar(73)
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
+  requester   User             @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee   User             @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@index([requesterId, status])
+  @@index([addresseeId, status])
+}
+
+/// Coins from records and steps on days old enough to be final, added up once and kept, so a
+/// later goal change, a backfilled record or the overview's one-year window cannot change them.
+model CoinSettlement {
+  userId         String   @id @db.Uuid
+  /// The last Korean day whose coins are in `coins`; later days are still worked out live.
+  settledThrough DateTime @db.Date
+  coins          Int
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// One shop item a user bought; the coin balance is records earned minus these prices.
+model ShopPurchase {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  itemId    String   @db.VarChar(40)
+  /// Price paid, so later price changes do not rewrite the past.
+  price     Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, itemId])
+}
+
+/// A friend's daily reminder: the sender writes one line and the system, not the sender, gives
+/// the receiver coins once they open it. One per sender, receiver and Korean day.
+model CoinGift {
+  id         String    @id @default(uuid()) @db.Uuid
+  senderId   String    @db.Uuid
+  receiverId String    @db.Uuid
+  recordDate DateTime  @db.Date
+  message    String    @db.VarChar(40)
+  coins      Int
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  claimedAt  DateTime? @db.Timestamptz(3)
+  sender     User      @relation("CoinGiftSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   User      @relation("CoinGiftReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, receiverId, recordDate])
+  @@index([senderId, recordDate])
+  @@index([receiverId, claimedAt])
+}
+
+/// One-serving energy found by the AI lookup, shared by every user and keyed by a normalized food name.
+model FoodCalorie {
+  key       String   @id @db.VarChar(120)
+  name      String   @db.VarChar(60)
+  kcal      Int
+  serving   String   @db.VarChar(40)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
 }

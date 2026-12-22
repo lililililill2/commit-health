@@ -6,6 +6,7 @@ import {
   formatCaffeineMg,
   useCaffeineCatalog,
   useTodayCaffeine,
+  type CaffeineCategory,
   type CaffeineDay,
   type CaffeineRecord,
 } from '@/entities/caffeine';
@@ -28,11 +29,16 @@ const koreanTime = new Intl.DateTimeFormat('en-GB', {
 
 const panel = 'rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-5 sm:p-6';
 const field =
-  'min-h-11 w-full rounded-lg border border-[#d9e3e6] bg-[#171717] px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-[#397ea9]';
+  'min-h-11 w-full rounded-lg border border-[#c9d6da] bg-white px-3 py-2 text-sm text-[#1b2a31] placeholder:text-[#8a9aa2] focus-visible:border-[#397ea9] focus-visible:outline-2 focus-visible:outline-[#397ea9] aria-invalid:border-[#c4553f] disabled:bg-[#f2f6f5] disabled:text-[#6d828b]';
 const button =
-  'min-h-11 cursor-pointer rounded-lg border border-[#d9e3e6] px-4 py-2 text-sm hover:bg-[#e8f0f2] focus-visible:outline-2 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:opacity-50';
-const selected = 'border-[#397ea9] bg-[#397ea9]/10';
+  'min-h-11 cursor-pointer rounded-lg border border-[#c9d6da] bg-white px-4 py-2 text-sm text-[#1b2a31] hover:bg-[#e8f0f2] focus-visible:outline-2 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:opacity-50';
+const selected = 'border-[#397ea9] bg-[#e3eef5] font-medium text-[#1f5577] hover:bg-[#d6e6f0]';
 const maxQuantity = 10;
+const categories: { value: CaffeineCategory | 'all'; label: string }[] = [
+  { value: 'all', label: '전체' },
+  { value: 'coffee', label: '커피' },
+  { value: 'energy', label: '에너지 음료' },
+];
 
 function drinkSearch(value: string) {
   return value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -44,6 +50,7 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [mode, setMode] = useState<'catalog' | 'manual'>('catalog');
   const [search, setSearch] = useState('');
+  const [category, setCategory] = useState<CaffeineCategory | 'all'>('all');
   const [catalogId, setCatalogId] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [drinkName, setDrinkName] = useState('');
@@ -52,6 +59,7 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
 
   const terms = search.trim().split(/\s+/).map(drinkSearch);
   const matching = (catalog.data ?? []).filter((product) => {
+    if (category !== 'all' && product.category !== category) return false;
     const label = drinkSearch(`${product.brand} ${product.name} ${product.servingLabel}`);
     return terms.every((term) => label.includes(term));
   });
@@ -203,6 +211,23 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
 
           {mode === 'catalog' ? (
             <div className="space-y-3">
+              <div role="group" aria-label="음료 종류" className="flex flex-wrap gap-2">
+                {categories.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={category === option.value}
+                    className={cn(
+                      button,
+                      'min-h-9 rounded-full px-3 py-1.5',
+                      category === option.value && selected,
+                    )}
+                    onClick={() => setCategory(option.value)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
               <label htmlFor="caffeine-search" className="block text-sm">
                 브랜드 또는 음료명
               </label>

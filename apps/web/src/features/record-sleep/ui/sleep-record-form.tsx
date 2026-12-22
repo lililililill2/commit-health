@@ -8,6 +8,7 @@ import {
   formatSleepTime,
   sleepDuration,
   SleepTimeline,
+  suggestedSleepTimes,
   useTodaySleep,
 } from '@/entities/sleep';
 
@@ -44,8 +45,10 @@ export function SleepRecordForm({ goalMinutes }: { goalMinutes?: number }) {
   const session = useSession();
   const today = useTodaySleep(session.data?.user.id);
   const save = useRecordSleep(session.data?.user.id);
-  const [bedtime, setBedtime] = useState('');
-  const [wakeTime, setWakeTime] = useState('');
+  // Prefilled from the onboarding sleep goal so a usual night needs only a small adjustment.
+  const [initial] = useState(() => suggestedSleepTimes(goalMinutes));
+  const [bedtime, setBedtime] = useState(initial.bedtime);
+  const [wakeTime, setWakeTime] = useState(initial.wakeTime);
   const [confirmation, setConfirmation] = useState<SleepInput | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const duration = sleepDuration(bedtime, wakeTime);
@@ -189,6 +192,9 @@ export function SleepRecordForm({ goalMinutes }: { goalMinutes?: number }) {
           ))}
         </div>
         <p className="text-[12px] leading-5 text-[#55656f]">
+          {goalMinutes
+            ? '목표 수면 시간에 맞춰 미리 채워 두었어요. 실제 시간에 맞게 조금만 움직여 주세요. '
+            : ''}
           15분 단위로 골라 주세요. 자정을 넘겨 잤더라도 수면 시간은 일어난 날에 기록돼요. 예: 어제
           23:00에 잠들어 오늘 07:00에 일어나면 오늘 기록에 8시간이 저장돼요.
         </p>

@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { formatMinutes, longestStreak, splitPeriods, summarizeGraph } from './graph-summary.ts';
+import {
+  formatMinutes,
+  longestStreak,
+  peerComparison,
+  splitPeriods,
+  summarizeGraph,
+} from './graph-summary.ts';
 
 const goals = {
   sleepGoalMinutes: 450,
@@ -116,4 +122,35 @@ test('stretching counts what is left for this week', () => {
   );
   assert.equal(summary.insight.title, '이번 주 2번만 더 하면 목표 달성이에요');
   assert.equal(summary.insight.detail, '이번 달 1번 했어요');
+});
+
+test('peer sleep line follows the age group and feedback points to the recommended range', () => {
+  const teen = peerComparison('sleep', 'TEEN', 420);
+  assert.deepEqual(teen.line, { value: 375, label: '청소년 평균 6시간 15분' });
+  assert.equal(
+    teen.feedback,
+    '청소년 평균보다 하루 45분 더 자요. 권장 8~10시간까지 1시간 더 필요해요.',
+  );
+
+  const adult = peerComparison('sleep', 'ADULT', 450);
+  assert.equal(adult.line.value, 408);
+  assert.equal(adult.feedback, '성인 평균보다 하루 42분 더 자요. 권장 7~9시간 안에 들어와 있어요.');
+  assert.match(peerComparison('sleep', 'ADULT', 400).feedback, /^성인 평균만큼 자고 있어요/);
+});
+
+test('peer caffeine feedback compares the daily average with the age group', () => {
+  assert.equal(peerComparison('caffeine', 'TEEN', 18).feedback, '청소년 평균과 비슷하게 마셔요.');
+  assert.equal(
+    peerComparison('caffeine', 'TEEN', 60).feedback,
+    '청소년 평균보다 하루 44mg 더 마셔요. 오후에는 디카페인으로 바꿔 보는 건 어때요?',
+  );
+  assert.equal(
+    peerComparison('caffeine', 'ADULT', 50).feedback,
+    '성인 평균보다 하루 28mg 적게 마셔요.',
+  );
+});
+
+test('records without a published peer average show no peer line', () => {
+  for (const kind of ['steps', 'meal', 'condition', 'stretching', 'meditation'])
+    assert.equal(peerComparison(kind, 'TEEN', 10), null);
 });

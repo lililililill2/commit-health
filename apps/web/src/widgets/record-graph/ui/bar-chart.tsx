@@ -23,6 +23,7 @@ export function BarChart({
   max,
   ticks,
   goal,
+  peer,
   tone,
   format,
   overlay,
@@ -33,6 +34,8 @@ export function BarChart({
   max: number;
   ticks: Tick[];
   goal?: { value: number; label: string; tone?: 'blue' | 'red' };
+  /** Average of people in the same age group. */
+  peer?: { value: number; label: string };
   tone: (value: number) => BarTone;
   format: (value: number) => string;
   overlay?: ReactNode;
@@ -85,6 +88,7 @@ export function BarChart({
         })}
       </ul>
       {goal && <GoalLine at={goal.value / max} label={goal.label} tone={goal.tone} />}
+      {peer && <GoalLine at={peer.value / max} label={peer.label} tone="peer" />}
     </ChartFrame>
   );
 }

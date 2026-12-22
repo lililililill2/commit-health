@@ -37,6 +37,13 @@ export class SchoolSearchDto {
   q!: string;
 }
 
+export class CalorieEstimateDto {
+  @Transform(trim)
+  @IsString()
+  @Length(1, 60)
+  name!: string;
+}
+
 export class SchoolDto {
   @Matches(/^[A-Z][0-9]{2}$/)
   officeCode!: string;
@@ -77,10 +84,6 @@ class MealItemDto {
   savedId?: string;
 
   @IsOptional()
-  @Matches(/^food_[a-f0-9]{16}$/)
-  foodId?: string;
-
-  @IsOptional()
   @Transform(trim)
   @IsString()
   @Length(1, 120)
@@ -90,10 +93,6 @@ class MealItemDto {
 export class MealEntryDto {
   @IsIn(mealKinds)
   kind!: MealKind;
-
-  @IsOptional()
-  @Matches(/^[a-f0-9]{64}$/)
-  catalogVersion?: string;
 
   @IsArray()
   @ArrayMaxSize(40)
@@ -135,7 +134,7 @@ export class SaveMealDayDto extends MealDateDto {
   requestId!: string;
 
   @IsArray()
-  @ArrayMinSize(3)
+  @ArrayMinSize(1)
   @ArrayMaxSize(4)
   @IsObject({ each: true })
   @ValidateNested({ each: true })

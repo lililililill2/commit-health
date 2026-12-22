@@ -25,23 +25,34 @@ import {
   type RoomItemKey,
   type RoomItemStatus,
 } from '../model/room-config';
-import { createRoomRuntime, isShown, itemKeyOf, type RoomRuntime } from '../model/room-runtime';
+import {
+  createRoomRuntime,
+  isShown,
+  itemKeyOf,
+  type RoomLayer,
+  type RoomRuntime,
+  type RoomShowcase,
+} from '../model/room-runtime';
 
 type Statuses = Partial<Record<RoomItemKey, RoomItemStatus>>;
 
 function RoomScene({
   runtime,
   focused,
+  sitting,
   statuses,
   avatar,
+  showcase,
   onHoverChange,
   onSelect,
   onReady,
 }: {
   runtime: RoomRuntime;
   focused: RoomItemKey | null;
+  sitting: boolean;
   statuses: Statuses;
   avatar?: Avatar;
+  showcase: RoomShowcase | null;
   onHoverChange: (key: RoomItemKey | null) => void;
   onSelect: (key: RoomItemKey) => void;
   onReady: () => void;
@@ -66,6 +77,18 @@ function RoomScene({
   useEffect(() => runtime.setRenderer(gl), [runtime, gl]);
   useEffect(() => runtime.setControls(controls), [runtime, controls]);
   useEffect(() => runtime.focus(focused, camera as PerspectiveCamera), [runtime, focused, camera]);
+  useEffect(() => runtime.sit(sitting ? focused : null), [runtime, sitting, focused]);
+  // Compared by value: the stage passes a new object on every render.
+  const clearKey = showcase ? showcase.clear.join(',') : null;
+  const closeUp = Boolean(showcase?.closeUp);
+  useEffect(() => {
+    runtime.showcase(
+      clearKey === null
+        ? null
+        : { clear: clearKey.split(',').filter(Boolean) as RoomLayer[], closeUp },
+    );
+    if (clearKey !== null && runtime.hover(null)) onHoverChange(null);
+  }, [runtime, clearKey, closeUp, onHoverChange]);
   useEffect(
     () => runtime.resize(size.width, size.height, camera),
     [runtime, camera, size.width, size.height],
@@ -133,7 +156,7 @@ function RoomScene({
         }}
         onClick={(event: ThreeEvent<MouseEvent>) => {
           // A drag that turned the room is not a click.
-          if (event.delta > 6) return;
+          if (event.delta > 6 || runtime.browsing) return;
           const key = hitKey(event);
           if (key) onSelect(key);
         }}
@@ -158,22 +181,34 @@ class RoomErrorBoundary extends Component<
 
 const POLAR = Math.acos(ROOM_CAMERA.direction[1] / Math.hypot(...ROOM_CAMERA.direction));
 
+const ignoreSelect = () => undefined;
+
 /** The 3D room: an object for each of today's records; hover shows a tooltip, click selects. */
 export function RoomViewer({
   focused = null,
+  sitting = false,
   onFocusAmount,
   statuses,
   avatar,
+  showcase = null,
   onSelect,
   onRotate,
+  label = '내 방. 드래그해서 돌리고, 이름표가 붙은 물건을 누르면 기록해요.',
 }: {
   /** Record object the camera zooms toward while its panel is open. */
   focused?: RoomItemKey | null;
+  /** Sits the character on the focused object (the meditation cushion). */
+  sitting?: boolean;
   /** Each frame while the camera moves: 0 = whole room, 1 = fully focused. */
   onFocusAmount?: (amount: number) => void;
   statuses: Statuses;
   avatar?: Avatar;
-  onSelect: (key: RoomItemKey) => void;
+  /** Shop preview: which parts stay clear, and whether to face the character up close. */
+  showcase?: RoomShowcase | null;
+  /** Omitted for a friend's room: objects only show whether they are done and cannot be opened. */
+  onSelect?: (key: RoomItemKey) => void;
+  /** Accessible name of the canvas. */
+  label?: string;
   /** While the user drags the room around: how far it just turned, in radians (always positive). */
   onRotate?: (radians: number) => void;
 }) {
@@ -195,7 +230,7 @@ export function RoomViewer({
     <div
       className={cn(
         'relative size-full',
-        hovered ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing',
+        hovered && onSelect ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing',
       )}
       onPointerMove={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
@@ -225,16 +260,18 @@ export function RoomViewer({
             far: 300,
             position: [...ROOM_CAMERA.direction],
           }}
-          aria-label="내 방. 드래그해서 돌리고, 이름표가 붙은 물건을 누르면 기록해요."
+          aria-label={label}
         >
           <Suspense fallback={null}>
             <RoomScene
               runtime={runtime}
               focused={focused}
+              sitting={sitting}
               statuses={statuses}
               avatar={avatar}
+              showcase={showcase}
               onHoverChange={setHovered}
-              onSelect={onSelect}
+              onSelect={onSelect ?? ignoreSelect}
               onReady={markReady}
             />
           </Suspense>
@@ -302,7 +339,13 @@ export function RoomViewer({
           <>
             <p className="text-[13px] font-bold">{ROOM_ITEMS[hovered].title}</p>
             <p className="text-xs text-white/80">
-              {statuses[hovered] === 'done' ? '기록 완료 · 눌러서 보기' : '눌러서 기록하기'}
+              {onSelect
+                ? statuses[hovered] === 'done'
+                  ? '기록 완료 · 눌러서 보기'
+                  : '눌러서 기록하기'
+                : statuses[hovered] === 'done'
+                  ? '오늘 기록했어요'
+                  : '아직 기록 전이에요'}
             </p>
           </>
         )}

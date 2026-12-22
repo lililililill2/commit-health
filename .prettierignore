@@ -2,9 +2,9 @@ node_modules/
 .turbo/
 .vercel/
 pnpm-lock.yaml
+apps/desktop-widget/package-lock.json
 .next/
 dist/
-apps/server/src/modules/meals/foods-final.json
 apps/web/public/food-catalog/
 coverage/
 apps/server/src/generated/
