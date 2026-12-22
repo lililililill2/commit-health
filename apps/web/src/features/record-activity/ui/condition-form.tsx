@@ -64,6 +64,15 @@ function ConditionBar({ score }: { score: number }) {
 
 function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | undefined }) {
   const [score, setScore] = useState(day.condition?.score ?? 50);
+  const [note, setNote] = useState(day.condition?.note ?? '');
+  // The desktop widget can save while this panel is open; take its values when the record changes.
+  const savedAt = day.condition?.updatedAt;
+  const [shownSavedAt, setShownSavedAt] = useState(savedAt);
+  if (savedAt !== shownSavedAt) {
+    setShownSavedAt(savedAt);
+    setScore(day.condition?.score ?? 50);
+    setNote(day.condition?.note ?? '');
+  }
   const history = useDailyRecord(userId, 'condition');
   const yesterday = history.data ? recentDays(history.data, 2)[0].value : null;
   const change = conditionChange(score, yesterday);
@@ -73,7 +82,7 @@ function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | u
       (
         await apiClient.put<ActivityDay>(
           'activity/condition',
-          { recordDate: day.recordDate, score },
+          { recordDate: day.recordDate, score, note },
           { headers: await csrfHeaders(userId) },
         )
       ).data,
@@ -131,6 +140,20 @@ function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | u
           <span>0 · 매우 낮음</span>
           <span>100 · 매우 좋음</span>
         </div>
+        <input
+          id="condition-note"
+          type="text"
+          aria-label="오늘 컨디션 한마디 (선택)"
+          maxLength={60}
+          value={note}
+          onChange={(event) => {
+            setNote(event.target.value);
+            save.reset();
+          }}
+          disabled={save.isPending}
+          placeholder="오늘 컨디션을 한마디로 남겨주세요 (선택)"
+          className="mt-5 min-h-11 w-full rounded-lg border border-[#c9d6da] bg-white px-3 py-2 text-sm text-[#1b2a31] placeholder:text-[#8a9aa2] focus-visible:border-[#397ea9] focus-visible:outline-2 focus-visible:outline-[#397ea9] disabled:bg-[#f2f6f5]"
+        />
       </div>
       {save.isSuccess && (
         <p role="status" className="text-sm text-[#2f7d57]">

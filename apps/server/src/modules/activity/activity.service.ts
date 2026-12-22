@@ -84,7 +84,11 @@ export class ActivityService {
     return {
       ...day,
       condition: condition
-        ? { score: condition.score, updatedAt: condition.updatedAt.toISOString() }
+        ? {
+            score: condition.score,
+            note: condition.note,
+            updatedAt: condition.updatedAt.toISOString(),
+          }
         : null,
       meditation: total('MEDITATION'),
       stretching: total('SHOULDER_CROSS_BODY'),
@@ -98,10 +102,12 @@ export class ActivityService {
       this.clock.now(),
       '이전 날짜의 컨디션은 수정할 수 없어요. 오늘 날짜를 확인해 주세요.',
     );
+    // undefined leaves the saved note untouched (the website's score-only saves).
+    const note = input.note === undefined ? undefined : input.note || null;
     await this.prisma.client.conditionRecord.upsert({
       where: { userId_recordDate: { userId, recordDate } },
-      create: { userId, recordDate, score: input.score },
-      update: { score: input.score },
+      create: { userId, recordDate, score: input.score, note: note ?? null },
+      update: { score: input.score, note },
     });
     return this.today(userId);
   }

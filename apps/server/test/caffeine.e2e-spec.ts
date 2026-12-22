@@ -84,7 +84,9 @@ describe('Caffeine records', () => {
       .expect(200)
       .expect('Cache-Control', 'no-store');
     const products = response.body as { id: string; caffeineMg: number }[];
-    expect(products).toContainEqual(expect.objectContaining({ id: catalogId, caffeineMg: 70 }));
+    expect(products).toContainEqual(
+      expect.objectContaining({ id: catalogId, caffeineMg: 70, category: 'energy' }),
+    );
     expect(products.every((product) => product.caffeineMg >= 70)).toBe(true);
     await write(client().post(url))
       .send({ recordDate: date, catalogId, caffeineMg: 1 })

@@ -5,12 +5,15 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/shared/api';
 import { refetchUntilDayEnds } from '@/shared/lib';
 
+export type CaffeineCategory = 'coffee' | 'energy' | 'other';
+
 export interface CaffeineProduct {
   id: string;
   brand: string;
   name: string;
   servingLabel: string;
   caffeineMg: number;
+  category: CaffeineCategory;
   sourceUrl: string;
 }
 

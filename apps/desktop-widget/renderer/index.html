@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:"
+    />
+    <title>컨디션 위젯</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="appBg" class="app-bg"></div>
+      <div id="moodAurora" class="mood-aurora"></div>
+
+      <header id="titlebar">
+        <span id="title" title="Commit Health 열기"
+          >컨디션 <span id="serverBadge" class="server-badge hidden"></span
+        ></span>
+        <div class="titlebar-actions">
+          <button id="lockBtn" class="hidden icon-btn" title="잠금 모드">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+              <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+            </svg>
+          </button>
+          <button id="settingsBtn" title="설정">⚙</button>
+          <button id="minimizeBtn" title="숨기기">&#8211;</button>
+          <button id="closeBtn" title="닫기">&times;</button>
+        </div>
+      </header>
+
+      <section id="loadingView" class="view center">
+        <span class="spinner" aria-hidden="true"></span>
+      </section>
+
+      <section id="authView" class="view hidden">
+        <p class="auth-lead">
+          Commit Health 계정을 연결하면 오늘 컨디션을 여기서 바로 기록할 수 있어요.
+        </p>
+
+        <div id="browserIdle">
+          <button id="browserLoginBtn" class="glow-button">브라우저로 로그인</button>
+        </div>
+        <div id="browserWaiting" class="waiting hidden">
+          <p>
+            브라우저에서 <b>위젯 연결하기</b>를 눌러 주세요. 로그인 후 첫 화면으로 갔다면 다시 열어
+            주세요.
+          </p>
+          <div class="row">
+            <button id="reopenBtn" class="line-button">브라우저 다시 열기</button>
+            <button id="cancelLoginBtn" class="line-button">취소</button>
+          </div>
+        </div>
+
+        <div class="divider"><span>또는 연결 코드</span></div>
+
+        <form id="codeForm" class="row">
+          <input
+            id="codeInput"
+            type="text"
+            maxlength="9"
+            placeholder="ABCD-EFGH"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="연결 코드"
+          />
+          <button type="submit" class="line-button">연결</button>
+        </form>
+        <p class="hint">웹의 설정 › 데스크톱 위젯 연결에서 코드를 받을 수 있어요.</p>
+        <p id="authError" class="error" role="alert"></p>
+      </section>
+
+      <section id="mainView" class="view hidden">
+        <button id="unlockBtn" class="icon-btn unlock-btn" title="잠금 해제">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+            <path d="M8 11V7a4 4 0 0 1 7.75-2.5"></path>
+          </svg>
+        </button>
+
+        <div class="mood-orb-wrap">
+          <button
+            id="moodOrb"
+            class="mood-orb"
+            title="눌러서 저장하기"
+            aria-label="컨디션 저장하기"
+          ></button>
+        </div>
+
+        <input
+          type="text"
+          id="noteInput"
+          class="message-input"
+          maxlength="60"
+          placeholder="한마디 남기기..."
+          aria-label="한마디"
+        />
+
+        <div class="mood-slider-wrap">
+          <input
+            type="range"
+            id="scoreSlider"
+            min="0"
+            max="100"
+            step="1"
+            value="50"
+            aria-label="오늘 컨디션 점수"
+          />
+          <div class="mood-slider-labels">
+            <span>😠</span><span>😢</span><span>😐</span><span>🙂</span><span>😄</span>
+          </div>
+        </div>
+
+        <p class="status" id="saveStatus" role="status"></p>
+      </section>
+
+      <section id="settingsView" class="view hidden">
+        <div class="settings-header">
+          <span>설정</span>
+          <button id="settingsBackBtn" title="닫기">&larr;</button>
+        </div>
+
+        <label class="settings-row">
+          <span>연결할 서버</span>
+          <select id="serverSelect" aria-label="연결할 서버"></select>
+        </label>
+
+        <label class="settings-row">
+          <span>컴퓨터 시작 시 자동 실행</span>
+          <input type="checkbox" id="autoLaunchToggle" />
+        </label>
+
+        <label class="settings-row settings-row-column">
+          <span>투명도</span>
+          <input type="range" id="opacitySlider" min="30" max="100" step="5" value="100" />
+        </label>
+
+        <button id="logoutBtn" class="line-button danger hidden">연결 해제</button>
+      </section>
+    </div>
+
+    <script src="renderer.js"></script>
+  </body>
+</html>

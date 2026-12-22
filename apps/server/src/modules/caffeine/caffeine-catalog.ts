@@ -1,4 +1,16 @@
 type CatalogRow = readonly [id: string, name: string, servingLabel: string, caffeineMg: number];
+export type CaffeineCategory = 'coffee' | 'energy' | 'other';
+
+const brandCategory: Record<string, CaffeineCategory> = {
+  스타벅스: 'coffee',
+  메가MGC커피: 'coffee',
+  빽다방: 'coffee',
+  이디야: 'coffee',
+  핫식스: 'energy',
+  '몬스터 에너지': 'energy',
+  동아제약: 'energy',
+  레드불: 'energy',
+};
 
 function products(brand: string, sourceUrl: string, rows: readonly CatalogRow[]) {
   return rows.map(([id, name, servingLabel, caffeineMg]) => ({
@@ -7,6 +19,7 @@ function products(brand: string, sourceUrl: string, rows: readonly CatalogRow[])
     name,
     servingLabel,
     caffeineMg,
+    category: brandCategory[brand] ?? 'other',
     sourceUrl,
   }));
 }
@@ -45,10 +58,6 @@ export const caffeineCatalog = [
       30,
     ],
     ['starbucks-green-tea-hot-tall', '제주 녹차', '핫 · Tall 355 mL', 16],
-    ['starbucks-matcha-latte-iced-tall', '제주 말차 라떼', '아이스 · Tall 355 mL', 80],
-  ]),
-  ...products('스타벅스', `${starbucks}/drink_view.do?product_cd=9200000002496`, [
-    ['starbucks-matcha-latte-hot-tall', '제주 말차 라떼', '핫 · Tall 355 mL', 80],
   ]),
   ...products('메가MGC커피', `${megaCoffee}&page=1`, [
     ['mega-americano-hot', '아메리카노', '핫 · 591 mL', 236],
