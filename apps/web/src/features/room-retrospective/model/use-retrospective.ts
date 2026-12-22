@@ -1,7 +1,8 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 
+import { csrfHeaders } from '@/entities/session';
 import { apiClient } from '@/shared/api';
 
 import type { RetroPeriod } from './retrospective';
@@ -11,6 +12,8 @@ export interface Retrospective {
   from: string;
   to: string;
   lines: string[];
+  /** False when there was too little to look back on and the character only asks for records. */
+  complete: boolean;
 }
 
 /** The character's lines for a period ending yesterday; they only change once a day. */
@@ -22,5 +25,22 @@ export function useRetrospective(userId: string, period: RetroPeriod | null) {
     retry: 1,
     queryFn: async ({ signal }) =>
       (await apiClient.get<Retrospective>(`retrospectives/${period}`, { signal })).data,
+  });
+}
+
+/**
+ * Coins for hearing a look back to the end, once a day. The save hook in `shared/api` makes the
+ * coin chip recount right after.
+ */
+export function useRetrospectiveReward(userId: string) {
+  return useMutation({
+    mutationFn: async (period: RetroPeriod) =>
+      (
+        await apiClient.post<{ rewarded: boolean; coins: number }>(
+          `retrospectives/${period}/reward`,
+          undefined,
+          { headers: await csrfHeaders(userId) },
+        )
+      ).data,
   });
 }

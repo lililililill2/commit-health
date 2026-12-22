@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Param } from '@nestjs/common';
+import { Controller, Get, Header, HttpCode, Param, Post } from '@nestjs/common';
 
 import { CurrentUser, type SessionUser } from '../../auth/auth-context.js';
 import { RetrospectivePeriodDto } from './retrospective.dto.js';
@@ -13,5 +13,12 @@ export class RetrospectiveController {
   @Header('Cache-Control', 'no-store')
   get(@CurrentUser() user: SessionUser, @Param() { period }: RetrospectivePeriodDto) {
     return this.retrospective.get(user.id, period);
+  }
+
+  /** Coins for hearing a look back to the end; once a day, whichever period. */
+  @Post(':period/reward')
+  @HttpCode(200)
+  reward(@CurrentUser() user: SessionUser, @Param() { period }: RetrospectivePeriodDto) {
+    return this.retrospective.reward(user.id, period);
   }
 }

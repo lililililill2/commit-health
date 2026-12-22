@@ -5,6 +5,7 @@ import { generateText, geminiKey } from '../../common/gemini.js';
 import { koreanDay } from '../../common/korean-day.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { addDays } from '../records/records-overview.js';
+import { RETROSPECTIVE_COINS } from '../shop/shop-catalog.js';
 import {
   buildFacts,
   isLateCaffeine,
@@ -127,7 +128,9 @@ export class RetrospectiveService {
       where: { userId_period_endDate: { userId, period, endDate: dateOf(to) } },
       select: { lines: true },
     });
-    if (saved && validLines(saved.lines)) return { period, from, to, lines: saved.lines };
+    // Only full look backs are kept, so a saved one is always complete.
+    if (saved && validLines(saved.lines))
+      return { period, from, to, lines: saved.lines, complete: true };
 
     const facts = await this.facts(userId, period, to, today, profile);
     // Nothing or too little to look back on: a friendly ask to keep recording, no AI needed.
@@ -145,14 +148,35 @@ export class RetrospectiveService {
             data: [{ userId, period, endDate: dateOf(to), lines }],
             skipDuplicates: true,
           });
-          return { period, from, to, lines };
+          return { period, from, to, lines, complete: true };
         }
         this.logger.warn('Retrospective AI answer rejected; using plain lines');
       } catch {
         this.logger.warn('Retrospective AI unavailable; using plain lines');
       }
     }
-    return { period, from, to, lines: templateLines(facts) };
+    // Not complete when there was too little to look back on: only an ask to record more.
+    return { period, from, to, lines: templateLines(facts), complete: !facts.sparse };
+  }
+
+  /**
+   * Coins for hearing a look back to the end, once per Korean day. A short "record a bit more"
+   * answer earns nothing, so the coins still come from keeping records.
+   */
+  async reward(userId: string, period: Period, now = new Date()) {
+    const { complete } = await this.get(userId, period, now);
+    if (!complete) return { rewarded: false, coins: 0 };
+    const { count } = await this.prisma.client.retrospectiveReward.createMany({
+      data: [
+        {
+          userId,
+          recordDate: dateOf(koreanDay(now).recordDate),
+          coins: RETROSPECTIVE_COINS,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return { rewarded: count === 1, coins: count === 1 ? RETROSPECTIVE_COINS : 0 };
   }
 
   private allowAi(today: string) {

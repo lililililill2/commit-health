@@ -25,13 +25,15 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 const origin = 'http://localhost:3000';
 const sessionToken = 'a'.repeat(43);
 const me = '11111111-1111-4111-8111-111111111111';
-const yesterday = addDays(koreanDay(new Date()).recordDate, -1);
+const today = koreanDay(new Date()).recordDate;
+const yesterday = addDays(today, -1);
 
 type Fn = (args: unknown) => Promise<unknown>;
 const many = () => ({ findMany: jest.fn<Fn>() });
 const db = {
   userProfile: { findUnique: jest.fn<Fn>() },
   retrospective: { findUnique: jest.fn<Fn>(), createMany: jest.fn<Fn>() },
+  retrospectiveReward: { createMany: jest.fn<Fn>() },
   sleepRecord: many(),
   conditionRecord: many(),
   caffeineRecord: many(),
@@ -92,6 +94,7 @@ describe('Retrospectives', () => {
     });
     db.retrospective.findUnique.mockResolvedValue(null);
     db.retrospective.createMany.mockResolvedValue({ count: 1 });
+    db.retrospectiveReward.createMany.mockResolvedValue({ count: 1 });
     for (const table of [
       db.sleepRecord,
       db.conditionRecord,
@@ -168,6 +171,31 @@ describe('Retrospectives', () => {
     expect(body.lines[0]).toBe('지난 일주일 동안 1일 기록해 주셨네요. 고마워요!');
     expect(network).not.toHaveBeenCalled();
     expect(db.retrospective.createMany).not.toHaveBeenCalled();
+  });
+
+  it('gives coins once a day for a full look back, and none for a too-short one', async () => {
+    const reward = (period: string, csrf = true) => {
+      const req = request(app.getHttpServer())
+        .post(`/api/retrospectives/${period}/reward`)
+        .set('Cookie', `commit_health_session=${sessionToken}`)
+        .set('Origin', origin);
+      return csrf ? req.set('X-CSRF-Token', 'b'.repeat(43)) : req;
+    };
+    await reward('day', false).expect(403);
+    const { body } = (await reward('day').expect(200)) as { body: unknown };
+    expect(body).toEqual({ rewarded: true, coins: 10 });
+    expect(db.retrospectiveReward.createMany).toHaveBeenCalledWith({
+      data: [{ userId: me, recordDate: new Date(today), coins: 10 }],
+      skipDuplicates: true,
+    });
+
+    db.retrospectiveReward.createMany.mockResolvedValue({ count: 0 });
+    expect((await reward('day').expect(200)).body).toEqual({ rewarded: false, coins: 0 });
+
+    db.retrospectiveReward.createMany.mockClear();
+    // One night in a week is too little for a look back, so no coins.
+    expect((await reward('week').expect(200)).body).toEqual({ rewarded: false, coins: 0 });
+    expect(db.retrospectiveReward.createMany).not.toHaveBeenCalled();
   });
 
   it('falls back to plain lines when the AI invents a number or fails', async () => {

@@ -1,16 +1,16 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { AvatarPortrait, type Avatar } from '@/entities/profile';
 import { cn, useTypewriter } from '@/shared/lib';
 
 import { RETRO_PERIODS, type RetroPeriod } from '../model/retrospective';
-import { useRetrospective } from '../model/use-retrospective';
+import { useRetrospective, useRetrospectiveReward } from '../model/use-retrospective';
 
 // Says what a look back is before asking, since the user may not know what to expect.
 const ASK =
-  '제가 남겨 주신 기록을 살펴보고 잘한 점, 아쉬운 점, 다음에 해볼 것을 말해 드릴게요. 어느 기간을 돌아볼까요?';
+  '제가 남겨 주신 기록을 살펴보고 잘한 점, 아쉬운 점, 다음에 해볼 것을 말해 드릴게요. 어느 기간을 돌아볼까요? 끝까지 들으면 하루 한 번 코인도 드려요!';
 const LOADING = '잠깐만요, 기록을 살펴보고 있어요…';
 const FAILED = '지금은 기록을 불러오지 못했어요. 잠시 뒤에 다시 물어봐 주세요.';
 
@@ -44,6 +44,19 @@ export function RetrospectiveDialogue({
   const { visible, done, finish } = useTypewriter(text);
   const talking = period !== null && retro.data !== undefined;
   const last = talking && index >= lines.length - 1;
+  const finished = talking && last && done;
+
+  // Coins once the last line of a full look back has been read; asked once per period here,
+  // and the server gives them only once a day anyway.
+  const reward = useRetrospectiveReward(userId);
+  const asked = useRef(new Set<RetroPeriod>());
+  const { mutate: claim } = reward;
+  const complete = retro.data?.complete === true;
+  useEffect(() => {
+    if (!finished || !complete || period === null || asked.current.has(period)) return;
+    asked.current.add(period);
+    claim(period);
+  }, [finished, complete, period, claim]);
 
   const choose = (next: RetroPeriod | null) => {
     setPeriod(next);
@@ -90,9 +103,24 @@ export function RetrospectiveDialogue({
         </button>
       </>
     );
-  } else if (talking && last && done) {
+  } else if (finished) {
     actions = (
       <>
+        {complete && reward.data && (
+          <p
+            role="status"
+            className={cn(
+              'self-center rounded-full px-3 py-1.5 text-xs font-bold',
+              reward.data.rewarded
+                ? 'bg-[#fff4dc] text-[#b7791f] motion-safe:animate-cell-pop'
+                : 'bg-[#f1f6f7] text-[#7a8b94]',
+            )}
+          >
+            {reward.data.rewarded
+              ? `+${reward.data.coins} 코인 받았어요!`
+              : '오늘 회고 코인은 이미 받았어요'}
+          </p>
+        )}
         <button type="button" onClick={() => choose(null)} className={secondaryClass}>
           다른 기간 보기
         </button>

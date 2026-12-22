@@ -9,30 +9,31 @@ datasource db {
 }
 
 model User {
-  id               String              @id @default(uuid()) @db.Uuid
-  googleSub        String              @unique @db.VarChar(255)
-  createdAt        DateTime            @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime            @updatedAt @db.Timestamptz(3)
-  sessions         Session[]
-  sleepRecords     SleepRecord[]
-  conditionRecords ConditionRecord[]
-  activitySessions ActivitySession[]
-  caffeineRecords  CaffeineRecord[]
-  caffeineFreeDays CaffeineFreeDay[]
-  mealRecords      MealRecord[]
-  school           UserSchool?
-  appDevice        AppDevice?
-  desktopDevice    DesktopDevice?
-  desktopPairing   DesktopPairingCode?
-  profile          UserProfile?
-  appMetrics       DailyAppMetric[]
-  friendsSent      Friendship[]        @relation("FriendshipRequester")
-  friendsReceived  Friendship[]        @relation("FriendshipAddressee")
-  shopPurchases    ShopPurchase[]
-  giftsSent        CoinGift[]          @relation("CoinGiftSender")
-  giftsReceived    CoinGift[]          @relation("CoinGiftReceiver")
-  coinSettlement   CoinSettlement?
-  retrospectives   Retrospective[]
+  id                   String                @id @default(uuid()) @db.Uuid
+  googleSub            String                @unique @db.VarChar(255)
+  createdAt            DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @db.Timestamptz(3)
+  sessions             Session[]
+  sleepRecords         SleepRecord[]
+  conditionRecords     ConditionRecord[]
+  activitySessions     ActivitySession[]
+  caffeineRecords      CaffeineRecord[]
+  caffeineFreeDays     CaffeineFreeDay[]
+  mealRecords          MealRecord[]
+  school               UserSchool?
+  appDevice            AppDevice?
+  desktopDevice        DesktopDevice?
+  desktopPairing       DesktopPairingCode?
+  profile              UserProfile?
+  appMetrics           DailyAppMetric[]
+  friendsSent          Friendship[]          @relation("FriendshipRequester")
+  friendsReceived      Friendship[]          @relation("FriendshipAddressee")
+  shopPurchases        ShopPurchase[]
+  giftsSent            CoinGift[]            @relation("CoinGiftSender")
+  giftsReceived        CoinGift[]            @relation("CoinGiftReceiver")
+  coinSettlement       CoinSettlement?
+  retrospectives       Retrospective[]
+  retrospectiveRewards RetrospectiveReward[]
 }
 
 enum MealKind {
@@ -323,4 +324,15 @@ model Retrospective {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, period, endDate])
+}
+
+/// Coins for listening to the room character's look back to the end, once per Korean day.
+model RetrospectiveReward {
+  userId     String   @db.Uuid
+  recordDate DateTime @db.Date
+  coins      Int
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, recordDate])
 }

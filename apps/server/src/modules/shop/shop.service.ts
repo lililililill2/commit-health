@@ -15,6 +15,7 @@ import { RecordsService } from '../records/records.service.js';
 import {
   COINS_PER_RECORD,
   GIFT_COINS,
+  RETROSPECTIVE_COINS,
   GIFTS_PER_DAY,
   STEP_TIERS,
   alreadyOwned,
@@ -64,7 +65,8 @@ export class ShopService {
     });
     if (!profile) throw new ForbiddenException('프로필을 먼저 만들어 주세요.');
     const { days, from } = await this.records.overview(userId);
-    const [purchases, metrics, gifts, settlement] = await Promise.all([
+    const today = koreanDay(new Date()).recordDate;
+    const [purchases, metrics, gifts, settlement, retroRewards] = await Promise.all([
       db.shopPurchase.findMany({ where: { userId }, select: { itemId: true, price: true } }),
       // Steps count over the same span as records, even before the first hand-entered record.
       db.dailyAppMetric.findMany({
@@ -76,9 +78,12 @@ export class ShopService {
         _sum: { coins: true },
       }),
       db.coinSettlement.findUnique({ where: { userId } }),
+      db.retrospectiveReward.findMany({
+        where: { userId },
+        select: { recordDate: true, coins: true },
+      }),
     ]);
     const target = profile.dailyRecordTarget;
-    const today = koreanDay(new Date()).recordDate;
     const cutoff = addDays(today, -SETTLE_AFTER_DAYS);
     const settledThrough = settlement && dayOf(settlement.settledThrough);
 
@@ -103,7 +108,8 @@ export class ShopService {
       });
 
     const giftCoins = gifts._sum.coins ?? 0;
-    const earned = settled + live + giftCoins;
+    const retroCoins = retroRewards.reduce((sum, row) => sum + row.coins, 0);
+    const earned = settled + live + giftCoins + retroCoins;
     const spent = purchases.reduce((sum, row) => sum + row.price, 0);
     const todayRecords = days.find((day) => day.date === today)?.count ?? 0;
     const todaySteps = metrics.find((row) => dayOf(row.recordDate) === today)?.steps ?? 0;
@@ -119,12 +125,14 @@ export class ShopService {
         bonus: todayRecords >= target,
         steps: todaySteps,
         stepCoins: coinsForSteps(todaySteps),
+        retrospective: retroRewards.some((row) => dayOf(row.recordDate) === today),
       },
       rule: {
         perRecord: COINS_PER_RECORD,
         goalBonus: goalBonus(target),
         steps: STEP_TIERS,
         gift: GIFT_COINS,
+        retrospective: RETROSPECTIVE_COINS,
       },
       owned: [...ownedItems(purchases.map((row) => row.itemId))],
     };
