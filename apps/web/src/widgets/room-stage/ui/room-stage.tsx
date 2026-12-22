@@ -27,7 +27,13 @@ import {
   type RoomItemStatus,
   type RoomLayer,
 } from '@/features/room-viewer';
-import { ShopPanel, useShopSelection, type PreviewLayer } from '@/features/shop';
+import {
+  CoinChip,
+  GiftInbox,
+  ShopPanel,
+  useShopSelection,
+  type PreviewLayer,
+} from '@/features/shop';
 import { cn } from '@/shared/lib';
 
 import { RecordPanel } from './record-panel';
@@ -204,19 +210,22 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       </div>
 
       <div className="pointer-events-none absolute top-5 left-5 flex flex-col items-start gap-4 sm:top-7 sm:left-8 sm:gap-5">
-        <Link
-          href="/records"
-          className={`${chipClass} pointer-events-auto flex items-center gap-3 rounded-full py-2.5 pr-4.5 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
-        >
-          <span aria-hidden="true" className="size-11 rounded-full bg-[#d4e8ed]" />
-          <span className="text-[15px] font-bold">{profile.nickname}</span>
-          <span className="flex gap-1 border-l border-[#e3ebed] pl-3 text-[13px]">
-            <span className="text-[#55656f]">오늘</span>
-            <span className="font-bold text-[#1f2e3b]">
-              {doneToday} / {profile.goals.dailyRecordTarget}
+        <div className="flex items-center gap-3">
+          <Link
+            href="/records"
+            className={`${chipClass} pointer-events-auto flex items-center gap-3 rounded-full py-2.5 pr-4.5 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
+          >
+            <span aria-hidden="true" className="size-11 rounded-full bg-[#d4e8ed]" />
+            <span className="text-[15px] font-bold">{profile.nickname}</span>
+            <span className="flex gap-1 border-l border-[#e3ebed] pl-3 text-[13px]">
+              <span className="text-[#55656f]">오늘</span>
+              <span className="font-bold text-[#1f2e3b]">
+                {doneToday} / {profile.goals.dailyRecordTarget}
+              </span>
             </span>
-          </span>
-        </Link>
+          </Link>
+          <CoinChip className="pointer-events-auto" />
+        </div>
         <nav aria-label="메뉴" className="pointer-events-auto">
           <ul className="flex flex-col items-start gap-1.5">
             {MENU.map((item) => (
@@ -264,6 +273,12 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
             <circle cx="17" cy="19.5" r="1.3" />
           </svg>
         </button>
+      </div>
+      <div
+        hidden={panel !== null || shop !== null || meditating}
+        className="absolute top-20 right-5 sm:top-24 sm:right-8"
+      >
+        <GiftInbox />
       </div>
       {shop && (
         <ShopPanel

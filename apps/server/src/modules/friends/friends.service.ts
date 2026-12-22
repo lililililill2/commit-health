@@ -87,7 +87,11 @@ export class FriendsService {
     });
     const accepted = entries.filter(({ row }) => row.status === 'ACCEPTED');
     const ids = accepted.map(({ otherId }) => otherId);
-    const [done, steps] = await Promise.all([this.todayRecords(ids), this.stepsToday(ids)]);
+    const [done, steps, gifted] = await Promise.all([
+      this.todayRecords(ids),
+      this.stepsToday(ids),
+      this.giftedToday(userId, ids),
+    ]);
 
     return {
       friends: accepted
@@ -98,6 +102,7 @@ export class FriendsService {
           doneToday: done.get(otherId)?.size ?? 0,
           dailyRecordTarget,
           done: doneFlags(done.get(otherId), steps.has(otherId)),
+          giftedToday: gifted.has(otherId),
           since: row.updatedAt.toISOString(),
         }))
         .sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko')),
@@ -221,6 +226,16 @@ export class FriendsService {
   }
 
   /** Users whose phone sent a step count today. */
+  /** Friends the user already sent today's reminder to. */
+  private async giftedToday(userId: string, friendIds: string[]) {
+    if (!friendIds.length) return new Set<string>();
+    const rows = await this.prisma.client.coinGift.findMany({
+      where: { senderId: userId, receiverId: { in: friendIds }, recordDate: this.today() },
+      select: { receiverId: true },
+    });
+    return new Set(rows.map(({ receiverId }) => receiverId));
+  }
+
   private async stepsToday(userIds: string[]) {
     if (!userIds.length) return new Set<string>();
     const rows = await this.prisma.client.dailyAppMetric.findMany({

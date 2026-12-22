@@ -11,10 +11,12 @@ export function FriendCard({
   friend,
   selected,
   onSelect,
+  className,
 }: {
   friend: Friend;
   selected: boolean;
   onSelect: () => void;
+  className?: string;
 }) {
   const reached = friend.doneToday >= friend.dailyRecordTarget;
   const status =
@@ -33,6 +35,7 @@ export function FriendCard({
       className={cn(
         'flex w-full cursor-pointer items-center gap-4 rounded-[20px] border-[1.5px] bg-white px-5 py-4 text-left shadow-[0_8px_12px_rgb(31_51_71/0.08)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]',
         selected ? 'border-[#397ea9]' : 'border-transparent hover:border-[#9fd3df]',
+        className,
       )}
     >
       <Face

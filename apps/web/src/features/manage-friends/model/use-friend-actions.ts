@@ -38,5 +38,19 @@ export function useFriendActions() {
     onSettled: refresh,
   });
 
-  return { request, accept, remove };
+  // A reminder: the friend gets coins from the system, the sender keeps theirs.
+  const gift = useMutation({
+    mutationFn: async ({ userId, id, message }: Owned & { id: string; message: string }) =>
+      apiClient.post(
+        'shop/gifts',
+        { friendId: id, message },
+        { headers: await csrfHeaders(userId) },
+      ),
+    onSettled: async (_, __, variables) => {
+      await refresh(_, __, variables);
+      await queryClient.invalidateQueries({ queryKey: ['shop', 'gifts', variables.userId] });
+    },
+  });
+
+  return { request, accept, remove, gift };
 }

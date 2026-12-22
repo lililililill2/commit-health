@@ -10,6 +10,7 @@ import { buildHeatmap } from '@/entities/record-overview';
 import { cn } from '@/shared/lib';
 
 import { friendErrorMessage } from '../model/error-message';
+import { DEFAULT_GIFT_MESSAGE, readGiftMessage, writeGiftMessage } from '../model/gift-message';
 import { GRASS_COLORS, grassLevel } from '../model/grass';
 import { useFriendActions } from '../model/use-friend-actions';
 
@@ -139,9 +140,11 @@ export function FriendDetail({
         </div>
       </div>
 
+      <GiftMessage />
+
       <Link
         href={`/friends/${friend.id}`}
-        className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[#397ea9] text-[15px] font-bold text-white transition-colors hover:bg-[#2f6f98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
+        className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[#397ea9] text-[15px] font-bold text-white transition-colors hover:bg-[#2f6f98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
       >
         <Image
           src="/friends/home.svg"
@@ -158,5 +161,31 @@ export function FriendDetail({
         </p>
       )}
     </section>
+  );
+}
+
+/** The line every gift button sends; changed here, kept in this browser. */
+function GiftMessage() {
+  const [message, setMessage] = useState(readGiftMessage);
+  return (
+    <div className="mt-5 w-full space-y-2">
+      <div className="flex items-baseline justify-between leading-[1.4]">
+        <label htmlFor="gift-message" className="text-sm font-bold">
+          선물 메시지
+        </label>
+        <p className="text-xs text-[#6b7c85]">선물 버튼을 누르면 이 말이 같이 가요</p>
+      </div>
+      <input
+        id="gift-message"
+        value={message}
+        maxLength={40}
+        placeholder={DEFAULT_GIFT_MESSAGE}
+        onChange={(event) => {
+          setMessage(event.target.value);
+          writeGiftMessage(event.target.value);
+        }}
+        className="h-11 w-full rounded-xl border border-[#d9e3e6] bg-white px-3 text-sm placeholder:text-[#8a9aa2] focus-visible:border-[#397ea9] focus-visible:outline-2 focus-visible:outline-[#397ea9]"
+      />
+    </div>
   );
 }

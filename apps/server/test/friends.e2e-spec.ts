@@ -42,6 +42,7 @@ const db = {
   activitySession: { findMany: none() },
   mealRecord: { findMany: none() },
   dailyAppMetric: { findMany: jest.fn<Fn>() },
+  coinGift: { findMany: jest.fn<Fn>() },
 };
 const records = { overview: jest.fn<Fn>() };
 
@@ -96,6 +97,7 @@ describe('Friends', () => {
     db.friendship.findMany.mockResolvedValue([]);
     db.friendship.findFirst.mockResolvedValue(null);
     db.dailyAppMetric.findMany.mockResolvedValue([]);
+    db.coinGift.findMany.mockResolvedValue([]);
     for (const table of [
       db.sleepRecord,
       db.conditionRecord,
@@ -248,6 +250,7 @@ describe('Friends', () => {
             meditate: false,
             steps: false,
           },
+          giftedToday: false,
           since: at.toISOString(),
         },
       ],
