@@ -35,11 +35,3 @@ export function askLine(status: RetroStatus | undefined) {
   if (!status || status.periods.some((item) => item.open)) return ASK;
   return status.firstDay ? ASK_FIRST_DAY : ASK_LOCKED;
 }
-
-/** Why a period is locked and what opens it, shown when hovering its button. */
-export function lockedLine({ period, recorded, need }: RetroPeriodStatus) {
-  if (period === 'day')
-    return '어제 남긴 기록이 없어서 돌아볼 이야기가 없어요. 오늘 하나만 남기면 내일 열려요!';
-  const days = period === 'week' ? 7 : 30;
-  return `${LOCK_RULE} 기록이 너무 적으면 제대로 돌아볼 수 없거든요. ${days}일 중 ${need}일이 필요한데 지금 ${recorded}일 모였어요. ${need - recorded}일만 더 모아 봐요!`;
-}

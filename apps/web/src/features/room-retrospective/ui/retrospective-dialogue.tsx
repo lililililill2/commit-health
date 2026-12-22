@@ -5,13 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AvatarPortrait, type Avatar } from '@/entities/profile';
 import { cn, useTypewriter } from '@/shared/lib';
 
-import {
-  askLine,
-  LOCK_RULE,
-  lockedLine,
-  RETRO_PERIODS,
-  type RetroPeriod,
-} from '../model/retrospective';
+import { askLine, LOCK_RULE, RETRO_PERIODS, type RetroPeriod } from '../model/retrospective';
 import {
   useRetrospective,
   useRetrospectiveReward,
@@ -98,42 +92,28 @@ export function RetrospectiveDialogue({
         {RETRO_PERIODS.map((item) => {
           const state = statusOf(item.period);
           return state && !state.open ? (
-            // Locked: not pressable; hovering or focusing says what opens it.
-            <span key={item.period} className="group relative">
-              <button
-                type="button"
-                aria-disabled="true"
-                aria-describedby={`retro-lock-${item.period}`}
-                className={lockedClass}
-              >
-                <span className="flex items-center gap-1">
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    aria-hidden="true"
-                  >
-                    <rect x="5" y="11" width="14" height="10" rx="2" />
-                    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-                  </svg>
-                  {item.label}
-                </span>
-                <span className="text-[11px] font-medium">
-                  {state.recorded}/{state.need}일 모였어요
-                </span>
-              </button>
-              <span
-                id={`retro-lock-${item.period}`}
-                role="tooltip"
-                className="pointer-events-none absolute right-0 bottom-full mb-2 w-60 rounded-xl bg-[#1b2a31] px-3 py-2 text-xs leading-relaxed font-medium text-white opacity-0 shadow-lg transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100"
-              >
-                {lockedLine(state)}
+            // Locked: not pressable; the rule shows in small print beside the buttons.
+            <button key={item.period} type="button" aria-disabled="true" className={lockedClass}>
+              <span className="flex items-center gap-1">
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <rect x="5" y="11" width="14" height="10" rx="2" />
+                  <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                </svg>
+                {item.label}
               </span>
-            </span>
+              <span className="text-[11px] font-medium">
+                {state.recorded}/{state.need}일 모였어요
+              </span>
+            </button>
           ) : (
             <button
               key={item.period}
