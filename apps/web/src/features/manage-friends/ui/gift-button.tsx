@@ -39,15 +39,15 @@ export function GiftButton({
         aria-label={label}
         title={label}
         className={cn(
-          'flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-white shadow-[0_8px_12px_rgb(31_51_71/0.08)] transition-colors hover:bg-[#e3f0f7] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:hover:bg-white',
+          'flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#f5f9fa] transition-colors hover:bg-[#e3f0f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:hover:bg-[#f5f9fa]',
           error && 'ring-2 ring-[#c4473a]',
         )}
       >
         <Image
           src="/friends/gift.svg"
           alt=""
-          width={22}
-          height={22}
+          width={20}
+          height={20}
           className={cn(
             'transition',
             sent && 'opacity-30 grayscale',
