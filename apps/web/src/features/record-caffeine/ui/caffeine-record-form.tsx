@@ -14,9 +14,17 @@ import { useSession } from '@/entities/session';
 import { cn } from '@/shared/lib';
 
 import {
+  MAX_PICK_QUANTITY,
+  remainingPicks,
+  setPickQuantity,
+  togglePick,
+  type CaffeinePick,
+} from '../model/caffeine-picks';
+import {
   CaffeineQuantitySaveError,
   caffeineSaveError,
   useRecordCaffeine,
+  type CaffeineChange,
 } from '../model/use-record-caffeine';
 import { CaffeineProductGrid } from './caffeine-product-grid';
 
@@ -33,12 +41,15 @@ const field =
 const button =
   'min-h-11 cursor-pointer rounded-lg border border-[#c9d6da] bg-white px-4 py-2 text-sm text-[#1b2a31] hover:bg-[#e8f0f2] focus-visible:outline-2 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:opacity-50';
 const selected = 'border-[#397ea9] bg-[#e3eef5] font-medium text-[#1f5577] hover:bg-[#d6e6f0]';
-const maxQuantity = 10;
 const categories: { value: CaffeineCategory | 'all'; label: string }[] = [
   { value: 'all', label: '전체' },
   { value: 'coffee', label: '커피' },
   { value: 'energy', label: '에너지 음료' },
 ];
+
+function savedCount(change: CaffeineChange | undefined) {
+  return change?.kind === 'save' ? change.items.reduce((sum, item) => sum + item.quantity, 0) : 0;
+}
 
 function drinkSearch(value: string) {
   return value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -51,8 +62,7 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
   const [mode, setMode] = useState<'catalog' | 'manual'>('catalog');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<CaffeineCategory | 'all'>('all');
-  const [catalogId, setCatalogId] = useState('');
-  const [quantity, setQuantity] = useState(1);
+  const [picks, setPicks] = useState<CaffeinePick[]>([]);
   const [drinkName, setDrinkName] = useState('');
   const [mg, setMg] = useState('');
   const [editId, setEditId] = useState<string>();
@@ -63,19 +73,20 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
     const label = drinkSearch(`${product.brand} ${product.name} ${product.servingLabel}`);
     return terms.every((term) => label.includes(term));
   });
-  const product = catalog.data?.find((item) => item.id === catalogId);
-  const canSave = mode === 'catalog' ? Boolean(product) : Boolean(drinkName.trim() && mg !== '');
-  const saveQuantity = mode === 'catalog' && !editId ? quantity : 1;
-
-  function selectProduct(id: string) {
-    setCatalogId(id);
-    setQuantity(1);
-  }
+  // Chosen drinks in the order they were picked, skipping any no longer in the catalog.
+  const chosen = picks.flatMap((pick) => {
+    const product = catalog.data?.find((item) => item.id === pick.id);
+    return product ? [{ ...pick, product }] : [];
+  });
+  const canSave = mode === 'catalog' ? chosen.length > 0 : Boolean(drinkName.trim() && mg !== '');
+  const saveCount =
+    mode === 'catalog' && !editId ? chosen.reduce((sum, pick) => sum + pick.quantity, 0) : 1;
+  const chosenMg = chosen.reduce((sum, pick) => sum + pick.product.caffeineMg * pick.quantity, 0);
 
   function resetForm() {
     setEditId(undefined);
     setSearch('');
-    selectProduct('');
+    setPicks([]);
     setDrinkName('');
     setMg('');
   }
@@ -86,7 +97,7 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
     setEditId(record.id);
     setMode(hasProduct ? 'catalog' : 'manual');
     setSearch('');
-    selectProduct(hasProduct ? (record.catalogId ?? '') : '');
+    setPicks(hasProduct && record.catalogId ? [{ id: record.catalogId, quantity: 1 }] : []);
     setDrinkName(record.drinkName);
     setMg(String(record.caffeineMg));
     heading.current?.focus();
@@ -95,25 +106,32 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSave || change.isPending) return;
-    const drink =
-      mode === 'catalog' ? { catalogId } : { drinkName: drinkName.trim(), caffeineMg: Number(mg) };
     const editedRecord = day.records.find((record) => record.id === editId);
     const consumedTime = editedRecord
       ? koreanTime.format(new Date(editedRecord.consumedAt))
       : undefined;
+    const base = { recordDate: day.recordDate, consumedTime };
+    const sent = mode === 'catalog' ? chosen.map(({ id, quantity }) => ({ id, quantity })) : [];
+    const items =
+      mode === 'catalog'
+        ? sent.map(({ id, quantity }) => ({
+            input: { catalogId: id, ...base },
+            quantity: editId ? 1 : quantity,
+          }))
+        : [
+            {
+              input: { drinkName: drinkName.trim(), caffeineMg: Number(mg), ...base },
+              quantity: 1,
+            },
+          ];
     change.mutate(
-      {
-        kind: 'save',
-        id: editId,
-        quantity: saveQuantity,
-        input: { ...drink, recordDate: day.recordDate, consumedTime },
-      },
+      { kind: 'save', id: editId, items },
       {
         onSuccess: resetForm,
         onError: (error) => {
           if (!(error instanceof CaffeineQuantitySaveError)) return;
           if (error.uncertain) resetForm();
-          else setQuantity(saveQuantity - error.saved);
+          else setPicks(remainingPicks(sent, error.savedByItem));
         },
       },
     );
@@ -258,49 +276,77 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
               ) : matching.length ? (
                 <CaffeineProductGrid
                   products={matching}
-                  selectedId={catalogId}
-                  onSelect={selectProduct}
+                  selectedIds={picks.map((pick) => pick.id)}
+                  onToggle={(id) => setPicks(togglePick(picks, id, Boolean(editId)))}
                 />
               ) : (
                 <p className="text-sm text-[#4a5f69]">
                   검색 결과가 없어요. 직접 입력으로 추가할 수 있어요.
                 </p>
               )}
-              {product && (
+              {chosen.length > 0 && (
                 <div className="space-y-3 rounded-xl border border-[#397ea9]/30 bg-[#397ea9]/5 p-4 text-sm">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="font-medium">
-                        {product.brand} {product.name}
-                      </p>
-                      <p className="mt-1 text-xs text-[#4a5f69]">
-                        {product.servingLabel}당 {formatCaffeineMg(product.caffeineMg)}
-                      </p>
-                    </div>
-                    {!editId && (
-                      <div role="group" aria-label="음료 수량" className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={quantity === 1}
-                          aria-label="수량 줄이기"
-                          className={cn(button, 'min-w-11 px-0 text-base')}
-                          onClick={() => setQuantity(quantity - 1)}
-                        >
-                          −
-                        </button>
-                        <output className="min-w-10 text-center tabular-nums">{quantity}개</output>
-                        <button
-                          type="button"
-                          disabled={quantity === maxQuantity}
-                          aria-label="수량 늘리기"
-                          className={cn(button, 'min-w-11 px-0 text-base')}
-                          onClick={() => setQuantity(quantity + 1)}
-                        >
-                          +
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                  <ul aria-label="고른 음료" className="space-y-3">
+                    {chosen.map(({ id, quantity, product }) => (
+                      <li key={id} className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-medium break-keep">
+                            {product.brand} {product.name}
+                          </p>
+                          <p className="mt-1 text-xs text-[#4a5f69]">
+                            {product.servingLabel}당 {formatCaffeineMg(product.caffeineMg)} ·{' '}
+                            <a
+                              href={product.sourceUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[#2f6c92] underline"
+                            >
+                              공식 출처<span className="sr-only"> (새 탭)</span>
+                            </a>
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {!editId && (
+                            <div
+                              role="group"
+                              aria-label={`${product.name} 수량`}
+                              className="flex items-center gap-2"
+                            >
+                              <button
+                                type="button"
+                                disabled={quantity === 1}
+                                aria-label="수량 줄이기"
+                                className={cn(button, 'min-w-11 px-0 text-base')}
+                                onClick={() => setPicks(setPickQuantity(picks, id, quantity - 1))}
+                              >
+                                −
+                              </button>
+                              <output className="min-w-10 text-center tabular-nums">
+                                {quantity}개
+                              </output>
+                              <button
+                                type="button"
+                                disabled={quantity === MAX_PICK_QUANTITY}
+                                aria-label="수량 늘리기"
+                                className={cn(button, 'min-w-11 px-0 text-base')}
+                                onClick={() => setPicks(setPickQuantity(picks, id, quantity + 1))}
+                              >
+                                +
+                              </button>
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            aria-label={`${product.name} 빼기`}
+                            className={cn(button, 'min-w-11 px-0 text-base text-[#4a5f69]')}
+                            onClick={() => setPicks(togglePick(picks, id, Boolean(editId)))}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                   <p className="flex flex-wrap items-baseline justify-between gap-2 border-t border-[#d9e3e6] pt-3">
                     <span className="text-[#4a5f69]">
                       {editId ? '카페인 함량' : '추가할 카페인'}
@@ -309,19 +355,11 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
                       aria-live="polite"
                       className="text-xl font-semibold text-[#2f6c92] tabular-nums"
                     >
-                      {formatCaffeineMg(product.caffeineMg * saveQuantity)}
+                      {formatCaffeineMg(chosenMg)}
                     </span>
                   </p>
                   <p className="text-xs text-[#4a5f69]">
-                    용량이나 샷을 바꿨다면 직접 입력해 주세요.{' '}
-                    <a
-                      href={product.sourceUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[#2f6c92] underline"
-                    >
-                      공식 출처 보기<span className="sr-only"> (새 탭)</span>
-                    </a>
+                    용량이나 샷을 바꿨다면 직접 입력해 주세요.
                   </p>
                 </div>
               )}
@@ -369,8 +407,8 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
                 ? '저장 중…'
                 : editId
                   ? '수정 저장'
-                  : saveQuantity > 1
-                    ? `${saveQuantity}개 기록하기`
+                  : saveCount > 1
+                    ? `${saveCount}개 기록하기`
                     : '음료 기록하기'}
             </button>
             {editId && (
@@ -396,8 +434,8 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
           <p role="status" className="mt-3 text-sm text-[#2f7d57]">
             {change.variables?.kind === 'remove'
               ? '음료 기록을 삭제했어요.'
-              : change.variables?.kind === 'save' && change.variables.quantity > 1
-                ? `음료 ${change.variables.quantity}개를 기록했어요.`
+              : savedCount(change.variables) > 1
+                ? `음료 ${savedCount(change.variables)}개를 기록했어요.`
                 : '음료 기록을 저장했어요.'}
           </p>
         )}

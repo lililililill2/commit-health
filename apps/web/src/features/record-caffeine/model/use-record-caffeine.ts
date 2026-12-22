@@ -8,24 +8,30 @@ import { csrfHeaders } from '@/entities/session';
 import { apiClient } from '@/shared/api';
 
 type Drink = { catalogId: string } | { drinkName: string; caffeineMg: number };
+type DrinkInput = Drink & { recordDate: string; consumedTime?: string };
 
-type CaffeineChange =
+export type CaffeineChange =
   | {
       kind: 'save';
+      /** Editing replaces one record; adding saves every item `quantity` times, in order. */
       id?: string;
-      quantity: number;
-      input: Drink & { recordDate: string; consumedTime?: string };
+      items: { input: DrinkInput; quantity: number }[];
     }
   | { kind: 'remove'; id: string; recordDate: string }
   | { kind: 'caffeine-free'; recordDate: string; caffeineFree: boolean };
 
 export class CaffeineQuantitySaveError extends Error {
   constructor(
-    readonly saved: number,
+    /** Records saved for each item before the failure, in the order they were sent. */
+    readonly savedByItem: number[],
     readonly uncertain: boolean,
     cause: unknown,
   ) {
     super('Caffeine quantity was not fully saved', { cause });
+  }
+
+  get saved() {
+    return this.savedByItem.reduce((sum, count) => sum + count, 0);
   }
 }
 
@@ -44,19 +50,23 @@ export function useRecordCaffeine(userId: string) {
       } else if (change.kind === 'remove') {
         await apiClient.delete(`caffeine/${change.id}/${change.recordDate}`, options);
       } else if (change.id) {
-        await apiClient.put(`caffeine/${change.id}`, change.input, options);
+        await apiClient.put(`caffeine/${change.id}`, change.items[0].input, options);
       } else {
-        let saved = 0;
+        const savedByItem = change.items.map(() => 0);
+        const total = change.items.reduce((sum, item) => sum + item.quantity, 0);
         try {
-          for (; saved < change.quantity; saved += 1) {
-            await apiClient.post('caffeine', change.input, options);
+          for (const [index, item] of change.items.entries()) {
+            while (savedByItem[index] < item.quantity) {
+              await apiClient.post('caffeine', item.input, options);
+              savedByItem[index] += 1;
+            }
           }
         } catch (error) {
-          if (change.quantity === 1) throw error;
+          if (total === 1) throw error;
           const status = isAxiosError(error) ? error.response?.status : undefined;
           const uncertain = status === undefined || status >= 500;
-          if (saved === 0 && !uncertain) throw error;
-          throw new CaffeineQuantitySaveError(saved, uncertain, error);
+          if (!savedByItem.some(Boolean) && !uncertain) throw error;
+          throw new CaffeineQuantitySaveError(savedByItem, uncertain, error);
         }
       }
     },
