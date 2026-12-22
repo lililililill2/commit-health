@@ -2,9 +2,10 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
+import { useEffect } from 'react';
 
 import { csrfHeaders, useSession } from '@/entities/session';
-import { apiClient } from '@/shared/api';
+import { apiClient, onSaved } from '@/shared/api';
 
 export interface Wallet {
   balance: number;
@@ -33,6 +34,13 @@ export const walletKey = (userId: string | undefined) => ['shop', 'wallet', user
 /** Coins earned from records minus purchases; the server works it out from the records. */
 export function useWallet() {
   const userId = useSession().data?.user.id;
+  const queryClient = useQueryClient();
+  // Any save in the room (a record, a meal, a finished session) can earn coins, so recount
+  // right after one succeeds instead of waiting for the next poll.
+  useEffect(
+    () => onSaved(() => void queryClient.invalidateQueries({ queryKey: walletKey(userId) })),
+    [queryClient, userId],
+  );
   return useQuery({
     queryKey: walletKey(userId),
     enabled: Boolean(userId),
