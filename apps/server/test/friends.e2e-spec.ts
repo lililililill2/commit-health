@@ -175,6 +175,9 @@ describe('Friends', () => {
     db.friendship.count.mockResolvedValue(50);
     await ask('건강친구').expect(409);
     expect(db.friendship.create).not.toHaveBeenCalled();
+    // Accepting is the other way in, so it is limited too.
+    await write(http().post(`/api/friends/requests/${requestId}/accept`)).expect(409);
+    expect(db.friendship.updateMany).not.toHaveBeenCalled();
   });
 
   it('lets only the receiver accept, and only a party remove', async () => {

@@ -9,6 +9,8 @@ dist/
 coverage/
 *.tsbuildinfo
 apps/server/src/generated/
+# Written by builds before the food catalog was removed; kept out of commits.
+apps/web/public/food-catalog/
 
 # Local configuration and secrets
 .env

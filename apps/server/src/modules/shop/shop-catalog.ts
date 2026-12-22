@@ -54,7 +54,17 @@ export function ownedItems(purchased: Iterable<string>) {
   const owned = new Set<string>();
   for (const id of purchased) {
     owned.add(id);
-    for (const content of SHOP_CATALOG[id]?.includes ?? []) owned.add(content);
+    for (const content of shopItem(id)?.includes ?? []) owned.add(content);
   }
   return owned;
+}
+
+/** The catalog entry for an id; only the catalog's own keys, never Object.prototype names. */
+export const shopItem = (id: string) =>
+  Object.hasOwn(SHOP_CATALOG, id) ? SHOP_CATALOG[id] : undefined;
+
+/** A package gives only its contents, so it is owned once all of them are, however they were bought. */
+export function alreadyOwned(id: string, owned: ReadonlySet<string>) {
+  const includes = shopItem(id)?.includes;
+  return includes?.length ? includes.every((content) => owned.has(content)) : owned.has(id);
 }

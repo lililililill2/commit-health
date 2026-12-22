@@ -67,6 +67,10 @@ export function CoinChip({ className }: { className?: string }) {
     const before = previous.current;
     const after = wallet.data;
     previous.current = after;
+    // The count-up writes the text node directly, so React may still hold an older string there;
+    // put the real balance back on every change, including ones that earn nothing.
+    const text = number.current?.firstChild;
+    if (text && after) text.nodeValue = formatCoins(after.balance);
     if (!before || !after) return;
     const reasons = coinReasons(before, after);
     if (!reasons.length) return;
@@ -80,7 +84,6 @@ export function CoinChip({ className }: { className?: string }) {
     const hide = window.setTimeout(() => setBurst(undefined), SHOW_MS + FADE_MS);
 
     // Count the text node React rendered up from the old balance, without a state update a frame.
-    const text = number.current?.firstChild;
     let frame = 0;
     if (text && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const start = performance.now();

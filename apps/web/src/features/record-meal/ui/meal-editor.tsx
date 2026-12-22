@@ -41,6 +41,7 @@ export function MealEditor({
   draft,
   busy,
   onChange,
+  onUpdate,
 }: {
   userId: string;
   date: string;
@@ -48,6 +49,8 @@ export function MealEditor({
   draft: DraftSlot;
   busy: boolean;
   onChange: (draft: DraftSlot) => void;
+  /** Applies a change to the meal's newest state, for answers that arrive later. */
+  onUpdate: (update: (draft: DraftSlot) => DraftSlot) => void;
 }) {
   const { items, school, manualName: name = '', manualKcal = '' } = draft;
   const [mode, setMode] = useState<(typeof modes)[number]['id']>('manual');
@@ -96,18 +99,24 @@ export function MealEditor({
     });
   }
 
-  /** Fills the kcal box from the shared food table, or from the AI when the food is new. */
+  /**
+   * Fills the kcal box from the shared food table, or from the AI when the food is new. The name
+   * is already in the box, so a failed lookup still leaves the food ready to add without kcal.
+   */
   function findKcal(foodName: string) {
     setEstimateNote('');
     estimate.mutate(foodName, {
       onSuccess: (found) => {
-        onChange({
-          ...draft,
-          skipped: false,
-          manualName: foodName,
-          manualKcal: String(found.kcal),
+        let applied = false;
+        // Only the kcal box changes, and only if the name was not changed while waiting.
+        onUpdate((latest) => {
+          if (normalizeFoodName(latest.manualName ?? '') !== normalizeFoodName(foodName))
+            return latest;
+          applied = true;
+          return { ...latest, skipped: false, manualKcal: String(found.kcal) };
         });
-        setEstimateNote(`AI 추정 · ${found.serving} 기준이에요. 실제와 다를 수 있어요.`);
+        if (applied)
+          setEstimateNote(`AI 추정 · ${found.serving} 기준이에요. 실제와 다를 수 있어요.`);
       },
     });
   }
@@ -249,7 +258,15 @@ export function MealEditor({
                       disabled={
                         full || estimate.isPending || usedNames.has(normalizeFoodName(recentName))
                       }
-                      onClick={() => findKcal(recentName)}
+                      onClick={() => {
+                        onChange({
+                          ...draft,
+                          skipped: false,
+                          manualName: recentName,
+                          manualKcal: '',
+                        });
+                        findKcal(recentName);
+                      }}
                     >
                       {recentName}
                     </button>

@@ -90,6 +90,45 @@ test('a browser draft survives reopening and carries no state into another date 
   assert.equal(readDayDraft('user:today'), undefined);
 });
 
+test('a draft from the old food catalog becomes typed foods the server accepts', (context) => {
+  const data = new Map();
+  globalThis.window = {
+    localStorage: {
+      setItem: (key, value) => data.set(key, value),
+      getItem: (key) => data.get(key) ?? null,
+      removeItem: (key) => data.delete(key),
+    },
+  };
+  context.after(() => {
+    delete globalThis.window;
+  });
+  const old = {
+    key: 'k',
+    name: '김치찌개',
+    source: 'CATALOG',
+    input: { foodId: 'D000123' },
+    portions: 2,
+    kcal: '210',
+    referenceUrl: 'https://example.com',
+  };
+  writeDayDraft('user:today', {
+    requestId: 'r',
+    slots: { LUNCH: { items: [old], skipped: false } },
+  });
+  const draft = readDayDraft('user:today');
+  const [item] = draft.slots.LUNCH.items;
+  assert.equal(item.source, 'MANUAL');
+  assert.deepEqual(item.input, { name: '김치찌개' });
+  const slots = {
+    BREAKFAST: draftSlot(),
+    LUNCH: draft.slots.LUNCH,
+    DINNER: draftSlot(),
+    SNACK: draftSlot(),
+  };
+  const [lunch] = dayInput('2026-12-22', draft, slots).meals;
+  assert.deepEqual(lunch.items, [{ name: '김치찌개', portions: 2, kcalPerPortion: 210 }]);
+});
+
 const dish = (name, source, extra = {}) => ({
   key: name,
   name,

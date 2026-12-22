@@ -165,13 +165,37 @@ export function dayInput(
   };
 }
 
+/**
+ * Drafts saved before the food catalog was removed may hold `{ foodId }` items, which the server
+ * now refuses; they become typed foods with the kcal they showed.
+ */
+function withoutCatalogFoods(draft: DayDraft): DayDraft {
+  const slots: DraftSlots = {};
+  for (const [kind, slot] of Object.entries(draft.slots) as [MealKind, DraftSlot][]) {
+    slots[kind] = slot && {
+      ...slot,
+      items: slot.items.map((item) =>
+        'foodId' in item.input
+          ? {
+              ...item,
+              source: 'MANUAL',
+              input: { name: item.name },
+              referenceUrl: undefined,
+            }
+          : item,
+      ),
+    };
+  }
+  return { ...draft, slots };
+}
+
 export function readDayDraft(key: string): DayDraft | undefined {
   try {
     const value = window.localStorage.getItem(key);
     if (!value) return;
     const parsed = JSON.parse(value) as { expires: number; draft: DayDraft };
     if (parsed.expires > Date.now() && parsed.draft?.requestId && parsed.draft.slots)
-      return parsed.draft;
+      return withoutCatalogFoods(parsed.draft);
     window.localStorage.removeItem(key);
   } catch {
     // An unavailable browser store must not stop editing.

@@ -16,11 +16,12 @@ import {
   GIFT_COINS,
   GIFTS_PER_DAY,
   STEP_TIERS,
-  SHOP_CATALOG,
+  alreadyOwned,
   coinsForDay,
   coinsForSteps,
   goalBonus,
   ownedItems,
+  shopItem,
 } from './shop-catalog.js';
 
 const lockFor = (key: string) => createHash('sha256').update(key).digest().readBigInt64BE();
@@ -46,16 +47,14 @@ export class ShopService {
       select: { dailyRecordTarget: true },
     });
     if (!profile) throw new ForbiddenException('프로필을 먼저 만들어 주세요.');
-    const { days } = await this.records.overview(userId);
-    const since = days.reduce((first, day) => (day.date < first ? day.date : first), days[0]?.date);
+    const { days, from } = await this.records.overview(userId);
     const [purchases, metrics, gifts] = await Promise.all([
       db.shopPurchase.findMany({ where: { userId }, select: { itemId: true, price: true } }),
-      since
-        ? db.dailyAppMetric.findMany({
-            where: { userId, recordDate: { gte: dateOf(since) } },
-            select: { recordDate: true, steps: true },
-          })
-        : [],
+      // Steps count over the same span as records, even before the first hand-entered record.
+      db.dailyAppMetric.findMany({
+        where: { userId, recordDate: { gte: dateOf(from) } },
+        select: { recordDate: true, steps: true },
+      }),
       db.coinGift.aggregate({
         where: { receiverId: userId, claimedAt: { not: null } },
         _sum: { coins: true },
@@ -169,7 +168,7 @@ export class ShopService {
   }
 
   async purchase(userId: string, itemId: string) {
-    const item = SHOP_CATALOG[itemId];
+    const item = shopItem(itemId);
     if (!item) throw new NotFoundException('없는 상품이에요.');
     // One purchase at a time per user, so two taps cannot spend the same coins twice.
     const lock = lockFor(`shop:${userId}`);
@@ -177,9 +176,7 @@ export class ShopService {
       await this.prisma.client.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(${lock}::bigint)::text`;
         const wallet = await this.wallet(userId, tx);
-        const owned = new Set(wallet.owned);
-        const gives = [itemId, ...(item.includes ?? [])];
-        if (gives.every((id) => owned.has(id)))
+        if (alreadyOwned(itemId, new Set(wallet.owned)))
           throw new ConflictException('이미 가진 상품이에요.');
         if (wallet.balance < item.price) throw new BadRequestException('코인이 부족해요.');
         await tx.shopPurchase.create({ data: { userId, itemId, price: item.price } });
