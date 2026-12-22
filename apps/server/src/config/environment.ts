@@ -21,6 +21,14 @@ class Environment {
   @IsString()
   NEIS_API_KEY?: string;
 
+  @IsOptional()
+  @IsString()
+  GEMINI_API_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  GEMINI_MODEL?: string;
+
   @IsString()
   GOOGLE_CLIENT_ID: string = '';
 

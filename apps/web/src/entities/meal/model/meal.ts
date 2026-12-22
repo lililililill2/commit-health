@@ -59,7 +59,6 @@ export interface SchoolMenu {
 
 export interface HistoryFood {
   name: string;
-  foodId: string | null;
   count: number;
 }
 

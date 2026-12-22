@@ -19,7 +19,6 @@ export type DraftSlot = {
   skipped: boolean;
   school?: SchoolRef & { menu: string[]; mealKcal: number | null };
   previous?: { id: string; revision: number };
-  catalogVersion?: string;
   manualName?: string;
   manualKcal?: string;
 };
@@ -126,22 +125,27 @@ export function canSaveSlot(slot: DraftSlot) {
   return !pendingInput(slot) && slot.items.every((item) => !Number.isNaN(readKcal(item.kcal)));
 }
 
+/** Meals to send: ones answered now, and saved ones (sent empty they are cleared). */
+export function savedKinds(slots: Record<MealKind, DraftSlot>): MealKind[] {
+  return ([...mainMealKinds, 'SNACK'] as const).filter(
+    (kind) => hasMeal(slots[kind]) || Boolean(slots[kind].previous),
+  );
+}
+
 export function dayInput(
   date: string,
   draft: DayDraft,
   slots: Record<MealKind, DraftSlot>,
 ): MealDayInput {
-  const kinds: MealKind[] = [...mainMealKinds];
-  if (hasMeal(slots.SNACK) || slots.SNACK.previous) kinds.push('SNACK');
+  const kinds = savedKinds(slots);
   return {
     date,
     requestId: draft.requestId,
     meals: kinds.map((kind) => {
-      const { school, items, previous, catalogVersion, skipped } = slots[kind];
+      const { school, items, previous, skipped } = slots[kind];
       return {
         kind,
         previous,
-        catalogVersion,
         skipped,
         school: school && {
           officeCode: school.officeCode,
