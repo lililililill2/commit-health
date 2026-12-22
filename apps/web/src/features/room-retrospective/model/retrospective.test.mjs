@@ -19,7 +19,7 @@ test('the first question says when looking back opens', () => {
 test('a locked period says how many more days open it', () => {
   assert.equal(
     lockedLine({ period: 'week', open: false, recorded: 2, need: 4 }),
-    '최근 7일 중 4일 이상 기록하면 열려요. 지금 2일 모였으니, 2일만 더 모아 봐요!',
+    '회고는 그 기간의 절반 이상 기록해야 열려요. 기록이 너무 적으면 제대로 돌아볼 수 없거든요. 7일 중 4일이 필요한데 지금 2일 모였어요. 2일만 더 모아 봐요!',
   );
   assert.match(lockedLine({ period: 'day', open: false, recorded: 0, need: 1 }), /내일/);
 });

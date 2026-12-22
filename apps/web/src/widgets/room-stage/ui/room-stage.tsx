@@ -11,7 +11,11 @@ import { useTodayMealProgress } from '@/entities/meal';
 import type { Profile } from '@/entities/profile';
 import { useTodaySleep } from '@/entities/sleep';
 import { MeditationOverlay, useMeditation } from '@/features/record-activity';
-import { RetrospectiveDialogue, useRetrospectiveStatus } from '@/features/room-retrospective';
+import {
+  LOCK_RULE,
+  RetrospectiveDialogue,
+  useRetrospectiveStatus,
+} from '@/features/room-retrospective';
 import {
   hasSeenTutorial,
   markTutorialSeen,
@@ -221,8 +225,8 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
               ? {
                   title: '회고가 아직 잠겨 있어요',
                   text: retroStatus.data?.firstDay
-                    ? '오늘 기록을 남기면 내일 열려요'
-                    : '어제 기록이 없어서 돌아볼 게 없어요 · 오늘 기록하면 내일 열려요',
+                    ? `${LOCK_RULE} 오늘 기록을 남기면 내일 열려요.`
+                    : `${LOCK_RULE} 어제 기록이 없어서, 오늘 기록하면 내일 열려요.`,
                 }
               : { title: '기록 돌아보기', text: '눌러서 지난 기록 이야기 듣기' }
           }

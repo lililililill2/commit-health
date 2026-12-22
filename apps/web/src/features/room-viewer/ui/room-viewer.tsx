@@ -389,7 +389,7 @@ export function RoomViewer({
         ref={tooltip}
         role="tooltip"
         className={cn(
-          'pointer-events-none absolute top-0 left-0 rounded-xl bg-[#1b2a31] px-3 py-2 text-white shadow-lg transition-opacity duration-150',
+          'pointer-events-none absolute top-0 left-0 max-w-64 rounded-xl bg-[#1b2a31] px-3 py-2 text-white shadow-lg transition-opacity duration-150',
           hovered || (characterHovered && characterHint) ? 'opacity-100' : 'opacity-0',
         )}
       >

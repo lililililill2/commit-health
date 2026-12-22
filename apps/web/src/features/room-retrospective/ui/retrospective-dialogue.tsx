@@ -5,7 +5,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AvatarPortrait, type Avatar } from '@/entities/profile';
 import { cn, useTypewriter } from '@/shared/lib';
 
-import { askLine, lockedLine, RETRO_PERIODS, type RetroPeriod } from '../model/retrospective';
+import {
+  askLine,
+  LOCK_RULE,
+  lockedLine,
+  RETRO_PERIODS,
+  type RetroPeriod,
+} from '../model/retrospective';
 import {
   useRetrospective,
   useRetrospectiveReward,
@@ -249,6 +255,9 @@ export function RetrospectiveDialogue({
                 />
               ))}
             </ol>
+          ) : period === null && status?.periods.some((item) => !item.open) ? (
+            // Seen without hovering: why some periods are locked.
+            <p className="text-xs font-medium text-[#7a8b94]">{LOCK_RULE}</p>
           ) : (
             <span />
           )}
