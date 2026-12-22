@@ -71,6 +71,8 @@ interface Wall {
 }
 
 const AVATAR_SCALE = 3.2;
+/** Space between the top of the character's head and its name tag (world units). */
+const TAG_GAP = 0.35;
 const AVATAR_POSITION = new Vector3(0.6, 0, 1.6);
 const TARGET = new Vector3(...ROOM_CAMERA.target);
 /** Walking speed in room units per second. */
@@ -531,7 +533,8 @@ export function createRoomRuntime() {
         const visible = Boolean(headBone) && !browsing && focused === null && !seated;
         if (headBone) {
           headBone.getWorldPosition(head);
-          head.y += headTop;
+          // A little above the hair, so the tag does not sit on the head.
+          head.y += headTop + TAG_GAP;
           screen.copy(head).project(camera);
           characterLabel.style.transform = `translate(${((screen.x + 1) / 2) * width}px, ${((1 - screen.y) / 2) * height}px) translate(-50%, -100%)`;
         }

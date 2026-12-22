@@ -165,8 +165,10 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
   const tutorialStep = Math.min(movedStep ?? savedStep, lines.length - 1);
   const step = tutorialActive ? lines[tutorialStep] : undefined;
   const canTalk = !tutorialActive && !panel && !shop && !meditating;
+  // Locked until some period has enough records: hovering explains why, pressing does nothing.
+  const retroLocked = Boolean(retroStatus.data) && !retroOpen;
   const startTalk = () => {
-    if (!canTalk) return;
+    if (!canTalk || retroLocked) return;
     setTalking(true);
   };
   const nextStep = () => {
@@ -209,15 +211,21 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           onCharacterSelect={startTalk}
           characterTag={
             canTalk && !talking && wallet.data && retroStatus.data
-              ? wallet.data.today.retrospective || retroOpen
+              ? wallet.data.today.retrospective || !retroLocked
                 ? { title: '회고', done: wallet.data.today.retrospective }
-                : { title: '회고 · 내일 열려요', done: false, locked: true }
+                : { title: '회고 · 잠김', done: false, locked: true }
               : null
           }
-          characterHint={{
-            title: '기록 돌아보기',
-            text: retroOpen ? '눌러서 지난 기록 이야기 듣기' : '기록이 쌓이면 열려요 · 눌러서 보기',
-          }}
+          characterHint={
+            retroLocked
+              ? {
+                  title: '회고가 아직 잠겨 있어요',
+                  text: retroStatus.data?.firstDay
+                    ? '오늘 기록을 남기면 내일 열려요'
+                    : '어제 기록이 없어서 돌아볼 게 없어요 · 오늘 기록하면 내일 열려요',
+                }
+              : { title: '기록 돌아보기', text: '눌러서 지난 기록 이야기 듣기' }
+          }
           onRotate={(radians) => {
             // A real drag, not a click: the room has to turn a fair way before moving on.
             if (step?.waitFor !== 'rotate') return;

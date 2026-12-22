@@ -17,7 +17,7 @@ const FAILED = '지금은 기록을 불러오지 못했어요. 잠시 뒤에 다
 const primaryClass =
   'flex cursor-pointer items-center gap-1 rounded-xl bg-[#397ea9] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#2f6c92] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]';
 const lockedClass =
-  'flex cursor-pointer flex-col items-start rounded-xl bg-[#f1f4f5] px-4 py-2 text-sm leading-tight font-bold text-[#8a99a2] transition-colors hover:bg-[#e8eef0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]';
+  'flex cursor-default flex-col items-start rounded-xl bg-[#f1f4f5] px-4 py-2 text-sm leading-tight font-bold text-[#8a99a2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]';
 const secondaryClass =
   'cursor-pointer rounded-xl bg-[#eef6f9] px-4 py-2 text-sm font-bold text-[#397ea9] transition-colors hover:bg-[#e1eff5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]';
 
@@ -37,18 +37,14 @@ export function RetrospectiveDialogue({
   onClose: () => void;
 }) {
   const [period, setPeriod] = useState<RetroPeriod | null>(null);
-  // A period pressed before it opened: the character says what opens it instead.
-  const [locked, setLocked] = useState<RetroPeriod | null>(null);
   const [index, setIndex] = useState(0);
   const status = useRetrospectiveStatus(userId).data;
   const retro = useRetrospective(userId, period);
   const lines = retro.data?.lines ?? [];
   const statusOf = (key: RetroPeriod) => status?.periods.find((item) => item.period === key);
-  const lockedStatus = locked ? statusOf(locked) : undefined;
 
-  const text = lockedStatus
-    ? lockedLine(lockedStatus)
-    : period === null
+  const text =
+    period === null
       ? askLine(status)
       : retro.isError
         ? FAILED
@@ -73,10 +69,7 @@ export function RetrospectiveDialogue({
   }, [finished, complete, period, claim]);
 
   const choose = (next: RetroPeriod | null) => {
-    // Until the status arrives every period may be tried; the server answers kindly anyway.
-    const closed = next !== null && statusOf(next)?.open === false;
-    setLocked(closed ? next : null);
-    setPeriod(closed ? null : next);
+    setPeriod(next);
     setIndex(0);
   };
   const advance = () => {
@@ -93,49 +86,48 @@ export function RetrospectiveDialogue({
   }, [onClose]);
 
   let actions: ReactNode = null;
-  if (locked) {
-    actions = (
-      <>
-        <button type="button" onClick={() => choose(null)} className={secondaryClass}>
-          다른 기간 보기
-        </button>
-        <button type="button" onClick={onClose} className={primaryClass}>
-          닫기
-        </button>
-      </>
-    );
-  } else if (period === null) {
+  if (period === null) {
     actions = (
       <>
         {RETRO_PERIODS.map((item) => {
           const state = statusOf(item.period);
           return state && !state.open ? (
-            <button
-              key={item.period}
-              type="button"
-              onClick={() => choose(item.period)}
-              className={lockedClass}
-            >
-              <span className="flex items-center gap-1">
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  aria-hidden="true"
-                >
-                  <rect x="5" y="11" width="14" height="10" rx="2" />
-                  <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-                </svg>
-                {item.label}
+            // Locked: not pressable; hovering or focusing says what opens it.
+            <span key={item.period} className="group relative">
+              <button
+                type="button"
+                aria-disabled="true"
+                aria-describedby={`retro-lock-${item.period}`}
+                className={lockedClass}
+              >
+                <span className="flex items-center gap-1">
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="5" y="11" width="14" height="10" rx="2" />
+                    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                  </svg>
+                  {item.label}
+                </span>
+                <span className="text-[11px] font-medium">
+                  {state.recorded}/{state.need}일 모였어요
+                </span>
+              </button>
+              <span
+                id={`retro-lock-${item.period}`}
+                role="tooltip"
+                className="pointer-events-none absolute right-0 bottom-full mb-2 w-60 rounded-xl bg-[#1b2a31] px-3 py-2 text-xs leading-relaxed font-medium text-white opacity-0 shadow-lg transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100"
+              >
+                {lockedLine(state)}
               </span>
-              <span className="text-[11px] font-medium">
-                {state.recorded}/{state.need}일 모였어요
-              </span>
-            </button>
+            </span>
           ) : (
             <button
               key={item.period}

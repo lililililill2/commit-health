@@ -261,7 +261,7 @@ export function RoomViewer({
     <div
       className={cn(
         'relative size-full',
-        (hovered && onSelect) || (characterHovered && onCharacterSelect)
+        (hovered && onSelect) || (characterHovered && onCharacterSelect && !characterTag?.locked)
           ? 'cursor-pointer'
           : 'cursor-grab active:cursor-grabbing',
       )}
