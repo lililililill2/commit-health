@@ -141,7 +141,8 @@ export class RetrospectiveService {
       try {
         const lines = parseLines(
           await generateText(this.config, prompt(facts), {
-            timeoutMs: 15_000,
+            // A month of facts makes a long answer; it can take over 15 seconds.
+            timeoutMs: 25_000,
             temperature: 0.7,
           }),
           facts,
