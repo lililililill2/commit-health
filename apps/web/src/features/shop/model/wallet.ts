@@ -1,0 +1,78 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
+import { useEffect } from 'react';
+
+import { csrfHeaders, useSession } from '@/entities/session';
+import { apiClient, onSaved } from '@/shared/api';
+
+export interface Wallet {
+  balance: number;
+  earned: number;
+  spent: number;
+  today: {
+    records: number;
+    target: number;
+    coins: number;
+    bonus: boolean;
+    steps: number;
+    stepCoins: number;
+  };
+  rule: {
+    perRecord: number;
+    goalBonus: number;
+    steps: readonly { steps: number; coins: number }[];
+    gift: number;
+  };
+  /** Item ids owned, packages already opened into their contents. */
+  owned: string[];
+}
+
+export const walletKey = (userId: string | undefined) => ['shop', 'wallet', userId] as const;
+
+/** Coins earned from records minus purchases; the server works it out from the records. */
+export function useWallet() {
+  const userId = useSession().data?.user.id;
+  const queryClient = useQueryClient();
+  // Any save in the room (a record, a meal, a finished session) can earn coins, so recount
+  // right after one succeeds instead of waiting for the next poll.
+  useEffect(
+    () => onSaved(() => void queryClient.invalidateQueries({ queryKey: walletKey(userId) })),
+    [queryClient, userId],
+  );
+  return useQuery({
+    queryKey: walletKey(userId),
+    enabled: Boolean(userId),
+    staleTime: 0,
+    // Records saved elsewhere in the room add coins; this keeps the count fresh.
+    refetchInterval: 30_000,
+    queryFn: async ({ signal }) => (await apiClient.get<Wallet>('shop/wallet', { signal })).data,
+  });
+}
+
+export function usePurchase() {
+  const userId = useSession().data?.user.id;
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (itemId: string) =>
+      (
+        await apiClient.post<Wallet>(
+          'shop/purchases',
+          { itemId },
+          { headers: await csrfHeaders(userId) },
+        )
+      ).data,
+    onSuccess: (wallet) => queryClient.setQueryData(walletKey(userId), wallet),
+    onError: () => queryClient.invalidateQueries({ queryKey: walletKey(userId) }),
+  });
+}
+
+/** The server's reason for a refused purchase, or a general one. */
+export function purchaseError(error: unknown) {
+  if (isAxiosError(error) && [400, 404, 409].includes(error.response?.status ?? 0)) {
+    const message: unknown = error.response?.data?.message;
+    if (typeof message === 'string') return message;
+  }
+  return '구매하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+}

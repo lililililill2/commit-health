@@ -397,10 +397,12 @@ function recolorBody(geometry: BufferGeometry, avatar: Partial<Avatar>) {
   geometry.attributes.uv.needsUpdate = true;
 }
 
+export type AvatarClip = 'idle' | 'walk' | 'sit';
+
 export interface AvatarInstance {
   object: Group;
-  /** Plays a looping clip such as `idle` or `walk`. */
-  play: (clip: 'idle' | 'walk') => void;
+  /** Plays a looping clip such as `idle`, `walk` or `sit`. */
+  play: (clip: AvatarClip) => void;
   update: (deltaSeconds: number) => void;
   dispose: () => void;
 }
@@ -437,7 +439,7 @@ export function createAvatar(assets: AvatarAssets, avatar: Avatar): AvatarInstan
   const arms = ['arm-left', 'arm-right'].map((name) => findPart(root, name)).filter(Boolean);
   const mixer = new AnimationMixer(root);
   let action: AnimationAction | undefined;
-  const play = (name: 'idle' | 'walk') => {
+  const play = (name: AvatarClip) => {
     const clip = model.animations.find((animation) => animation.name === name);
     if (!clip) return;
     const next = mixer.clipAction(clip);

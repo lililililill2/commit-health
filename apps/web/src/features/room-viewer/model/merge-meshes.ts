@@ -41,17 +41,22 @@ export function mergeMeshes(room: Object3D) {
   if (room.userData.merged) return;
   room.userData.merged = true;
   room.updateMatrixWorld(true);
-  const groups = new Map<string, { owner: Object3D; material: Material; meshes: Mesh[] }>();
+  const groups = new Map<
+    string,
+    { owner: Object3D; layer: string | undefined; material: Material; meshes: Mesh[] }
+  >();
   room.traverse((object) => {
     const mesh = object as Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
     const owner = ownerOf(mesh, room);
-    const key = `${owner.uuid}|${materialKey(mesh.material as MeshStandardMaterial, mesh.geometry)}`;
-    const group = groups.get(key) ?? { owner, material: mesh.material, meshes: [] };
+    // Meshes tagged with different layers (furniture, floor) stay apart so they can fade apart.
+    const layer = mesh.userData.layer as string | undefined;
+    const key = `${owner.uuid}|${layer ?? ''}|${materialKey(mesh.material as MeshStandardMaterial, mesh.geometry)}`;
+    const group = groups.get(key) ?? { owner, layer, material: mesh.material, meshes: [] };
     group.meshes.push(mesh);
     groups.set(key, group);
   });
-  for (const { owner, material, meshes } of groups.values()) {
+  for (const { owner, layer, material, meshes } of groups.values()) {
     if (meshes.length < 2) continue;
     const toOwner = new Matrix4().copy(owner.matrixWorld).invert();
     const indexed = meshes.every((mesh) => mesh.geometry.index);
@@ -70,6 +75,8 @@ export function mergeMeshes(room: Object3D) {
       for (const child of [...mesh.children]) mesh.parent?.attach(child);
       mesh.removeFromParent();
     }
-    owner.add(new Mesh(merged, material));
+    const combined = new Mesh(merged, material);
+    if (layer) combined.userData.layer = layer;
+    owner.add(combined);
   }
 }

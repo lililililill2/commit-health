@@ -11,6 +11,7 @@ export {
 export type { Avatar, AvatarPart, PaletteCell } from './model/avatar-options';
 export { createAvatar, loadAvatarAssets } from './model/avatar-builder';
 export type { AvatarAssets, AvatarInstance } from './model/avatar-builder';
+export { avatarFace } from './model/avatar-face';
 export { renderAvatarThumbnails } from './model/avatar-thumbnails';
 export type { AvatarThumbnails } from './model/avatar-thumbnails';
 export {
@@ -31,6 +32,7 @@ export {
   stepGoal,
 } from './model/profile-goals';
 export type { GoalField } from './model/profile-goals';
+export { AvatarFace } from './ui/avatar-face';
 export { AvatarPortrait } from './ui/avatar-portrait';
 export { AvatarPreview } from './ui/avatar-preview';
 export { CharacterEditor } from './ui/character-editor';

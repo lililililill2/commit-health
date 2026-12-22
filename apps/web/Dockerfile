@@ -21,8 +21,6 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --filter @commit-health/web
 
 COPY apps/web apps/web
-# The web build copies the meal catalog from the server sources (scripts/prepare-foods.mjs).
-COPY apps/server/src/modules/meals/foods-final.json apps/server/src/modules/meals/serving-references.json apps/server/src/modules/meals/
 
 ARG NEXT_PUBLIC_API_BASE_URL
 ARG NEXT_PUBLIC_STRETCH_POSE_MODEL_URL

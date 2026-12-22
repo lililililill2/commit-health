@@ -7,7 +7,12 @@ import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { useAppDevice, useTodayAppMetrics } from '@/entities/app-device';
 import { formatSleepGoal, type Profile } from '@/entities/profile';
 import { formatSleepDuration } from '@/entities/sleep';
-import { ConditionForm, MeditationPanel, StretchingPanel } from '@/features/record-activity';
+import {
+  ConditionForm,
+  MeditationPanel,
+  StretchingPanel,
+  type Meditation,
+} from '@/features/record-activity';
 import { CaffeineRecordForm } from '@/features/record-caffeine';
 import { MealPanel } from '@/features/record-meal';
 import { SleepRecordForm } from '@/features/record-sleep';
@@ -140,10 +145,14 @@ function PanelBody({
   recordKey,
   userId,
   profile,
+  meditation,
+  onStartMeditation,
 }: {
   recordKey: RoomItemKey;
   userId: string;
   profile: Profile;
+  meditation: Meditation;
+  onStartMeditation: () => void;
 }): ReactNode {
   switch (recordKey) {
     case 'sleep':
@@ -188,7 +197,16 @@ function PanelBody({
     case 'stretch':
       return <StretchingPanel />;
     case 'meditate':
-      return <MeditationPanel />;
+      return (
+        <div className="space-y-4">
+          <MeditationPanel meditation={meditation} onStart={onStartMeditation} />
+          <RecentWeek
+            userId={userId}
+            kind="meditation"
+            format={(value) => `${Math.round(value)}회`}
+          />
+        </div>
+      );
     case 'steps':
       return <StepsSummary userId={userId} goal={profile.goals.stepsGoal} />;
   }
@@ -202,6 +220,8 @@ export function RecordPanel({
   closing,
   panelRef,
   onClose,
+  meditation,
+  onStartMeditation,
 }: {
   recordKey: RoomItemKey;
   userId: string;
@@ -211,6 +231,9 @@ export function RecordPanel({
   /** The stage slides the panel in step with the camera by setting its transform. */
   panelRef: RefObject<HTMLElement | null>;
   onClose: () => void;
+  /** The room's meditation, which keeps running after this panel closes. */
+  meditation: Meditation;
+  onStartMeditation: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   // preventScroll: focusing the off-screen panel would otherwise scroll the stage and show it at once.
@@ -259,7 +282,13 @@ export function RecordPanel({
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 sm:px-8 sm:pb-8">
-        <PanelBody recordKey={recordKey} userId={userId} profile={profile} />
+        <PanelBody
+          recordKey={recordKey}
+          userId={userId}
+          profile={profile}
+          meditation={meditation}
+          onStartMeditation={onStartMeditation}
+        />
       </div>
     </aside>
   );

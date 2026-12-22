@@ -13,6 +13,8 @@ import { MobileAppModule } from './modules/mobile-app/mobile-app.module.js';
 import { DesktopAppModule } from './modules/desktop-app/desktop-app.module.js';
 import { ProfileModule } from './modules/profile/profile.module.js';
 import { RecordsModule } from './modules/records/records.module.js';
+import { FriendsModule } from './modules/friends/friends.module.js';
+import { ShopModule } from './modules/shop/shop.module.js';
 
 @Module({
   imports: [
@@ -28,6 +30,8 @@ import { RecordsModule } from './modules/records/records.module.js';
     DesktopAppModule,
     ProfileModule,
     RecordsModule,
+    FriendsModule,
+    ShopModule,
   ],
 })
 export class AppModule {}

@@ -10,6 +10,7 @@ import { useTodayCaffeine } from '@/entities/caffeine';
 import { useTodayMealProgress } from '@/entities/meal';
 import type { Profile } from '@/entities/profile';
 import { useTodaySleep } from '@/entities/sleep';
+import { MeditationOverlay, useMeditation } from '@/features/record-activity';
 import {
   hasSeenTutorial,
   markTutorialSeen,
@@ -24,13 +25,22 @@ import {
   RoomViewer,
   type RoomItemKey,
   type RoomItemStatus,
+  type RoomLayer,
 } from '@/features/room-viewer';
+import {
+  CoinChip,
+  GiftInbox,
+  ShopPanel,
+  useShopSelection,
+  type PreviewLayer,
+} from '@/features/shop';
+import { cn } from '@/shared/lib';
 
 import { RecordPanel } from './record-panel';
 
 const MENU = [
   { href: '/records', label: '마이페이지', icon: '/room/menu-user.svg' },
-  { href: '/achievements', label: '업적', icon: '/room/menu-star.svg' },
+  { href: '/friends', label: '친구', icon: '/room/menu-friends.svg' },
   { href: '/settings', label: '설정', icon: '/room/menu-cog.svg' },
 ];
 
@@ -65,6 +75,20 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
     [],
   );
   const panelRef = useRef<HTMLElement>(null);
+  const [shop, setShop] = useState<{ closing: boolean } | null>(null);
+  const closeShop = useCallback(() => setShop((current) => current && { closing: true }), []);
+  const removeShop = useCallback(() => setShop(null), []);
+  const shopping = useShopSelection();
+  // While the shop is open the room moves aside and becomes its preview.
+  const browsing = shop !== null && !shop.closing;
+  const showcase = browsing
+    ? {
+        clear: shopping.clear.filter(
+          (layer: PreviewLayer): layer is RoomLayer => layer !== 'background',
+        ),
+        closeUp: shopping.tab === 'cosmetic',
+      }
+    : null;
   // The camera's focus timeline also slides the panel, so both move as one.
   const slidePanel = useCallback((amount: number) => {
     const element = panelRef.current;
@@ -72,6 +96,10 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
     if (amount <= 0) setPanel((current) => (current?.closing ? null : current));
   }, []);
   const openRecord = panel && !panel.closing ? panel.key : null;
+  // Started from the cushion's panel; the panel closes and the character meditates in the room.
+  const meditation = useMeditation();
+  const meditating = meditation.state.phase !== 'idle';
+  const sitting = meditation.state.phase === 'starting' || meditation.state.phase === 'active';
   // First visit: the user's character explains the room. Stored per browser, so the
   // server never sees it; `?tutorial` shows it again (handy for demos).
   const seen = useSyncExternalStore(
@@ -141,12 +169,28 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       <h1 id="room-heading" className="sr-only">
         {profile.nickname}님의 방
       </h1>
-      <div className="absolute inset-0">
+      <div
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-0 bg-white transition-opacity duration-300 motion-reduce:transition-none',
+          browsing && !shopping.clear.includes('background') ? 'opacity-60' : 'opacity-0',
+        )}
+      />
+      <div
+        className={cn(
+          'absolute inset-0 transition-[translate] duration-500 ease-[cubic-bezier(0.33,1,0.68,1)] motion-reduce:transition-none',
+          // Centres the room in what the shop leaves free: above it on phones, left of it otherwise.
+          browsing &&
+            '-translate-y-[28dvh] sm:translate-y-0 sm:-translate-x-[calc((min(520px,100vw_-_3rem)_+_1.5rem)/2)]',
+        )}
+      >
         <RoomViewer
-          focused={openRecord ?? step?.focus ?? null}
+          focused={meditating ? 'meditate' : (openRecord ?? step?.focus ?? null)}
+          sitting={sitting}
           onFocusAmount={slidePanel}
           statuses={statuses}
           avatar={profile.avatar}
+          showcase={showcase}
           onRotate={(radians) => {
             // A real drag, not a click: the room has to turn a fair way before moving on.
             if (step?.waitFor !== 'rotate') return;
@@ -154,6 +198,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
             if (turned.current >= ROTATE_GOAL) nextStep();
           }}
           onSelect={(key) => {
+            if (meditating) return;
             // Until the character asks for it, objects stay shut: opening one while the camera
             // is held on another object would leave the panel unable to close.
             if (step && step.waitFor !== 'select') return;
@@ -165,19 +210,22 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       </div>
 
       <div className="pointer-events-none absolute top-5 left-5 flex flex-col items-start gap-4 sm:top-7 sm:left-8 sm:gap-5">
-        <Link
-          href="/records"
-          className={`${chipClass} pointer-events-auto flex items-center gap-3 rounded-full py-2.5 pr-4.5 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
-        >
-          <span aria-hidden="true" className="size-11 rounded-full bg-[#d4e8ed]" />
-          <span className="text-[15px] font-bold">{profile.nickname}</span>
-          <span className="flex gap-1 border-l border-[#e3ebed] pl-3 text-[13px]">
-            <span className="text-[#55656f]">오늘</span>
-            <span className="font-bold text-[#1f2e3b]">
-              {doneToday} / {profile.goals.dailyRecordTarget}
+        <div className="flex items-center gap-3">
+          <Link
+            href="/records"
+            className={`${chipClass} pointer-events-auto flex items-center gap-3 rounded-full py-2.5 pr-4.5 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
+          >
+            <span aria-hidden="true" className="size-11 rounded-full bg-[#d4e8ed]" />
+            <span className="text-[15px] font-bold">{profile.nickname}</span>
+            <span className="flex gap-1 border-l border-[#e3ebed] pl-3 text-[13px]">
+              <span className="text-[#55656f]">오늘</span>
+              <span className="font-bold text-[#1f2e3b]">
+                {doneToday} / {profile.goals.dailyRecordTarget}
+              </span>
             </span>
-          </span>
-        </Link>
+          </Link>
+          <CoinChip className="pointer-events-auto" />
+        </div>
         <nav aria-label="메뉴" className="pointer-events-auto">
           <ul className="flex flex-col items-start gap-1.5">
             {MENU.map((item) => (
@@ -195,19 +243,58 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         </nav>
       </div>
 
-      <p
-        hidden={panel !== null}
-        className={`${chipClass} pointer-events-none absolute top-8 right-8 hidden rounded-full sm:block px-4.5 py-3 text-sm font-medium`}
+      <div
+        hidden={panel !== null || shop !== null || meditating}
+        className="pointer-events-none absolute top-5 right-5 flex items-center gap-2 sm:top-8 sm:right-8"
       >
-        {today.format(new Date())}
-      </p>
+        <p className={`${chipClass} hidden rounded-full px-4.5 py-3 text-sm font-medium sm:block`}>
+          {today.format(new Date())}
+        </p>
+        <button
+          type="button"
+          aria-label="상점 열기"
+          aria-haspopup="dialog"
+          onClick={() => setShop({ closing: false })}
+          className={`${chipClass} pointer-events-auto grid size-11 cursor-pointer place-items-center rounded-full text-[#1f2e3b] transition-colors hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 4h2.2l2.1 10.2a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6.1" />
+            <circle cx="9.5" cy="19.5" r="1.3" />
+            <circle cx="17" cy="19.5" r="1.3" />
+          </svg>
+        </button>
+      </div>
+      <div
+        hidden={panel !== null || shop !== null || meditating}
+        className="absolute top-20 right-5 sm:top-24 sm:right-8"
+      >
+        <GiftInbox />
+      </div>
+      {shop && (
+        <ShopPanel
+          selection={shopping}
+          closing={shop.closing}
+          onClose={closeShop}
+          onClosed={removeShop}
+        />
+      )}
       <p
-        hidden={step !== undefined}
+        hidden={step !== undefined || shop !== null || meditating}
         className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center sm:bottom-12 text-[13px] text-[#55656f]"
       >
         드래그해서 방을 돌려 보세요 · 이름표가 붙은 물건을 누르면 기록해요
       </p>
-      {step && !panel && (
+      {step && !panel && !shop && !meditating && (
         <TutorialDialogue
           name={profile.nickname}
           avatar={profile.avatar}
@@ -226,8 +313,11 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           closing={panel.closing}
           panelRef={panelRef}
           onClose={closePanel}
+          meditation={meditation}
+          onStartMeditation={() => setPanel(null)}
         />
       )}
+      <MeditationOverlay meditation={meditation} />
     </main>
   );
 }
