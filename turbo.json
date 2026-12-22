@@ -12,11 +12,7 @@
     },
     "@commit-health/web#build": {
       "dependsOn": ["^build"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        ".env*",
-        "!next-env.d.ts"
-      ],
+      "inputs": ["$TURBO_DEFAULT$", ".env*", "!next-env.d.ts"],
       "env": ["NEXT_PUBLIC_*", "API_SERVER_ORIGIN", "NEXT_BUILD_OUTPUT"],
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"]
     },
