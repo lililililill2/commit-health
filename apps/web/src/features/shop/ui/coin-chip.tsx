@@ -32,10 +32,10 @@ function CoinIcon({ className }: { className?: string }) {
         strokeWidth="1.6"
       />
       <path
-        d="M25 19a4.3 4.3 0 1 0 0 6"
+        d="M25.5 18.5a5 5 0 1 0 0 7"
         fill="none"
         stroke="#ffffff"
-        strokeWidth="2.6"
+        strokeWidth="2.8"
         strokeLinecap="round"
       />
     </svg>
