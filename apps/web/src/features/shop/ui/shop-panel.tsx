@@ -96,7 +96,7 @@ export function ShopPanel({
           </p>
         </div>
         <div className="shrink-0 text-right" aria-live="polite">
-          <p className="rounded-full bg-[#fff4d6] px-3.5 py-1.5 text-sm font-bold text-[#8a5a00] tabular-nums">
+          <p className="rounded-full bg-[#e3f0f7] px-3.5 py-1.5 text-sm font-bold text-[#2f6c92] tabular-nums">
             {wallet.data ? `${price.format(wallet.data.balance)} 코인` : '코인 확인 중…'}
           </p>
           {wallet.data && (
