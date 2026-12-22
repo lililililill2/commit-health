@@ -109,11 +109,11 @@ export function CoinChip({ className }: { className?: string }) {
       <p className="flex items-center" aria-label={`보유 코인 ${full.format(balance)}`}>
         <CoinIcon
           key={burst?.id}
-          className="relative z-10 size-11 drop-shadow-[0_2px_3px_rgb(31_51_71/0.2)] transition-transform duration-500 ease-out motion-reduce:transition-none starting:scale-125"
+          className="relative z-10 size-9 drop-shadow-[0_2px_3px_rgb(31_51_71/0.2)] transition-transform duration-500 ease-out motion-reduce:transition-none starting:scale-125"
         />
         <span
           ref={number}
-          className="-ml-[22px] flex h-10 min-w-28 items-center rounded-r-full bg-[#2f6c92] pr-5 pl-8 text-base font-bold text-white tabular-nums shadow-[0_4px_8px_rgb(31_51_71/0.12)]"
+          className="-ml-[18px] flex h-8 items-center rounded-r-full bg-[#2f6c92] pr-3.5 pl-6 text-sm font-bold text-white tabular-nums shadow-[0_4px_8px_rgb(31_51_71/0.12)]"
         >
           {formatCoins(balance)}
         </span>
