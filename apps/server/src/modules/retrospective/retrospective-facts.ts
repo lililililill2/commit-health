@@ -2,9 +2,9 @@
  * What the room character says when looking back: plain facts worked out here from the records,
  * so the AI only rewords them and never invents a number.
  */
-export const PERIODS = ['day', 'week', 'month'] as const;
+export const PERIODS = ['day', 'week'] as const;
 export type Period = (typeof PERIODS)[number];
-export const PERIOD_DAYS: Record<Period, number> = { day: 1, week: 7, month: 30 };
+export const PERIOD_DAYS: Record<Period, number> = { day: 1, week: 7 };
 
 /** One Korean day of records; null means nothing was recorded for that kind. */
 export interface DayRecord {
@@ -82,7 +82,7 @@ export const recordedDay = (day: DayRecord) =>
   day.meditation > 0 ||
   day.steps !== null;
 
-/** Days with records a period needs before it opens: any for a day, half for a week or month. */
+/** Days with records a period needs before it opens: any for a day, half for a week. */
 export const neededDays = (period: Period) =>
   period === 'day' ? 1 : Math.ceil(PERIOD_DAYS[period] / 2);
 
@@ -158,7 +158,7 @@ export function buildFacts({
   const watch: Facts['watch'] = [];
   const links: string[] = [];
   const single = period === 'day';
-  const span = single ? '어제' : period === 'week' ? '지난 일주일' : '지난 한 달';
+  const span = single ? '어제' : '지난 일주일';
   const before = single ? '평소' : '그 전';
   const weeks = PERIOD_DAYS[period] / 7;
 

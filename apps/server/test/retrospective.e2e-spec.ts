@@ -207,13 +207,12 @@ describe('Retrospectives', () => {
         .set('Cookie', `commit_health_session=${sessionToken}`)
         .set('Origin', origin);
     const { body } = (await status().expect(200)) as { body: unknown };
-    // Only yesterday has records: the day opens, the week and month wait for more days.
+    // Only yesterday has records: the day opens, the week waits for more days.
     expect(body).toEqual({
       firstDay: false,
       periods: [
         { period: 'day', open: true, recorded: 1, need: 1 },
         { period: 'week', open: false, recorded: 1, need: 4 },
-        { period: 'month', open: false, recorded: 1, need: 15 },
       ],
     });
 
@@ -222,7 +221,7 @@ describe('Retrospectives', () => {
     db.caffeineRecord.findMany.mockResolvedValue([]);
     expect((await status().expect(200)).body).toMatchObject({
       firstDay: true,
-      periods: [{ period: 'day', open: false, recorded: 0, need: 1 }, {}, {}],
+      periods: [{ period: 'day', open: false, recorded: 0, need: 1 }, {}],
     });
   });
 

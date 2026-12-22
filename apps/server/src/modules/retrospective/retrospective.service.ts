@@ -21,8 +21,8 @@ import {
 
 /** A quiet site-wide cap on AI wording per Korean day; past it the plain lines are shown. */
 const SITE_AI_PER_DAY = 500;
-/** Enough days for a month and the month before it. */
-const LOADED_DAYS = 60;
+/** Enough days for the usual 30 before a day, and a week with the week before it. */
+const LOADED_DAYS = 40;
 const MAX_LINE = 90;
 
 const dateOf = (day: string) => new Date(`${day}T00:00:00.000Z`);
@@ -32,7 +32,6 @@ const numbers = (text: string) => text.replace(/(\d),(\d)/g, '$1$2').match(/\d+/
 const SPANS: Record<Period, string> = {
   day: '어제 하루',
   week: '지난 일주일',
-  month: '지난 한 달',
 };
 
 function prompt(facts: Facts) {
@@ -141,8 +140,7 @@ export class RetrospectiveService {
       try {
         const lines = parseLines(
           await generateText(this.config, prompt(facts), {
-            // A month of facts makes a long answer; it can take over 15 seconds.
-            timeoutMs: 25_000,
+            timeoutMs: 15_000,
             temperature: 0.7,
           }),
           facts,

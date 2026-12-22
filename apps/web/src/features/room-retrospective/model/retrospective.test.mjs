@@ -6,7 +6,6 @@ import { askLine } from './retrospective.ts';
 const periods = (open) => [
   { period: 'day', open: open.day ?? false, recorded: open.day ? 1 : 0, need: 1 },
   { period: 'week', open: false, recorded: 2, need: 4 },
-  { period: 'month', open: false, recorded: 2, need: 15 },
 ];
 
 test('the first question says when looking back opens', () => {
