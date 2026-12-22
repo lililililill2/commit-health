@@ -55,18 +55,33 @@ export interface Facts {
   /** Plain figures that are neither good nor bad, so the character has more to talk about. */
   notes: string[];
   watch: { kind: WatchKind; text: string }[];
-  links: string[];
+  links: Link[];
   suggestion: string;
+}
+
+export type LinkKind = 'sleep' | 'caffeine' | 'steps' | 'activity';
+
+/** A discovery: how one record went with another, and the two kinds of days behind it. */
+export interface Link {
+  kind: LinkKind;
+  text: string;
+  /** The two kinds of days compared, for the room's chart. */
+  labels: [string, string];
+  yes: number;
+  no: number;
+  unit: 'score' | 'minutes';
 }
 
 const LATE_HOUR = 15;
 /** Differences smaller than these are noise, not worth saying. */
 const SLEEP_GAP = 20;
 const CONDITION_GAP = 5;
-const LINK_SLEEP_GAP = 30;
-const LINK_CONDITION_GAP = 8;
-/** A link needs at least this many days on each side. */
+const LINK_SLEEP_GAP = 20;
+const LINK_CONDITION_GAP = 5;
+/** A link needs at least this many days on each side: within a week, and within the last month. */
 const LINK_MIN_DAYS = 3;
+const MONTH_LINK_MIN_DAYS = 5;
+const MAX_LINKS = 3;
 
 const mean = (values: number[]) =>
   values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
@@ -106,6 +121,7 @@ function compare(
   days: DayRecord[],
   side: (day: DayRecord) => boolean | null,
   value: (day: DayRecord) => number | null,
+  minDays = LINK_MIN_DAYS,
 ) {
   const yes: number[] = [];
   const no: number[] = [];
@@ -115,8 +131,112 @@ function compare(
     if (group === null || amount === null) continue;
     (group ? yes : no).push(amount);
   }
-  if (yes.length < LINK_MIN_DAYS || no.length < LINK_MIN_DAYS) return null;
-  return mean(yes)! - mean(no)!;
+  if (yes.length < minDays || no.length < minDays) return null;
+  return { yes: Math.round(mean(yes)!), no: Math.round(mean(no)!) };
+}
+
+const median = (values: number[]) =>
+  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const roundTo = (value: number, step: number) => Math.round(value / step) * step;
+/** The goal first, then the user's own middle value, so someone always over or under the goal still gets a split. */
+const cuts = (goal: number, values: number[], step: number) => {
+  const middle = values.length ? roundTo(median(values), step) : 0;
+  return middle > 0 && middle !== goal ? [goal, middle] : [goal];
+};
+
+/**
+ * How records went together over some days: more sleep or steps or stretching with a better
+ * condition, and late or heavy caffeine with a shorter sleep the next night. Only differences big
+ * enough to notice, in the direction that makes sense, are kept.
+ */
+function findLinks(
+  days: DayRecord[],
+  nextMorningSleep: Map<string, number>,
+  goals: Goals,
+  minDays: number,
+): (Link & { side: (day: DayRecord) => boolean | null })[] {
+  const found: (Link & { side: (day: DayRecord) => boolean | null })[] = [];
+
+  for (const cut of cuts(
+    goals.sleepGoalMinutes,
+    present(days.map((day) => day.sleepMinutes)),
+    30,
+  )) {
+    const side = (day: DayRecord) => (day.sleepMinutes === null ? null : day.sleepMinutes >= cut);
+    const result = compare(days, side, (day) => day.condition, minDays);
+    if (!result || result.yes - result.no < LINK_CONDITION_GAP) continue;
+    const atGoal = cut === goals.sleepGoalMinutes;
+    const more = atGoal ? '목표만큼 잔 날' : `${formatMinutes(cut)} 이상 잔 날`;
+    found.push({
+      kind: 'sleep',
+      text: `${more}은 덜 잔 날보다 컨디션이 평균 ${result.yes - result.no}점 높았어요.`,
+      labels: [more, '덜 잔 날'],
+      unit: 'score',
+      side,
+      ...result,
+    });
+    break;
+  }
+
+  const caffeineSides: [(day: DayRecord) => boolean | null, string, [string, string]][] = [
+    [
+      (day) =>
+        day.caffeineMg === null ? null : day.lateCaffeine || day.caffeineMg > goals.caffeineLimitMg,
+      '카페인을 늦게 또는 많이 마신 다음 날은 잠이',
+      ['늦게·많이 마신 다음 날', '그 밖의 날'],
+    ],
+    [
+      (day) => (day.caffeineMg === null ? null : day.caffeineMg > 0),
+      '카페인을 마신 다음 날은 안 마신 날보다 잠이',
+      ['마신 다음 날', '안 마신 다음 날'],
+    ],
+  ];
+  for (const [side, lead, labels] of caffeineSides) {
+    const result = compare(days, side, (day) => nextMorningSleep.get(day.date) ?? null, minDays);
+    if (!result || result.no - result.yes < LINK_SLEEP_GAP) continue;
+    found.push({
+      kind: 'caffeine',
+      text: `${lead} 평균 ${formatMinutes(result.no - result.yes)} 짧았어요.`,
+      labels,
+      unit: 'minutes',
+      side,
+      ...result,
+    });
+    break;
+  }
+
+  const stepValues = present(days.map((day) => day.steps));
+  for (const cut of cuts(goals.stepsGoal, stepValues, 1000)) {
+    const side = (day: DayRecord) => (day.steps === null ? null : day.steps >= cut);
+    const result = compare(days, side, (day) => day.condition, minDays);
+    if (!result || result.yes - result.no < LINK_CONDITION_GAP) continue;
+    const more =
+      cut === goals.stepsGoal
+        ? '걸음 목표를 채운 날'
+        : `${cut.toLocaleString('ko-KR')}보 이상 걸은 날`;
+    found.push({
+      kind: 'steps',
+      text: `${more}은 컨디션이 평균 ${result.yes - result.no}점 높았어요.`,
+      labels: [cut === goals.stepsGoal ? '걸음 목표 채운 날' : more, '덜 걸은 날'],
+      unit: 'score',
+      side,
+      ...result,
+    });
+    break;
+  }
+
+  const moved = (day: DayRecord) => (recordedDay(day) ? day.stretching + day.meditation > 0 : null);
+  const activity = compare(days, moved, (day) => day.condition, minDays);
+  if (activity && activity.yes - activity.no >= LINK_CONDITION_GAP)
+    found.push({
+      kind: 'activity',
+      text: `스트레칭이나 명상을 한 날은 컨디션이 평균 ${activity.yes - activity.no}점 높았어요.`,
+      labels: ['스트레칭·명상 한 날', '안 한 날'],
+      unit: 'score',
+      side: moved,
+      ...activity,
+    });
+  return found;
 }
 
 const SUGGESTIONS: Record<WatchKind, string> = {
@@ -156,7 +276,7 @@ export function buildFacts({
   const good: string[] = [];
   const notes: string[] = [];
   const watch: Facts['watch'] = [];
-  const links: string[] = [];
+  const links: Link[] = [];
   const single = period === 'day';
   const span = single ? '어제' : '지난 일주일';
   const before = single ? '평소' : '그 전';
@@ -299,33 +419,27 @@ export function buildFacts({
   else if (!single && mealDays < current.length / 2)
     watch.push({ kind: 'meals', text: `식사를 기록한 날이 ${mealDays}일이에요.` });
 
-  // Links between records, only with enough days on both sides.
-  if (!single) {
-    const sleepCondition = compare(
-      current,
-      (day) => (day.sleepMinutes === null ? null : day.sleepMinutes >= goals.sleepGoalMinutes),
-      (day) => day.condition,
-    );
-    if (sleepCondition !== null && sleepCondition >= LINK_CONDITION_GAP)
-      links.push(`목표만큼 잔 날은 컨디션이 평균 ${Math.round(sleepCondition)}점 높았어요.`);
-    const caffeineSleep = compare(
-      current,
-      (day) =>
-        day.caffeineMg === null ? null : day.lateCaffeine || day.caffeineMg > goals.caffeineLimitMg,
-      (day) => nextMorningSleep.get(day.date) ?? null,
-    );
-    if (caffeineSleep !== null && caffeineSleep <= -LINK_SLEEP_GAP)
-      links.push(
-        `카페인을 늦게 또는 많이 마신 다음 날은 잠이 평균 ${formatMinutes(-caffeineSleep)} 짧았어요.`,
-      );
-    const stepsCondition = compare(
-      current,
-      (day) => (day.steps === null ? null : day.steps >= goals.stepsGoal),
-      (day) => day.condition,
-    );
-    if (stepsCondition !== null && stepsCondition >= LINK_CONDITION_GAP)
-      links.push(`걸음 목표를 채운 날은 컨디션이 평균 ${Math.round(stepsCondition)}점 높았어요.`);
+  // Links between records: the week's own first, then the last month's for what the week
+  // cannot show (a single day never can). Only with enough days on both sides.
+  const strip = ({ kind, text, labels, yes, no, unit }: Link): Link => ({
+    kind,
+    text,
+    labels,
+    yes,
+    no,
+    unit,
+  });
+  if (!single)
+    for (const link of findLinks(current, nextMorningSleep, goals, LINK_MIN_DAYS))
+      links.push(strip(link));
+  const month = [...recent.filter((day) => day.date < from), ...current];
+  for (const link of findLinks(month, nextMorningSleep, goals, MONTH_LINK_MIN_DAYS)) {
+    if (links.some((item) => item.kind === link.kind)) continue;
+    // Yesterday fitting the pattern makes the discovery about the user's own day.
+    const again = single && link.side(current[0]) ? ' 어제도 그런 날이었어요.' : '';
+    links.push(strip({ ...link, text: `최근 한 달을 보면 ${link.text}${again}` }));
   }
+  links.splice(MAX_LINKS);
 
   const summary = single ? '어제 하루를 돌아볼게요.' : `${span} 중 ${recordedDays}일을 기록했어요.`;
   const need = neededDays(period);
@@ -354,7 +468,7 @@ export function templateLines(facts: Facts) {
     if (facts.good[0]) lines.push(facts.good[0]);
     if (facts.good[1]) lines.push(facts.good[1]);
     if (facts.watch[0]) lines.push(facts.watch[0].text);
-    if (facts.links[0]) lines.push(facts.links[0]);
+    if (facts.links[0]) lines.push(facts.links[0].text);
   }
   lines.push(facts.suggestion);
   return lines.slice(0, 6);

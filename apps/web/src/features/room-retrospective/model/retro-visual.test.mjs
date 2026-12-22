@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { compareDays, linkSides, visualFor } from './retro-visual.ts';
+import { linkFor, visualFor } from './retro-visual.ts';
 
 test('each line gets the chart of the topic it names first', () => {
   assert.equal(visualFor('평균 12시간 12분 자며 목표 12시간을 채웠어요.', 'summary'), 'sleep');
@@ -25,38 +25,23 @@ test('a discovery line shows the comparison it talks about', () => {
     'link-caffeine',
   );
   assert.equal(visualFor('걸음 목표를 채운 날은 컨디션이 13점 높았대요.', 'sleep'), 'link-steps');
-});
-
-const day = (fields) => ({
-  date: '2026-12-16',
-  sleepMinutes: null,
-  condition: null,
-  caffeineMg: null,
-  lateCaffeine: false,
-  meals: 0,
-  stretching: 0,
-  meditation: 0,
-  steps: null,
-  nextSleepMinutes: null,
-  ...fields,
-});
-
-test('discovery sides average only days that have both values', () => {
-  const days = [
-    day({ sleepMinutes: 480, condition: 80 }),
-    day({ sleepMinutes: 500, condition: 70 }),
-    day({ sleepMinutes: 360, condition: 50 }),
-    day({ sleepMinutes: 360 }),
-  ];
-  assert.deepEqual(
-    compareDays(
-      days,
-      (d) => d.sleepMinutes >= 420,
-      (d) => d.condition,
-    ),
-    { yes: 75, no: 50 },
+  assert.equal(
+    visualFor('스트레칭이나 명상을 한 날엔 컨디션이 더 좋았어요.', 'sleep'),
+    'link-activity',
   );
-  const chart = { days, goals: { sleepMinutes: 420, caffeineMg: 100, steps: 2000 }, usual: {} };
-  assert.deepEqual(linkSides('link-steps', chart)?.yes, null);
-  assert.equal(linkSides('sleep', chart), null);
+  assert.equal(visualFor('8,000보 이상 걸은 날은 컨디션도 올라갔어요.', 'sleep'), 'link-steps');
+});
+
+test('a discovery chart shows the sides the server worked out', () => {
+  const chart = {
+    days: [],
+    goals: { sleepMinutes: 420, caffeineMg: 200, steps: 6000 },
+    usual: { sleepMinutes: null, condition: null },
+    links: [{ kind: 'sleep', labels: ['목표만큼 잔 날', '덜 잔 날'], yes: 80, no: 50, unit: 'score' }],
+  };
+  assert.equal(linkFor('link-sleep', chart)?.yes, 80);
+  // No such discovery, or not a discovery at all: the card falls back to the record itself.
+  assert.equal(linkFor('link-steps', chart), null);
+  assert.equal(linkFor('sleep', chart), null);
+  assert.equal(linkFor('link-sleep', { ...chart, links: undefined }), null);
 });

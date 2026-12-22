@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib';
 
 import {
   formatMinutes,
-  linkSides,
+  linkFor,
   type RetroChart,
   type RetroChartDay,
   type VisualKind,
@@ -212,8 +212,8 @@ function content(kind: VisualKind, chart: RetroChart) {
   const sum = (pick: (day: RetroChartDay) => number) =>
     days.reduce((total, item) => total + pick(item), 0);
 
-  const link = linkSides(kind, chart);
-  if (link && link.yes !== null && link.no !== null) {
+  const link = linkFor(kind, chart);
+  if (link) {
     const format = link.unit === 'minutes' ? formatMinutes : (value: number) => `${value}점`;
     const gap = Math.abs(link.yes - link.no);
     return {

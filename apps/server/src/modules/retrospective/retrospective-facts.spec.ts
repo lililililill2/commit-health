@@ -106,10 +106,13 @@ describe('retrospective facts', () => {
       goals,
     });
     expect(facts.summary).toBe('지난 일주일 중 7일을 기록했어요.');
-    expect(facts.links).toEqual([
-      '목표만큼 잔 날은 컨디션이 평균 30점 높았어요.',
+    expect(facts.links.map((link) => link.text)).toEqual([
+      '목표만큼 잔 날은 덜 잔 날보다 컨디션이 평균 30점 높았어요.',
       '카페인을 늦게 또는 많이 마신 다음 날은 잠이 평균 2시간 짧았어요.',
     ]);
+    // The chart draws the same two sides the line talks about.
+    expect(facts.links[0]).toMatchObject({ kind: 'sleep', yes: 80, no: 50, unit: 'score' });
+    expect(facts.links[1]).toMatchObject({ kind: 'caffeine', yes: 330, no: 450, unit: 'minutes' });
     expect(facts.watch.map((item) => item.kind)).toEqual([
       'sleep-short',
       'late-caffeine',
@@ -129,6 +132,47 @@ describe('retrospective facts', () => {
     // Two nights are too few to praise or blame an average.
     expect(fewDays.good.join(' ')).not.toContain('평균');
     expect(fewDays.watch.some((item) => item.text.includes('평균'))).toBe(false);
+  });
+
+  it('looks over the last month for links a day or a week cannot show', () => {
+    // A month where stretching days and days of 8,000+ steps felt better; goals are never met.
+    const month = days(30, 1, (index) =>
+      index % 2
+        ? { condition: 50, steps: 3000, meals: 2 }
+        : { condition: 75, steps: 8000, stretching: 1, meals: 2 },
+    );
+    const yesterday = month.at(-1)!;
+    const facts = buildFacts({
+      period: 'day',
+      current: [yesterday],
+      previous: [],
+      recent: month.slice(0, -1),
+      nextMorningSleep: new Map(),
+      goals: { ...goals, stepsGoal: 20000 },
+    });
+    expect(facts.links.map((link) => link.text)).toEqual([
+      '최근 한 달을 보면 8,000보 이상 걸은 날은 컨디션이 평균 25점 높았어요.',
+      '최근 한 달을 보면 스트레칭이나 명상을 한 날은 컨디션이 평균 25점 높았어요.',
+    ]);
+    expect(facts.links[0].labels).toEqual(['8,000보 이상 걸은 날', '덜 걸은 날']);
+
+    // Yesterday on the better side makes it the user's own story.
+    const good = buildFacts({
+      period: 'day',
+      current: [month[28]],
+      previous: [],
+      recent: month.slice(0, 28),
+      nextMorningSleep: new Map(),
+      goals: { ...goals, stepsGoal: 20000 },
+    });
+    expect(good.links[0].text).toContain('어제도 그런 날이었어요.');
+    // Every number in a discovery is one the AI may repeat.
+    expect(
+      parseLines(
+        JSON.stringify({ lines: ['어제를 돌아볼게요.', good.links[0].text, '좋아요!'] }),
+        good,
+      ),
+    ).not.toBeNull();
   });
 
   it('treats meals without records as not written down, not as skipped', () => {

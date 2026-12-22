@@ -45,10 +45,12 @@ function prompt(facts: Facts) {
     `- 첫 대사는 ${SPANS[facts.period]}를 같이 돌아보자는 말로 시작해.`,
     '- 사실에 있는 숫자만 그대로 쓰고, 새 숫자나 새 사실을 만들지 마.',
     '- 사실에 없는 행동이나 기분(열심히 보냈다, 맛있게 먹었다 등)을 지어내지 마. 응원과 공감은 해도 돼.',
+    '- 기록을 하나씩 따로 읽어 주지 마. 잠과 컨디션, 카페인과 잠처럼 서로 이어서 "~해서 ~했나 봐요" 하고 흐름으로 이야기해.',
     '- 잘한 점은 숫자를 들어 구체적으로 칭찬하고, 왜 좋은지 한마디 덧붙여.',
-    '- "참고"의 숫자도 자연스럽게 섞어서 이야기를 풍성하게 해.',
+    '- "참고"는 이야기를 잇는 데 필요한 것만 골라 써.',
     '- 아쉬운 점은 한 줄로만, 탓하지 말고 "다음엔 이렇게 해 보면 좋겠어요"처럼 부드럽게.',
-    '- "발견"이 있으면 가장 재미있는 이야기니까 빠짐없이, 신기하다는 듯이 알려 줘.',
+    '- "발견"은 가장 재미있는 이야기야. 하나도 빼지 말고 하나당 한 대사로, "잠을 충분히 잔 날은 컨디션도 좋았어요. 잠이 힘이 되나 봐요"처럼 이유를 짐작하듯 신기하게 이어 줘. 숫자는 확실하게 말하고, 이유만 "~인가 봐요"로 짐작해.',
+    '- 발견에 나오지 않은 연결은 지어내지 마.',
     '- 마지막 대사는 "다음에 해볼 것"을 작고 구체적인 행동으로 권해.',
     '- 사용자 이름이나 호칭은 부르지 마.',
     '- 기록이 없거나 적은 것은 기록을 안 했다는 뜻이야. 굶었다거나 안 했다고 걱정하지 마.',
@@ -59,7 +61,7 @@ function prompt(facts: Facts) {
     `- 잘한 점: ${list(facts.good)}`,
     `- 참고: ${list(facts.notes)}`,
     `- 아쉬운 점: ${list(facts.watch.map((item) => item.text))}`,
-    `- 발견: ${list(facts.links)}`,
+    `- 발견: ${list(facts.links.map((link) => link.text))}`,
     `- 다음에 해볼 것: ${facts.suggestion}`,
   ].join('\n');
 }
@@ -87,7 +89,7 @@ export function parseLines(text: string, facts: Facts): string[] | null {
         ...facts.good,
         ...facts.notes,
         ...facts.watch.map((item) => item.text),
-        ...facts.links,
+        ...facts.links.map((link) => link.text),
         facts.suggestion,
       ].join(' '),
     ),
@@ -133,7 +135,13 @@ const average = (values: (number | null)[]) => {
  * The period's days for the room's charts: each day's records plus the sleep the next morning
  * (for caffeine), the goals, and the usual values the facts compare against.
  */
-function chartOf(period: Period, { days, range }: Loaded, to: string, goals: Goals) {
+function chartOf(
+  period: Period,
+  { days, range }: Loaded,
+  to: string,
+  goals: Goals,
+  links: Facts['links'],
+) {
   const length = PERIOD_DAYS[period];
   const base = period === 'day' ? range(addDays(to, -1), 30) : range(addDays(to, -length), length);
   return {
@@ -150,6 +158,8 @@ function chartOf(period: Period, { days, range }: Loaded, to: string, goals: Goa
       sleepMinutes: average(base.map((day) => day.sleepMinutes)),
       condition: average(base.map((day) => day.condition)),
     },
+    // The two sides of each discovery, worked out with the facts so the chart matches the line.
+    links: links.map(({ kind, labels, yes, no, unit }) => ({ kind, labels, yes, no, unit })),
   };
 }
 
@@ -188,12 +198,12 @@ export class RetrospectiveService {
       this.days(userId, to, today),
     ]);
     // The period's own numbers, so the room can draw a small chart beside each line.
-    const chart = chartOf(period, loaded, to, profile);
+    const facts = factsOf(period, loaded, to, profile);
+    const chart = chartOf(period, loaded, to, profile, facts.links);
     // Only full look backs are kept, so a saved one is always complete.
     if (saved && validLines(saved.lines))
       return { period, from, to, lines: saved.lines, complete: true, chart };
 
-    const facts = factsOf(period, loaded, to, profile);
     // Nothing or too little to look back on: a friendly ask to keep recording, no AI needed.
     if (!facts.sparse && geminiKey(this.config) && this.allowAi(today)) {
       try {
