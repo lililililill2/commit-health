@@ -20,6 +20,7 @@ import {
   draftSlot,
   hasMeal,
   mainMealKinds,
+  savedKinds,
   openingMeal,
   pendingInput,
   readDayDraft,
@@ -66,7 +67,9 @@ function DayMeals({ userId, date, today }: { userId: string; date: string; today
   const index = mainMealKinds.indexOf(current);
   const hasPendingInput = mealKinds.some((kind) => pendingInput(slots[kind]));
   const allValid = mealKinds.every((kind) => canSaveSlot(slots[kind]));
-  const canSave = Boolean(draft && meals.data && completed === 3 && allValid && !change.isPending);
+  const canSave = Boolean(
+    draft && meals.data && savedKinds(slots).length && allValid && !change.isPending,
+  );
 
   function store(next?: DayDraft) {
     setDraft(next);
@@ -86,7 +89,7 @@ function DayMeals({ userId, date, today }: { userId: string; date: string; today
       onSuccess: () => {
         setEditor(undefined);
         store();
-        setMessage('하루 식사를 저장했어요.');
+        setMessage('식사를 저장했어요.');
       },
     });
   }
@@ -427,7 +430,7 @@ function DayMeals({ userId, date, today }: { userId: string; date: string; today
             )}
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" className={mealPrimary} disabled={!canSave} onClick={saveDay}>
-                {change.isPending ? '저장 중…' : '하루 식사 저장'}
+                {change.isPending ? '저장 중…' : '식사 저장'}
               </button>
               {draft && (
                 <button

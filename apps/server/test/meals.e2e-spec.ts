@@ -121,8 +121,11 @@ describe('Meal records', () => {
     await write(client().put(`${path}/day`))
       .send({
         ...payload,
-        meals: [payload.meals[0], payload.meals[1], { kind: 'DINNER', items: [] }],
+        meals: [payload.meals[0], payload.meals[1], payload.meals[1]],
       })
+      .expect(400);
+    await write(client().put(`${path}/day`))
+      .send({ ...payload, meals: [{ kind: 'SNACK', skipped: true, items: [] }] })
       .expect(400);
     expect(writeDay).not.toHaveBeenCalled();
     await write(client().put(`${path}/day`))
@@ -151,6 +154,38 @@ describe('Meal records', () => {
       .send(payload)
       .expect(204);
     expect(writeDay).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves only the meals sent and clears a meal sent empty', async () => {
+    await write(client().put(`${path}/day`))
+      .send({
+        requestId: randomUUID(),
+        date,
+        meals: [{ kind: 'LUNCH', items: [{ name: '김밥' }] }],
+      })
+      .expect(204);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId, kind: 'LUNCH' }),
+    });
+
+    create.mockClear();
+    findMany.mockResolvedValue([{ ...record, requestId: randomUUID() }]);
+    deleteMany.mockResolvedValueOnce({ count: 1 });
+    await write(client().put(`${path}/day`))
+      .send({
+        requestId: randomUUID(),
+        date,
+        meals: [
+          { kind: 'LUNCH', items: [], previous: { id, revision: 1 } },
+          { kind: 'DINNER', items: [] },
+        ],
+      })
+      .expect(204);
+    expect(deleteMany).toHaveBeenCalledWith({
+      where: { userId, recordDate: new Date(date), kind: 'LUNCH', id, revision: 1 },
+    });
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('protects a saved day against edits prepared from stale records', async () => {

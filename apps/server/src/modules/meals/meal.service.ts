@@ -289,11 +289,9 @@ export class MealService {
     if (input.date > koreanDay(new Date()).recordDate)
       throw new BadRequestException('미래 날짜에는 식사를 기록할 수 없어요.');
     const byKind = new Map(input.meals.map((entry) => [entry.kind, entry]));
-    if (
-      byKind.size !== input.meals.length ||
-      mealKinds.some((kind) => kind !== 'SNACK' && !byKind.has(kind))
-    )
-      throw new BadRequestException('아침·점심·저녁을 각각 기록해 주세요.');
+    // Any subset of meals can be saved; meals left out keep what they had.
+    if (byKind.size !== input.meals.length)
+      throw new BadRequestException('같은 식사는 한 번만 보내 주세요.');
 
     const db = this.prisma.client;
     const scope = { userId, recordDate };
@@ -308,7 +306,7 @@ export class MealService {
       kind: MealKind;
       current: MealRecord | undefined;
       items: MealItem[];
-      removeSnack: boolean;
+      remove: boolean;
     }[] = [];
 
     // Resolve NEIS and validate all entries before opening a database transaction.
@@ -317,27 +315,28 @@ export class MealService {
       if (!entry) continue;
       const current = records.get(kind);
       const empty = !entry.items.length && !entry.school;
-      const removeSnack = kind === 'SNACK' && empty && !entry.skipped;
-      if (entry.skipped ? kind === 'SNACK' || !empty : empty && !removeSnack)
+      // A meal sent with no food and not marked skipped clears that meal's record.
+      const remove = empty && !entry.skipped;
+      if (entry.skipped && (kind === 'SNACK' || !empty))
         throw new BadRequestException('먹은 음식 또는 안 먹었어요를 선택해 주세요.');
-      if (current?.requestId === input.requestId || (removeSnack && !current)) continue;
+      if (current?.requestId === input.requestId || (remove && !current)) continue;
       if (current?.id !== entry.previous?.id || current?.revision !== entry.previous?.revision)
         throw conflict();
 
       const items = empty
         ? []
         : await this.snapshot(userId, { ...entry, date: input.date }, current);
-      writes.push({ kind, current, items, removeSnack });
+      writes.push({ kind, current, items, remove });
     }
     if (!writes.length) return;
 
     try {
       await db.$transaction(async (tx) => {
-        for (const { kind, current, items, removeSnack } of writes) {
+        for (const { kind, current, items, remove } of writes) {
           const data = { items, requestId: input.requestId };
           if (current) {
             const where = { ...scope, kind, id: current.id, revision: current.revision };
-            const result = removeSnack
+            const result = remove
               ? await tx.mealRecord.deleteMany({ where })
               : await tx.mealRecord.updateMany({
                   where,

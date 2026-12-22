@@ -134,7 +134,7 @@ export class SaveMealDayDto extends MealDateDto {
   requestId!: string;
 
   @IsArray()
-  @ArrayMinSize(3)
+  @ArrayMinSize(1)
   @ArrayMaxSize(4)
   @IsObject({ each: true })
   @ValidateNested({ each: true })
