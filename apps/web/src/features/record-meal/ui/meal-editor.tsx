@@ -13,7 +13,7 @@ import {
   type DraftItem,
   type DraftSlot,
 } from '../model/meal-draft';
-import { mealAlert, mealButton, mealInput, mealMuted, mealPrimary } from './meal-styles';
+import { mealAlert, mealButton, mealChip, mealInput, mealMuted, mealPrimary } from './meal-styles';
 import { SchoolPanel } from './school-panel';
 
 const modes = [
@@ -57,6 +57,16 @@ export function MealEditor({
   const usedNames = new Set(items.map((item) => normalizeFoodName(item.name)));
   const availableSlots = 40 - items.length - (school?.menu.length ?? 0);
   const full = availableSlots <= 0;
+  const recentNames = [
+    ...new Set(
+      [...(history.data?.recent ?? []), ...(history.data?.frequent ?? [])].map(
+        ({ name: food }) => food,
+      ),
+    ),
+  ].slice(0, 8);
+  const estimateText = estimate.isError
+    ? mealError(estimate.error, '칼로리를 찾지 못했어요. 직접 입력해 주세요.')
+    : estimateNote;
   const energies = items.map(itemEnergy);
   const energy = slotEnergy({ items, school });
   const invalidKcal = items.some((item) => Number.isNaN(readKcal(item.kcal)));
@@ -104,13 +114,13 @@ export function MealEditor({
 
   return (
     <section
-      className="space-y-4 rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-5 sm:p-6"
+      className="space-y-3 rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-4 sm:p-5"
       aria-labelledby="meal-editor-title"
     >
       <h4 id="meal-editor-title" className="font-medium">
         {mealLabels[kind]} 음식 담기
       </h4>
-      <fieldset disabled={busy} className="space-y-4">
+      <fieldset disabled={busy} className="space-y-3">
         <div className="grid grid-cols-3 gap-2" role="group" aria-label="음식 추가 방식">
           {modes.map(({ id, label }) => (
             <button
@@ -152,9 +162,9 @@ export function MealEditor({
           ))}
 
         {mode === 'manual' && (
-          <div className="space-y-3">
+          <div className="space-y-2">
             <form
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_auto]"
+              className="space-y-2"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!name.trim() || Number.isNaN(readKcal(manualKcal))) return;
@@ -163,10 +173,11 @@ export function MealEditor({
                 estimate.reset();
               }}
             >
-              <label className="col-span-2 min-w-0 space-y-1 text-sm sm:col-span-1">
-                <span>음식 이름</span>
+              <div className="flex gap-2">
                 <input
-                  className={mealInput}
+                  aria-label="음식 이름"
+                  placeholder="음식 이름 (예: 김치찌개)"
+                  className={cn(mealInput, 'min-w-0 flex-1')}
                   value={name}
                   maxLength={120}
                   onChange={(event) => {
@@ -175,13 +186,20 @@ export function MealEditor({
                     estimate.reset();
                   }}
                 />
-              </label>
-              <label className="min-w-0 space-y-1 text-sm">
-                <span>
-                  1인분 kcal <span className={mealMuted}>(선택)</span>
-                </span>
+                <button
+                  type="button"
+                  className={cn(mealButton, 'shrink-0 px-3')}
+                  disabled={!name.trim() || estimate.isPending}
+                  onClick={() => findKcal(name.trim())}
+                >
+                  {estimate.isPending ? '찾는 중…' : '칼로리 찾기'}
+                </button>
+              </div>
+              <div className="flex gap-2">
                 <input
-                  className={mealInput}
+                  aria-label="1인분 kcal"
+                  placeholder="1인분 kcal (선택)"
+                  className={cn(mealInput, 'min-w-0 flex-1')}
                   inputMode="decimal"
                   value={manualKcal}
                   maxLength={8}
@@ -191,62 +209,46 @@ export function MealEditor({
                     setEstimateNote('');
                   }}
                 />
-              </label>
-              <button
-                type="submit"
-                className={mealButton}
-                disabled={
-                  full ||
-                  !name.trim() ||
-                  usedNames.has(normalizeFoodName(name)) ||
-                  Number.isNaN(readKcal(manualKcal))
-                }
-              >
-                담기
-              </button>
-              <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-3">
                 <button
-                  type="button"
-                  className={mealButton}
-                  disabled={!name.trim() || estimate.isPending}
-                  onClick={() => findKcal(name.trim())}
+                  type="submit"
+                  className={cn(mealPrimary, 'shrink-0 px-6')}
+                  disabled={
+                    full ||
+                    !name.trim() ||
+                    usedNames.has(normalizeFoodName(name)) ||
+                    Number.isNaN(readKcal(manualKcal))
+                  }
                 >
-                  {estimate.isPending ? '칼로리 찾는 중…' : '1인분 칼로리 찾기'}
+                  담기
                 </button>
-                <p role="status" className={estimate.isError ? mealAlert : mealMuted}>
-                  {estimate.isError
-                    ? mealError(estimate.error, '칼로리를 찾지 못했어요. 직접 입력해 주세요.')
-                    : estimateNote}
-                </p>
               </div>
+              <p
+                role="status"
+                hidden={!estimateText}
+                className={cn('text-xs', estimate.isError ? 'text-[#9a3324]' : 'text-[#55656f]')}
+              >
+                {estimateText}
+              </p>
             </form>
-            {(['recent', 'frequent'] as const).map((key) => {
-              const entries = history.data?.[key];
-              if (!entries?.length) return null;
-              return (
-                <div key={key} className="space-y-2">
-                  <p className={mealMuted}>{key === 'recent' ? '최근 기록' : '자주 먹은 음식'}</p>
-                  <ul className="flex max-h-28 flex-wrap gap-2 overflow-y-auto">
-                    {entries.map(({ name: recentName }) => (
-                      <li key={recentName}>
-                        <button
-                          type="button"
-                          className={mealButton}
-                          disabled={
-                            full ||
-                            estimate.isPending ||
-                            usedNames.has(normalizeFoodName(recentName))
-                          }
-                          onClick={() => findKcal(recentName)}
-                        >
-                          {recentName}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
+            {recentNames.length > 0 && (
+              <ul className="flex flex-wrap items-center gap-1.5" aria-label="최근 먹은 음식">
+                <li className="mr-0.5 text-xs text-[#55656f]">최근</li>
+                {recentNames.map((recentName) => (
+                  <li key={recentName}>
+                    <button
+                      type="button"
+                      className={mealChip}
+                      disabled={
+                        full || estimate.isPending || usedNames.has(normalizeFoodName(recentName))
+                      }
+                      onClick={() => findKcal(recentName)}
+                    >
+                      {recentName}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
 
@@ -266,60 +268,16 @@ export function MealEditor({
               </button>
             </div>
           )}
-          <h3 className="mb-2 font-medium">
-            담은 음식 <span className={mealMuted}>{items.length}/40</span>
+          <h3 className="mb-1 text-sm font-medium">
+            담은 음식 <span className="font-normal text-[#55656f]">{items.length}/40</span>
           </h3>
           {items.length ? (
             <ul className="max-h-[min(34dvh,16rem)] divide-y divide-[#d9e3e6] overflow-y-auto pr-1">
               {items.map((item, index) => (
-                <li key={item.key} className="space-y-1 py-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 break-words text-sm">{item.name}</span>
-                    <button
-                      type="button"
-                      className={cn(mealButton, 'shrink-0 border-0')}
-                      aria-label={`${item.name} 빼기`}
-                      onClick={() =>
-                        onChange({ ...draft, items: items.filter(({ key }) => key !== item.key) })
-                      }
-                    >
-                      빼기
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {item.source !== 'SCHOOL' && item.legacyEnergy === undefined && (
-                      <>
-                        <select
-                          aria-label={`${item.name} 인분 수`}
-                          className={cn(mealInput, 'w-auto')}
-                          value={item.portions}
-                          onChange={(event) =>
-                            update(item.key, { portions: Number(event.target.value) })
-                          }
-                        >
-                          {[...new Set([...portionChoices, item.portions])]
-                            .sort((a, b) => a - b)
-                            .map((servings) => (
-                              <option key={servings} value={servings}>
-                                {servings}인분
-                              </option>
-                            ))}
-                        </select>
-                        {!item.referenceUrl && (
-                          <input
-                            aria-label={`${item.name} 1인분 kcal`}
-                            className={cn(mealInput, 'w-28')}
-                            inputMode="decimal"
-                            value={item.kcal}
-                            maxLength={8}
-                            placeholder="1인분 kcal"
-                            aria-invalid={Number.isNaN(readKcal(item.kcal))}
-                            onChange={(event) => update(item.key, { kcal: event.target.value })}
-                          />
-                        )}
-                      </>
-                    )}
-                    <span className={mealMuted}>
+                <li key={item.key} className="flex flex-wrap items-center gap-2 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-sm">{item.name}</p>
+                    <p className="text-xs text-[#55656f]">
                       {item.source === 'SCHOOL'
                         ? energy.schoolKcal == null
                           ? '급식 열량 정보 없음'
@@ -327,18 +285,63 @@ export function MealEditor({
                         : energies[index] == null
                           ? '열량 미입력'
                           : `약 ${energies[index]} kcal`}
-                    </span>
-                    {item.referenceUrl && (
-                      <a
-                        className={cn(mealMuted, 'underline')}
-                        href={item.referenceUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        기준 출처
-                      </a>
-                    )}
+                      {item.referenceUrl && (
+                        <>
+                          {' · '}
+                          <a
+                            className="underline"
+                            href={item.referenceUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            기준 출처
+                          </a>
+                        </>
+                      )}
+                    </p>
                   </div>
+                  {item.source !== 'SCHOOL' && item.legacyEnergy === undefined && (
+                    <>
+                      <select
+                        aria-label={`${item.name} 인분 수`}
+                        className={cn(mealInput, 'min-h-10 w-auto py-1')}
+                        value={item.portions}
+                        onChange={(event) =>
+                          update(item.key, { portions: Number(event.target.value) })
+                        }
+                      >
+                        {[...new Set([...portionChoices, item.portions])]
+                          .sort((a, b) => a - b)
+                          .map((servings) => (
+                            <option key={servings} value={servings}>
+                              {servings}인분
+                            </option>
+                          ))}
+                      </select>
+                      {!item.referenceUrl && (
+                        <input
+                          aria-label={`${item.name} 1인분 kcal`}
+                          className={cn(mealInput, 'min-h-10 w-20 py-1')}
+                          inputMode="decimal"
+                          value={item.kcal}
+                          maxLength={8}
+                          placeholder="kcal"
+                          aria-invalid={Number.isNaN(readKcal(item.kcal))}
+                          onChange={(event) => update(item.key, { kcal: event.target.value })}
+                        />
+                      )}
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="min-h-10 shrink-0 cursor-pointer rounded-lg px-2 text-sm text-[#55656f] hover:bg-[#e8f0f2] hover:text-[#1b2a31] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]"
+                    aria-label={`${item.name} 빼기`}
+                    onClick={() =>
+                      onChange({ ...draft, items: items.filter(({ key }) => key !== item.key) })
+                    }
+                  >
+                    빼기
+                  </button>
                 </li>
               ))}
             </ul>
