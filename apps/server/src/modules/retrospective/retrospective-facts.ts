@@ -46,7 +46,11 @@ export interface Facts {
   to: string;
   recordedDays: number;
   summary: string;
+  /** Said when fewer than half the days have any record: too little to look back on properly. */
+  sparse: string | null;
   good: string[];
+  /** Plain figures that are neither good nor bad, so the character has more to talk about. */
+  notes: string[];
   watch: { kind: WatchKind; text: string }[];
   links: string[];
   suggestion: string;
@@ -142,6 +146,7 @@ export function buildFacts({
       day.steps !== null,
   ).length;
   const good: string[] = [];
+  const notes: string[] = [];
   const watch: Facts['watch'] = [];
   const links: string[] = [];
   const single = period === 'day';
@@ -156,7 +161,9 @@ export function buildFacts({
       to,
       recordedDays,
       summary: `${single ? '어제는' : `${span}은`} 기록이 없어서 돌아볼 이야기가 별로 없어요.`,
+      sparse: null,
       good,
+      notes: [],
       watch: [{ kind: 'sleep-missing', text: '기록이 하나도 없어요.' }],
       links,
       suggestion: SUGGESTIONS['sleep-missing'],
@@ -195,6 +202,14 @@ export function buildFacts({
   // Condition
   const condition = mean(present(current.map((day) => day.condition)));
   const baseCondition = mean(present((single ? recent : previous).map((day) => day.condition)));
+  if (condition !== null)
+    notes.push(`컨디션은 ${single ? '' : '평균 '}${Math.round(condition)}점이었어요.`);
+  const conditionDays = current.filter((day) => day.condition !== null);
+  if (!single && conditionDays.length >= LINK_MIN_DAYS) {
+    const best = conditionDays.reduce((top, day) => (day.condition! > top.condition! ? day : top));
+    const [, month, date] = best.date.split('-').map(Number);
+    notes.push(`컨디션이 가장 좋았던 날은 ${month}월 ${date}일(${best.condition}점)이에요.`);
+  }
   if (condition !== null && baseCondition !== null) {
     const gap = Math.round(condition - baseCondition);
     if (gap >= CONDITION_GAP) good.push(`컨디션이 ${before}보다 ${gap}점 좋았어요.`);
@@ -222,6 +237,14 @@ export function buildFacts({
     });
   if (caffeineDays.length && !over && !late)
     good.push(`카페인은 기준 ${goals.caffeineLimitMg}mg 안으로 잘 지켰어요.`);
+  const caffeine = mean(caffeineDays.map((day) => day.caffeineMg!));
+  // Only caffeine-free days: "0mg on average" sounds odd, and the good point already says it.
+  if (caffeine)
+    notes.push(
+      single
+        ? `카페인은 ${Math.round(caffeine)}mg 마셨어요.`
+        : `카페인은 기록한 날 평균 ${Math.round(caffeine)}mg 마셨어요.`,
+    );
 
   // Stretching, meditation, steps
   const stretching = current.reduce((sum, day) => sum + day.stretching, 0);
@@ -235,7 +258,19 @@ export function buildFacts({
     if (meditation >= Math.ceil(goals.meditationPerWeek * weeks))
       good.push(`명상을 ${meditation}번 해서 목표를 채웠어요.`);
   }
+  if (!single) {
+    const done = [
+      stretching && !good.some((text) => text.startsWith('스트레칭')) && `스트레칭 ${stretching}번`,
+      meditation && !good.some((text) => text.startsWith('명상')) && `명상 ${meditation}번`,
+    ].filter(Boolean);
+    if (done.length) notes.push(`${done.join(', ')} 했어요.`);
+  }
   const stepDays = current.filter((day) => day.steps !== null);
+  const steps = mean(stepDays.map((day) => day.steps!));
+  if (steps !== null && !single)
+    notes.push(`하루 평균 ${Math.round(steps).toLocaleString('ko-KR')}보 걸었어요.`);
+  else if (steps !== null && !stepDays.some((day) => day.steps! >= goals.stepsGoal))
+    notes.push(`${Math.round(steps).toLocaleString('ko-KR')}보 걸었어요.`);
   const stepGoalDays = stepDays.filter((day) => day.steps! >= goals.stepsGoal).length;
   if (single && stepGoalDays)
     good.push(`${current[0].steps!.toLocaleString('ko-KR')}보를 걸었어요.`);
@@ -281,17 +316,24 @@ export function buildFacts({
   }
 
   const summary = single ? '어제 하루를 돌아볼게요.' : `${span} 중 ${recordedDays}일을 기록했어요.`;
-  const suggestion = watch.length
-    ? SUGGESTIONS[watch[0].kind]
-    : stretching === 0
-      ? '오늘은 스트레칭 한 번 해보는 건 어때요?'
-      : '지금처럼만 이어가면 충분해요!';
-  return { period, from, to, recordedDays, summary, good, watch, links, suggestion };
+  const sparse =
+    !single && recordedDays < PERIOD_DAYS[period] / 2
+      ? `${PERIOD_DAYS[period]}일 중 ${recordedDays}일만 기록해서, 기록이 너무 적어 제대로 돌아보기 어려워요. 조금 더 자주 기록해 주세요.`
+      : null;
+  const suggestion = sparse
+    ? '오늘부터 하루에 하나씩이라도 기록해 주면 더 자세히 돌아봐 드릴게요!'
+    : watch.length
+      ? SUGGESTIONS[watch[0].kind]
+      : stretching === 0
+        ? '오늘은 스트레칭 한 번 해보는 건 어때요?'
+        : '지금처럼만 이어가면 충분해요!';
+  return { period, from, to, recordedDays, summary, sparse, good, notes, watch, links, suggestion };
 }
 
 /** The lines shown when the AI is unavailable: the facts as they are, 3 to 6 lines. */
 export function templateLines(facts: Facts) {
   const lines = [facts.summary];
+  if (facts.sparse) lines.push(facts.sparse);
   if (facts.recordedDays) {
     if (facts.good[0]) lines.push(facts.good[0]);
     if (facts.good[1]) lines.push(facts.good[1]);

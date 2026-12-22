@@ -155,6 +155,66 @@ describe('retrospective facts', () => {
     expect(someMeals.watch.map((item) => item.text)).toEqual(['식사를 기록한 날이 2일이에요.']);
   });
 
+  it('asks for more records when fewer than half the days have any', () => {
+    const facts = buildFacts({
+      period: 'week',
+      current: days(7, 15, (index) => (index < 3 ? { sleepMinutes: 450, meals: 3 } : {})),
+      previous: [],
+      recent: [],
+      nextMorningSleep: new Map(),
+      goals,
+    });
+    expect(facts.sparse).toBe(
+      '7일 중 3일만 기록해서, 기록이 너무 적어 제대로 돌아보기 어려워요. 조금 더 자주 기록해 주세요.',
+    );
+    expect(facts.suggestion).toBe(
+      '오늘부터 하루에 하나씩이라도 기록해 주면 더 자세히 돌아봐 드릴게요!',
+    );
+    expect(templateLines(facts)[1]).toBe(facts.sparse);
+
+    const enough = buildFacts({
+      period: 'week',
+      current: days(7, 15, (index) => (index < 4 ? { sleepMinutes: 450, meals: 3 } : {})),
+      previous: [],
+      recent: [],
+      nextMorningSleep: new Map(),
+      goals,
+    });
+    expect(enough.sparse).toBeNull();
+  });
+
+  it('adds plain figures for the character to talk about', () => {
+    const facts = buildFacts({
+      period: 'week',
+      current: days(7, 15, (index) => ({
+        sleepMinutes: 450,
+        meals: 3,
+        condition: [60, 70, 90, 65, 70, 60, 75][index],
+        caffeineMg: 100,
+        steps: 5000,
+        stretching: index === 0 ? 1 : 0,
+      })),
+      previous: [],
+      recent: [],
+      nextMorningSleep: new Map(),
+      goals,
+    });
+    expect(facts.notes).toEqual([
+      '컨디션은 평균 70점이었어요.',
+      '컨디션이 가장 좋았던 날은 12월 17일(90점)이에요.',
+      '카페인은 기록한 날 평균 100mg 마셨어요.',
+      '스트레칭 1번 했어요.',
+      '하루 평균 5,000보 걸었어요.',
+    ]);
+    // Numbers from the notes may be used by the AI.
+    expect(
+      parseLines(
+        JSON.stringify({ lines: ['돌아볼게요.', '17일엔 90점이었어요!', '오늘도 힘내요.'] }),
+        facts,
+      ),
+    ).not.toBeNull();
+  });
+
   it('keeps the plain lines to six with the suggestion last', () => {
     const facts = buildFacts({
       period: 'week',
