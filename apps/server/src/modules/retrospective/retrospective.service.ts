@@ -37,14 +37,15 @@ function prompt(facts: Facts) {
     '너는 사용자의 방에 같이 사는 다정한 캐릭터야.',
     `아래 사실만 가지고 ${SPANS[facts.period]} 회고를 6~9개의 대사로 이야기해 줘.`,
     '규칙:',
-    '- 존댓말 "~요"체로, 친한 친구처럼 다정하고 생생하게. 대사 하나는 한두 문장, 70자 이내.',
-    `- 첫 대사는 ${SPANS[facts.period]}를 돌아본다는 말로 시작해.`,
-    '- "기록 부족"이 있으면 두 번째 대사에서 기록이 너무 적다고 분명하게 말하고, 더 기록해 달라고 부탁해.',
+    '- 존댓말 "~요"체로, 친한 친구처럼 다정하고 말랑말랑하게. 대사 하나는 한두 문장, 60자 이내.',
+    '- 혼내거나 몰아붙이는 말투는 절대 쓰지 마. "~해 주세요", "너무 적어요" 같은 요구나 지적 대신 "~해 볼까요?"처럼 가볍게 제안해.',
+    `- 첫 대사는 ${SPANS[facts.period]}를 같이 돌아보자는 말로 시작해.`,
     '- 사실에 있는 숫자만 그대로 쓰고, 새 숫자나 새 사실을 만들지 마.',
     '- 사실에 없는 행동이나 기분(열심히 보냈다, 맛있게 먹었다 등)을 지어내지 마. 응원과 공감은 해도 돼.',
     '- 잘한 점은 숫자를 들어 구체적으로 칭찬하고, 왜 좋은지 한마디 덧붙여.',
     '- "참고"의 숫자도 자연스럽게 섞어서 이야기를 풍성하게 해.',
-    '- 아쉬운 점은 탓하지 말고 부드럽게, "발견"이 있으면 신기하다는 듯이 알려 줘.',
+    '- 아쉬운 점은 한 줄로만, 탓하지 말고 "다음엔 이렇게 해 보면 좋겠어요"처럼 부드럽게.',
+    '- "발견"이 있으면 가장 재미있는 이야기니까 빠짐없이, 신기하다는 듯이 알려 줘.',
     '- 마지막 대사는 "다음에 해볼 것"을 작고 구체적인 행동으로 권해.',
     '- 사용자 이름이나 호칭은 부르지 마.',
     '- 기록이 없거나 적은 것은 기록을 안 했다는 뜻이야. 굶었다거나 안 했다고 걱정하지 마.',
@@ -52,7 +53,6 @@ function prompt(facts: Facts) {
     '- 다른 말 없이 JSON 한 줄로만 답해: {"lines":["대사1","대사2"]}',
     '사실:',
     `- 요약: ${facts.summary}`,
-    `- 기록 부족: ${facts.sparse ?? '없음'}`,
     `- 잘한 점: ${list(facts.good)}`,
     `- 참고: ${list(facts.notes)}`,
     `- 아쉬운 점: ${list(facts.watch.map((item) => item.text))}`,
@@ -81,7 +81,6 @@ export function parseLines(text: string, facts: Facts): string[] | null {
     numbers(
       [
         facts.summary,
-        facts.sparse ?? '',
         ...facts.good,
         ...facts.notes,
         ...facts.watch.map((item) => item.text),
@@ -131,7 +130,8 @@ export class RetrospectiveService {
     if (saved && validLines(saved.lines)) return { period, from, to, lines: saved.lines };
 
     const facts = await this.facts(userId, period, to, today, profile);
-    if (facts.recordedDays && geminiKey(this.config) && this.allowAi(today)) {
+    // Nothing or too little to look back on: a friendly ask to keep recording, no AI needed.
+    if (!facts.sparse && geminiKey(this.config) && this.allowAi(today)) {
       try {
         const lines = parseLines(
           await generateText(this.config, prompt(facts), {

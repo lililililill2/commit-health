@@ -46,8 +46,11 @@ export interface Facts {
   to: string;
   recordedDays: number;
   summary: string;
-  /** Said when fewer than half the days have any record: too little to look back on properly. */
-  sparse: string | null;
+  /**
+   * Said instead of a look back when there is nothing or too little (under half the days) to
+   * go on: a friendly ask to keep recording, with no AI.
+   */
+  sparse: string[] | null;
   good: string[];
   /** Plain figures that are neither good nor bad, so the character has more to talk about. */
   notes: string[];
@@ -161,7 +164,11 @@ export function buildFacts({
       to,
       recordedDays,
       summary: `${single ? '어제는' : `${span}은`} 기록이 없어서 돌아볼 이야기가 별로 없어요.`,
-      sparse: null,
+      sparse: [
+        `${single ? '어제는' : `${span}은`} 남겨진 기록이 없어서 들려 드릴 이야기가 없어요.`,
+        '괜찮아요, 오늘부터 하나씩 모아 보면 돼요.',
+        '기록이 쌓이면 잘한 점이랑 신기한 발견을 찾아 드릴게요!',
+      ],
       good,
       notes: [],
       watch: [{ kind: 'sleep-missing', text: '기록이 하나도 없어요.' }],
@@ -316,24 +323,28 @@ export function buildFacts({
   }
 
   const summary = single ? '어제 하루를 돌아볼게요.' : `${span} 중 ${recordedDays}일을 기록했어요.`;
+  const need = Math.ceil(PERIOD_DAYS[period] / 2);
   const sparse =
-    !single && recordedDays < PERIOD_DAYS[period] / 2
-      ? `${PERIOD_DAYS[period]}일 중 ${recordedDays}일만 기록해서, 기록이 너무 적어 제대로 돌아보기 어려워요. 조금 더 자주 기록해 주세요.`
+    !single && recordedDays < need
+      ? [
+          `${span} 동안 ${recordedDays}일 기록해 주셨네요. 고마워요!`,
+          '그런데 같이 돌아보기엔 아직 기록이 조금 모자라서, 이번엔 쉬어 갈게요.',
+          `${need}일 이상 기록이 모이면 잘한 점이랑 신기한 발견을 찾아 드릴게요.`,
+          '오늘 하나만 가볍게 남겨 볼까요? 천천히 같이 모아 봐요!',
+        ]
       : null;
-  const suggestion = sparse
-    ? '오늘부터 하루에 하나씩이라도 기록해 주면 더 자세히 돌아봐 드릴게요!'
-    : watch.length
-      ? SUGGESTIONS[watch[0].kind]
-      : stretching === 0
-        ? '오늘은 스트레칭 한 번 해보는 건 어때요?'
-        : '지금처럼만 이어가면 충분해요!';
+  const suggestion = watch.length
+    ? SUGGESTIONS[watch[0].kind]
+    : stretching === 0
+      ? '오늘은 스트레칭 한 번 해보는 건 어때요?'
+      : '지금처럼만 이어가면 충분해요!';
   return { period, from, to, recordedDays, summary, sparse, good, notes, watch, links, suggestion };
 }
 
 /** The lines shown when the AI is unavailable: the facts as they are, 3 to 6 lines. */
 export function templateLines(facts: Facts) {
+  if (facts.sparse) return facts.sparse;
   const lines = [facts.summary];
-  if (facts.sparse) lines.push(facts.sparse);
   if (facts.recordedDays) {
     if (facts.good[0]) lines.push(facts.good[0]);
     if (facts.good[1]) lines.push(facts.good[1]);

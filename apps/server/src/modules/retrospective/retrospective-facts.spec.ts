@@ -55,8 +55,9 @@ describe('retrospective facts', () => {
     });
     expect(facts.recordedDays).toBe(0);
     expect(templateLines(facts)).toEqual([
-      '어제는 기록이 없어서 돌아볼 이야기가 별로 없어요.',
-      '오늘은 일어나면 잠 기록부터 남겨볼까요?',
+      '어제는 남겨진 기록이 없어서 들려 드릴 이야기가 없어요.',
+      '괜찮아요, 오늘부터 하나씩 모아 보면 돼요.',
+      '기록이 쌓이면 잘한 점이랑 신기한 발견을 찾아 드릴게요!',
     ]);
   });
 
@@ -164,13 +165,10 @@ describe('retrospective facts', () => {
       nextMorningSleep: new Map(),
       goals,
     });
-    expect(facts.sparse).toBe(
-      '7일 중 3일만 기록해서, 기록이 너무 적어 제대로 돌아보기 어려워요. 조금 더 자주 기록해 주세요.',
-    );
-    expect(facts.suggestion).toBe(
-      '오늘부터 하루에 하나씩이라도 기록해 주면 더 자세히 돌아봐 드릴게요!',
-    );
-    expect(templateLines(facts)[1]).toBe(facts.sparse);
+    // No look back at all: only a friendly ask, saying how many days are needed.
+    expect(templateLines(facts)).toEqual(facts.sparse);
+    expect(facts.sparse?.[0]).toBe('지난 일주일 동안 3일 기록해 주셨네요. 고마워요!');
+    expect(facts.sparse?.join(' ')).toContain('4일 이상 기록이 모이면');
 
     const enough = buildFacts({
       period: 'week',

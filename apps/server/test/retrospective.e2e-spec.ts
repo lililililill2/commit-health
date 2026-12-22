@@ -143,22 +143,31 @@ describe('Retrospectives', () => {
   it('keeps AI-worded lines once and reads them back without another call', async () => {
     config.set('GEMINI_API_KEY', 'test-key');
     const lines = [
-      '지난 일주일을 돌아볼게요!',
-      '잠 기록이 1일뿐이라 조금 아쉬워요.',
-      '오늘은 일어나자마자 잠부터 기록해요.',
+      '어제 하루를 돌아볼게요!',
+      '7시간 30분이나 잤네요.',
+      '오늘은 3시 이후 커피는 쉬어요.',
     ];
     const network = jest.spyOn(globalThis, 'fetch').mockImplementation(() => aiAnswer(lines));
-    const { body } = (await get('week').expect(200)) as { body: { lines: string[] } };
+    const { body } = (await get('day').expect(200)) as { body: { lines: string[] } };
     expect(body.lines).toEqual(lines);
     expect(network).toHaveBeenCalledTimes(1);
     expect(db.retrospective.createMany).toHaveBeenCalledWith({
-      data: [{ userId: me, period: 'week', endDate: new Date(yesterday), lines }],
+      data: [{ userId: me, period: 'day', endDate: new Date(yesterday), lines }],
       skipDuplicates: true,
     });
 
     db.retrospective.findUnique.mockResolvedValue({ lines });
-    await get('week').expect(200);
+    await get('day').expect(200);
     expect(network).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for more records instead of looking back when too few days have any', async () => {
+    config.set('GEMINI_API_KEY', 'test-key');
+    const network = jest.spyOn(globalThis, 'fetch');
+    const { body } = (await get('week').expect(200)) as { body: { lines: string[] } };
+    expect(body.lines[0]).toBe('지난 일주일 동안 1일 기록해 주셨네요. 고마워요!');
+    expect(network).not.toHaveBeenCalled();
+    expect(db.retrospective.createMany).not.toHaveBeenCalled();
   });
 
   it('falls back to plain lines when the AI invents a number or fails', async () => {
