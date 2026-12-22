@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { koreanDay } from '../../common/korean-day.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { addDays } from '../records/records-overview.js';
 import { RecordsService } from '../records/records.service.js';
 import {
   COINS_PER_RECORD,
@@ -26,6 +27,12 @@ import {
 
 const lockFor = (key: string) => createHash('sha256').update(key).digest().readBigInt64BE();
 const dateOf = (day: string) => new Date(`${day}T00:00:00.000Z`);
+const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+/**
+ * Days this old are settled for good. Yesterday stays open so a phone that syncs the next morning
+ * and a meal added the morning after still count; older days no longer change the coins.
+ */
+const SETTLE_AFTER_DAYS = 2;
 const isUniqueConflict = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 
@@ -37,18 +44,27 @@ export class ShopService {
   ) {}
 
   /**
-   * The coin balance: earned from the days of records and steps (the my page's year of days) and
-   * opened friend reminders, minus what was spent. Earnings are worked out each time from the
-   * records, so they cannot be edited.
+   * The coin balance: earned from records and steps and opened friend reminders, minus what was
+   * spent. Records and steps are worked out from the records, never sent by the client. Days at
+   * least SETTLE_AFTER_DAYS old are added into CoinSettlement once and kept, so a backfilled
+   * record, a later goal change or the overview's one-year window cannot change them; newer days
+   * are worked out live with today's goal.
    */
-  async wallet(userId: string, db: Prisma.TransactionClient = this.prisma.client) {
+  async wallet(userId: string, tx?: Prisma.TransactionClient) {
+    if (tx) return this.walletIn(userId, tx);
+    return this.prisma.client.$transaction((db) => this.walletIn(userId, db));
+  }
+
+  /** Takes the user's shop lock, so a settlement and a purchase never run at the same time. */
+  private async walletIn(userId: string, db: Prisma.TransactionClient) {
+    await db.$queryRaw`SELECT pg_advisory_xact_lock(${lockFor(`shop:${userId}`)}::bigint)::text`;
     const profile = await db.userProfile.findUnique({
       where: { userId },
       select: { dailyRecordTarget: true },
     });
     if (!profile) throw new ForbiddenException('프로필을 먼저 만들어 주세요.');
     const { days, from } = await this.records.overview(userId);
-    const [purchases, metrics, gifts] = await Promise.all([
+    const [purchases, metrics, gifts, settlement] = await Promise.all([
       db.shopPurchase.findMany({ where: { userId }, select: { itemId: true, price: true } }),
       // Steps count over the same span as records, even before the first hand-entered record.
       db.dailyAppMetric.findMany({
@@ -59,17 +75,38 @@ export class ShopService {
         where: { receiverId: userId, claimedAt: { not: null } },
         _sum: { coins: true },
       }),
+      db.coinSettlement.findUnique({ where: { userId } }),
     ]);
     const target = profile.dailyRecordTarget;
     const today = koreanDay(new Date()).recordDate;
-    const recordCoins = days.reduce((sum, day) => sum + coinsForDay(day.count, target), 0);
-    const stepCoins = metrics.reduce((sum, row) => sum + coinsForSteps(row.steps), 0);
+    const cutoff = addDays(today, -SETTLE_AFTER_DAYS);
+    const settledThrough = settlement && dayOf(settlement.settledThrough);
+
+    const coinsByDay = new Map<string, number>();
+    const add = (day: string, coins: number) =>
+      coinsByDay.set(day, (coinsByDay.get(day) ?? 0) + coins);
+    for (const day of days) add(day.date, coinsForDay(day.count, target));
+    for (const row of metrics) add(dayOf(row.recordDate), coinsForSteps(row.steps));
+
+    let settled = settlement?.coins ?? 0;
+    let live = 0;
+    for (const [day, coins] of coinsByDay) {
+      if (settledThrough && day <= settledThrough) continue;
+      if (day <= cutoff) settled += coins;
+      else live += coins;
+    }
+    if (!settledThrough || settledThrough < cutoff)
+      await db.coinSettlement.upsert({
+        where: { userId },
+        create: { userId, settledThrough: dateOf(cutoff), coins: settled },
+        update: { settledThrough: dateOf(cutoff), coins: settled },
+      });
+
     const giftCoins = gifts._sum.coins ?? 0;
-    const earned = recordCoins + stepCoins + giftCoins;
+    const earned = settled + live + giftCoins;
     const spent = purchases.reduce((sum, row) => sum + row.price, 0);
     const todayRecords = days.find((day) => day.date === today)?.count ?? 0;
-    const todaySteps =
-      metrics.find((row) => row.recordDate.toISOString().slice(0, 10) === today)?.steps ?? 0;
+    const todaySteps = metrics.find((row) => dayOf(row.recordDate) === today)?.steps ?? 0;
     return {
       // Records deleted after a purchase could take it below zero; it shows as nothing left.
       balance: Math.max(0, earned - spent),

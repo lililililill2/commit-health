@@ -10,6 +10,7 @@ import { configureApp } from '../src/config/configure-app.js';
 import { koreanDay } from '../src/common/korean-day.js';
 import { Prisma } from '../src/generated/prisma/client.js';
 import { AuthService } from '../src/modules/auth/auth.service.js';
+import { addDays } from '../src/modules/records/records-overview.js';
 import { RecordsService } from '../src/modules/records/records.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -26,6 +27,7 @@ const db = {
   userProfile: { findUnique: jest.fn<Fn>() },
   shopPurchase: { findMany: jest.fn<Fn>(), create: jest.fn<Fn>() },
   dailyAppMetric: { findMany: jest.fn<Fn>() },
+  coinSettlement: { findUnique: jest.fn<Fn>(), upsert: jest.fn<Fn>() },
   friendship: { findFirst: jest.fn<Fn>() },
   coinGift: {
     aggregate: jest.fn<Fn>(),
@@ -74,6 +76,8 @@ describe('Shop', () => {
     db.shopPurchase.create.mockResolvedValue({});
     db.$queryRaw.mockResolvedValue([]);
     db.dailyAppMetric.findMany.mockResolvedValue([]);
+    db.coinSettlement.findUnique.mockResolvedValue(null);
+    db.coinSettlement.upsert.mockResolvedValue({});
     db.friendship.findFirst.mockResolvedValue({ requesterId: me, addresseeId: friend });
     db.coinGift.aggregate.mockResolvedValue({ _sum: { coins: null } });
     db.coinGift.findMany.mockResolvedValue([]);
@@ -164,6 +168,40 @@ describe('Shop', () => {
       today: { records: 4, target: 2, coins: 50, steps: 12_000, stepCoins: 30 },
       rule: { goalBonus: 10, gift: 10 },
     });
+  });
+
+  it('settles days two or more days old once, so later changes cannot rewrite them', async () => {
+    const dayBefore = addDays(today, -2);
+    // First visit: everything up to two days ago is settled with the goal at that time.
+    await session(http().get('/api/shop/wallet')).expect(200);
+    expect(db.coinSettlement.upsert).toHaveBeenCalledWith({
+      where: { userId: me },
+      create: { userId: me, settledThrough: new Date(dayBefore), coins: 100 },
+      update: { settledThrough: new Date(dayBefore), coins: 100 },
+    });
+
+    // Later: a record backfilled on a settled day, a lower goal, and days past the overview's
+    // year all leave the settled coins alone; only today is worked out live.
+    db.coinSettlement.upsert.mockClear();
+    db.coinSettlement.findUnique.mockResolvedValue({
+      settledThrough: new Date(dayBefore),
+      coins: 1_000,
+    });
+    db.userProfile.findUnique.mockResolvedValue({ dailyRecordTarget: 2 });
+    records.overview.mockResolvedValue({
+      from: '2026-01-05',
+      days: [
+        { date: '2026-12-01', count: 6 },
+        { date: dayBefore, count: 6 },
+        { date: today, count: 4 },
+      ],
+    });
+    const { body } = (await session(http().get('/api/shop/wallet')).expect(200)) as {
+      body: Record<string, unknown>;
+    };
+    // 1,000 settled + today (40 + 10)
+    expect(body).toMatchObject({ earned: 1_050 });
+    expect(db.coinSettlement.upsert).not.toHaveBeenCalled();
   });
 
   it('pays steps even before the first hand-entered record', async () => {
