@@ -283,7 +283,9 @@ export async function runStretchCamera({
     stream = await waitForResource(
       navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        // 4:3 like before, so the centred square keeps the same field of view, but sharper for
+        // the larger preview on wide screens.
+        video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } },
       }),
       signal,
       CAMERA_TIMEOUT,

@@ -53,17 +53,21 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
       <p className="text-sm leading-6 text-[#4a5f69]">{exercise.description}</p>
       <div
         className={cn(
-          'gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]',
+          'gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-1',
           usingCamera ? 'grid' : 'hidden',
         )}
       >
+        {/* On wide screens the preview leaves the narrow side panel for the free space to its
+            left: the panel is the nearest positioned box, so it slides in with the panel and is
+            not clipped by the panel's scrolling body. Its height leaves the top row (profile and
+            coins) visible. */}
         <video
           ref={video}
           muted
           playsInline
           aria-label="카메라 미리보기"
           className={cn(
-            'aspect-square w-full rounded-lg bg-black object-cover',
+            'aspect-square w-full rounded-lg bg-black object-cover lg:absolute lg:top-1/2 lg:right-[calc(100%+1.5rem)] lg:w-[min(calc(100vw-520px-6rem),calc(100vh-14rem),720px)] lg:-translate-y-1/2 lg:rounded-[28px] lg:border lg:border-white/80 lg:shadow-[0_12px_48px_rgb(57_126_169/0.25)]',
             exercise.flipInput && '-scale-x-100',
           )}
         />
