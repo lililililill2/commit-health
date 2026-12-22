@@ -8,6 +8,13 @@ import { RetrospectiveService } from './retrospective.service.js';
 export class RetrospectiveController {
   constructor(private readonly retrospective: RetrospectiveService) {}
 
+  /** Which periods are open yet and how many recorded days each has; registered before `:period`. */
+  @Get()
+  @Header('Cache-Control', 'no-store')
+  status(@CurrentUser() user: SessionUser) {
+    return this.retrospective.status(user.id);
+  }
+
   /** The room character's lines looking back over yesterday, the last 7 days or 30 days. */
   @Get(':period')
   @Header('Cache-Control', 'no-store')

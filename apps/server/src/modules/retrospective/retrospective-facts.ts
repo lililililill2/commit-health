@@ -72,6 +72,20 @@ const mean = (values: number[]) =>
   values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 const present = <T>(values: (T | null)[]) => values.filter((value): value is T => value !== null);
 
+/** True when anything at all was recorded that day. */
+export const recordedDay = (day: DayRecord) =>
+  day.sleepMinutes !== null ||
+  day.condition !== null ||
+  day.caffeineMg !== null ||
+  day.meals > 0 ||
+  day.stretching > 0 ||
+  day.meditation > 0 ||
+  day.steps !== null;
+
+/** Days with records a period needs before it opens: any for a day, half for a week or month. */
+export const neededDays = (period: Period) =>
+  period === 'day' ? 1 : Math.ceil(PERIOD_DAYS[period] / 2);
+
 export function formatMinutes(minutes: number) {
   const rounded = Math.round(minutes);
   const hours = Math.floor(rounded / 60);
@@ -138,16 +152,7 @@ export function buildFacts({
 }): Facts {
   const from = current[0]?.date ?? '';
   const to = current.at(-1)?.date ?? '';
-  const recordedDays = current.filter(
-    (day) =>
-      day.sleepMinutes !== null ||
-      day.condition !== null ||
-      day.caffeineMg !== null ||
-      day.meals > 0 ||
-      day.stretching > 0 ||
-      day.meditation > 0 ||
-      day.steps !== null,
-  ).length;
+  const recordedDays = current.filter(recordedDay).length;
   const good: string[] = [];
   const notes: string[] = [];
   const watch: Facts['watch'] = [];
@@ -323,7 +328,7 @@ export function buildFacts({
   }
 
   const summary = single ? '어제 하루를 돌아볼게요.' : `${span} 중 ${recordedDays}일을 기록했어요.`;
-  const need = Math.ceil(PERIOD_DAYS[period] / 2);
+  const need = neededDays(period);
   const sparse =
     !single && recordedDays < need
       ? [

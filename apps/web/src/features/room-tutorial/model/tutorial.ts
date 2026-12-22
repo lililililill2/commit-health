@@ -58,7 +58,7 @@ export function tutorialSteps<Key extends string>({
     },
     {
       // Shown after the record panel closes, so the lesson ends on a send-off.
-      text: '잘했어요! 이렇게 하루에 하나씩 기록을 채워 가면 돼요. 앞으로도 잘 부탁해요!',
+      text: '잘했어요! 이렇게 하루에 하나씩 채워 가면 돼요. 기록이 쌓이면 저를 눌러서 같이 돌아봐요!',
       waitFor: null,
       focus: null,
     },

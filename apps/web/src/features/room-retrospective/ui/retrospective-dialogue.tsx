@@ -5,17 +5,19 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AvatarPortrait, type Avatar } from '@/entities/profile';
 import { cn, useTypewriter } from '@/shared/lib';
 
-import { RETRO_PERIODS, type RetroPeriod } from '../model/retrospective';
-import { useRetrospective, useRetrospectiveReward } from '../model/use-retrospective';
-
-// Says what a look back is before asking, since the user may not know what to expect.
-const ASK =
-  '제가 남겨 주신 기록을 살펴보고 잘한 점, 아쉬운 점, 다음에 해볼 것을 말해 드릴게요. 어느 기간을 돌아볼까요? 끝까지 들으면 하루 한 번 코인도 드려요!';
+import { askLine, lockedLine, RETRO_PERIODS, type RetroPeriod } from '../model/retrospective';
+import {
+  useRetrospective,
+  useRetrospectiveReward,
+  useRetrospectiveStatus,
+} from '../model/use-retrospective';
 const LOADING = '잠깐만요, 기록을 살펴보고 있어요…';
 const FAILED = '지금은 기록을 불러오지 못했어요. 잠시 뒤에 다시 물어봐 주세요.';
 
 const primaryClass =
   'flex cursor-pointer items-center gap-1 rounded-xl bg-[#397ea9] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#2f6c92] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]';
+const lockedClass =
+  'flex cursor-pointer flex-col items-start rounded-xl bg-[#f1f4f5] px-4 py-2 text-sm leading-tight font-bold text-[#8a99a2] transition-colors hover:bg-[#e8eef0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]';
 const secondaryClass =
   'cursor-pointer rounded-xl bg-[#eef6f9] px-4 py-2 text-sm font-bold text-[#397ea9] transition-colors hover:bg-[#e1eff5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]';
 
@@ -35,12 +37,24 @@ export function RetrospectiveDialogue({
   onClose: () => void;
 }) {
   const [period, setPeriod] = useState<RetroPeriod | null>(null);
+  // A period pressed before it opened: the character says what opens it instead.
+  const [locked, setLocked] = useState<RetroPeriod | null>(null);
   const [index, setIndex] = useState(0);
+  const status = useRetrospectiveStatus(userId).data;
   const retro = useRetrospective(userId, period);
   const lines = retro.data?.lines ?? [];
+  const statusOf = (key: RetroPeriod) => status?.periods.find((item) => item.period === key);
+  const lockedStatus = locked ? statusOf(locked) : undefined;
 
-  const text =
-    period === null ? ASK : retro.isError ? FAILED : retro.data ? (lines[index] ?? '') : LOADING;
+  const text = lockedStatus
+    ? lockedLine(lockedStatus)
+    : period === null
+      ? askLine(status)
+      : retro.isError
+        ? FAILED
+        : retro.data
+          ? (lines[index] ?? '')
+          : LOADING;
   const { visible, done, finish } = useTypewriter(text);
   const talking = period !== null && retro.data !== undefined;
   const last = talking && index >= lines.length - 1;
@@ -59,7 +73,10 @@ export function RetrospectiveDialogue({
   }, [finished, complete, period, claim]);
 
   const choose = (next: RetroPeriod | null) => {
-    setPeriod(next);
+    // Until the status arrives every period may be tried; the server answers kindly anyway.
+    const closed = next !== null && statusOf(next)?.open === false;
+    setLocked(closed ? next : null);
+    setPeriod(closed ? null : next);
     setIndex(0);
   };
   const advance = () => {
@@ -76,20 +93,61 @@ export function RetrospectiveDialogue({
   }, [onClose]);
 
   let actions: ReactNode = null;
-  if (period === null) {
+  if (locked) {
     actions = (
       <>
-        {RETRO_PERIODS.map((item) => (
-          <button
-            key={item.period}
-            type="button"
-            onClick={() => choose(item.period)}
-            className={cn(primaryClass, 'flex-col items-start gap-0 leading-tight')}
-          >
-            {item.label}
-            <span className="text-[11px] font-medium text-white/75">{item.range}</span>
-          </button>
-        ))}
+        <button type="button" onClick={() => choose(null)} className={secondaryClass}>
+          다른 기간 보기
+        </button>
+        <button type="button" onClick={onClose} className={primaryClass}>
+          닫기
+        </button>
+      </>
+    );
+  } else if (period === null) {
+    actions = (
+      <>
+        {RETRO_PERIODS.map((item) => {
+          const state = statusOf(item.period);
+          return state && !state.open ? (
+            <button
+              key={item.period}
+              type="button"
+              onClick={() => choose(item.period)}
+              className={lockedClass}
+            >
+              <span className="flex items-center gap-1">
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <rect x="5" y="11" width="14" height="10" rx="2" />
+                  <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                </svg>
+                {item.label}
+              </span>
+              <span className="text-[11px] font-medium">
+                {state.recorded}/{state.need}일 모였어요
+              </span>
+            </button>
+          ) : (
+            <button
+              key={item.period}
+              type="button"
+              onClick={() => choose(item.period)}
+              className={cn(primaryClass, 'flex-col items-start gap-0 leading-tight')}
+            >
+              {item.label}
+              <span className="text-[11px] font-medium text-white/75">{item.range}</span>
+            </button>
+          );
+        })}
       </>
     );
   } else if (retro.isError) {

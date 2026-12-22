@@ -234,7 +234,7 @@ export function RoomViewer({
   /** Pressing the character; omitted where it cannot be talked to. */
   onCharacterSelect?: () => void;
   /** Name tag above the character's head, like the record objects'; a check once done today. */
-  characterTag?: { title: string; done: boolean } | null;
+  characterTag?: { title: string; done: boolean; locked?: boolean } | null;
   /** Tooltip while hovering the character: what pressing it does. */
   characterHint?: { title: string; text: string };
   /** Accessible name of the canvas. */
@@ -374,7 +374,12 @@ export function RoomViewer({
           {characterTag.done ? (
             <Image src="/room/check.svg" alt="" width={48} height={48} className="translate-y-2" />
           ) : (
-            <span className="rounded-full bg-white/94 px-2.5 py-0.75 text-xs font-bold whitespace-nowrap text-[#397ea9] shadow-[0_2px_8px_rgb(31_51_71/0.12)]">
+            <span
+              className={cn(
+                'rounded-full px-2.5 py-0.75 text-xs font-bold whitespace-nowrap shadow-[0_2px_8px_rgb(31_51_71/0.12)]',
+                characterTag.locked ? 'bg-white/80 text-[#8a99a2]' : 'bg-white/94 text-[#397ea9]',
+              )}
+            >
               {characterTag.title}
             </span>
           )}

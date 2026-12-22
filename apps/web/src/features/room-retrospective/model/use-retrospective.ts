@@ -5,7 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { csrfHeaders } from '@/entities/session';
 import { apiClient } from '@/shared/api';
 
-import type { RetroPeriod } from './retrospective';
+import type { RetroPeriod, RetroStatus } from './retrospective';
 
 export interface Retrospective {
   period: RetroPeriod;
@@ -42,5 +42,18 @@ export function useRetrospectiveReward(userId: string) {
           { headers: await csrfHeaders(userId) },
         )
       ).data,
+  });
+}
+
+/**
+ * Which periods can be looked back on yet. They end yesterday, so this only changes at
+ * midnight; cheap on the server (no AI).
+ */
+export function useRetrospectiveStatus(userId: string) {
+  return useQuery({
+    queryKey: ['retrospective', userId, 'status'],
+    staleTime: 10 * 60_000,
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<RetroStatus>('retrospectives', { signal })).data,
   });
 }

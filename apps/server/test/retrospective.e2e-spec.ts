@@ -34,6 +34,7 @@ const db = {
   userProfile: { findUnique: jest.fn<Fn>() },
   retrospective: { findUnique: jest.fn<Fn>(), createMany: jest.fn<Fn>() },
   retrospectiveReward: { createMany: jest.fn<Fn>() },
+  user: { findUnique: jest.fn<Fn>() },
   sleepRecord: many(),
   conditionRecord: many(),
   caffeineRecord: many(),
@@ -95,6 +96,7 @@ describe('Retrospectives', () => {
     db.retrospective.findUnique.mockResolvedValue(null);
     db.retrospective.createMany.mockResolvedValue({ count: 1 });
     db.retrospectiveReward.createMany.mockResolvedValue({ count: 1 });
+    db.user.findUnique.mockResolvedValue({ createdAt: new Date('2026-01-01T00:00:00Z') });
     for (const table of [
       db.sleepRecord,
       db.conditionRecord,
@@ -196,6 +198,32 @@ describe('Retrospectives', () => {
     // One night in a week is too little for a look back, so no coins.
     expect((await reward('week').expect(200)).body).toEqual({ rewarded: false, coins: 0 });
     expect(db.retrospectiveReward.createMany).not.toHaveBeenCalled();
+  });
+
+  it('tells which periods are open yet and how many recorded days each has', async () => {
+    const status = () =>
+      request(app.getHttpServer())
+        .get('/api/retrospectives')
+        .set('Cookie', `commit_health_session=${sessionToken}`)
+        .set('Origin', origin);
+    const { body } = (await status().expect(200)) as { body: unknown };
+    // Only yesterday has records: the day opens, the week and month wait for more days.
+    expect(body).toEqual({
+      firstDay: false,
+      periods: [
+        { period: 'day', open: true, recorded: 1, need: 1 },
+        { period: 'week', open: false, recorded: 1, need: 4 },
+        { period: 'month', open: false, recorded: 1, need: 15 },
+      ],
+    });
+
+    db.user.findUnique.mockResolvedValue({ createdAt: new Date() });
+    db.sleepRecord.findMany.mockResolvedValue([]);
+    db.caffeineRecord.findMany.mockResolvedValue([]);
+    expect((await status().expect(200)).body).toMatchObject({
+      firstDay: true,
+      periods: [{ period: 'day', open: false, recorded: 0, need: 1 }, {}, {}],
+    });
   });
 
   it('falls back to plain lines when the AI invents a number or fails', async () => {

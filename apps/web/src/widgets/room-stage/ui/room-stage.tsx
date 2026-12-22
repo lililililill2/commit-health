@@ -11,7 +11,7 @@ import { useTodayMealProgress } from '@/entities/meal';
 import type { Profile } from '@/entities/profile';
 import { useTodaySleep } from '@/entities/sleep';
 import { MeditationOverlay, useMeditation } from '@/features/record-activity';
-import { RetrospectiveDialogue } from '@/features/room-retrospective';
+import { RetrospectiveDialogue, useRetrospectiveStatus } from '@/features/room-retrospective';
 import {
   hasSeenTutorial,
   markTutorialSeen,
@@ -129,6 +129,9 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
   // today's look back was heard to the end (the server's coin for it), on any device.
   const [talking, setTalking] = useState(false);
   const wallet = useWallet();
+  // Locked (grey, "opens tomorrow") until some period has enough records, as on the first day.
+  const retroStatus = useRetrospectiveStatus(userId);
+  const retroOpen = retroStatus.data?.periods.some((item) => item.open);
   const closeTalk = useCallback(() => setTalking(false), []);
   const sleep = useTodaySleep(userId);
   const caffeine = useTodayCaffeine(userId);
@@ -205,11 +208,16 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           showcase={showcase}
           onCharacterSelect={startTalk}
           characterTag={
-            canTalk && !talking && wallet.data
-              ? { title: '회고', done: wallet.data.today.retrospective }
+            canTalk && !talking && wallet.data && retroStatus.data
+              ? wallet.data.today.retrospective || retroOpen
+                ? { title: '회고', done: wallet.data.today.retrospective }
+                : { title: '회고 · 내일 열려요', done: false, locked: true }
               : null
           }
-          characterHint={{ title: '기록 돌아보기', text: '눌러서 지난 기록 이야기 듣기' }}
+          characterHint={{
+            title: '기록 돌아보기',
+            text: retroOpen ? '눌러서 지난 기록 이야기 듣기' : '기록이 쌓이면 열려요 · 눌러서 보기',
+          }}
           onRotate={(radians) => {
             // A real drag, not a click: the room has to turn a fair way before moving on.
             if (step?.waitFor !== 'rotate') return;

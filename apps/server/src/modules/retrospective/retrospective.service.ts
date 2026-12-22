@@ -9,7 +9,10 @@ import { RETROSPECTIVE_COINS } from '../shop/shop-catalog.js';
 import {
   buildFacts,
   isLateCaffeine,
+  neededDays,
   PERIOD_DAYS,
+  PERIODS,
+  recordedDay,
   templateLines,
   type DayRecord,
   type Facts,
@@ -186,6 +189,28 @@ export class RetrospectiveService {
     return true;
   }
 
+  /**
+   * Which periods can be looked back on yet, and how many days with records each has, so the
+   * room can show locked periods and what opens them. No AI, so it is cheap to ask.
+   */
+  async status(userId: string, now = new Date()) {
+    const today = koreanDay(now).recordDate;
+    const to = addDays(today, -1);
+    const [user, { range }] = await Promise.all([
+      this.prisma.client.user.findUnique({ where: { id: userId }, select: { createdAt: true } }),
+      this.days(userId, to, today),
+    ]);
+    return {
+      // Joined today: nothing to look back on yet, and the character says when it will be.
+      firstDay: Boolean(user && koreanDay(user.createdAt).recordDate === today),
+      periods: PERIODS.map((period) => {
+        const recorded = range(to, PERIOD_DAYS[period]).filter(recordedDay).length;
+        const need = neededDays(period);
+        return { period, open: recorded >= need, recorded, need };
+      }),
+    };
+  }
+
   private async facts(
     userId: string,
     period: Period,
@@ -193,6 +218,25 @@ export class RetrospectiveService {
     today: string,
     goals: Parameters<typeof buildFacts>[0]['goals'],
   ) {
+    const { days, range } = await this.days(userId, to, today);
+    const length = PERIOD_DAYS[period];
+    const nextMorningSleep = new Map<string, number>();
+    for (const day of days.values()) {
+      const sleep = days.get(addDays(day.date, 1))?.sleepMinutes;
+      if (sleep != null) nextMorningSleep.set(day.date, sleep);
+    }
+    return buildFacts({
+      period,
+      current: range(to, length),
+      previous: range(addDays(to, -length), length),
+      recent: range(addDays(to, -1), 30),
+      nextMorningSleep,
+      goals,
+    });
+  }
+
+  /** The user's records by Korean day over the loaded span, ending today. */
+  private async days(userId: string, to: string, today: string) {
     const start = addDays(to, -(LOADED_DAYS - 1));
     // Through today, for the sleep that followed yesterday's caffeine.
     const where = { userId, recordDate: { gte: dateOf(start), lte: dateOf(today) } };
@@ -270,19 +314,6 @@ export class RetrospectiveService {
 
     const range = (end: string, length: number) =>
       Array.from({ length }, (_, index) => days.get(addDays(end, index - length + 1))!);
-    const length = PERIOD_DAYS[period];
-    const nextMorningSleep = new Map<string, number>();
-    for (const day of days.values()) {
-      const sleep = days.get(addDays(day.date, 1))?.sleepMinutes;
-      if (sleep != null) nextMorningSleep.set(day.date, sleep);
-    }
-    return buildFacts({
-      period,
-      current: range(to, length),
-      previous: range(addDays(to, -length), length),
-      recent: range(addDays(to, -1), 30),
-      nextMorningSleep,
-      goals,
-    });
+    return { days, range };
   }
 }
