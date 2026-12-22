@@ -12,6 +12,12 @@ import type { Profile } from '@/entities/profile';
 import { useTodaySleep } from '@/entities/sleep';
 import { MeditationOverlay, useMeditation } from '@/features/record-activity';
 import {
+  hasSeenRetrospective,
+  koreanToday,
+  markRetrospectiveSeen,
+  RetrospectiveDialogue,
+} from '@/features/room-retrospective';
+import {
   hasSeenTutorial,
   markTutorialSeen,
   ROTATE_GOAL,
@@ -123,6 +129,16 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
     markTutorialSeen(window.localStorage, userId);
     setTutorialDone(true);
   }, [userId]);
+  // Pressing the character looks back over past records; the [ ! ] bubble shows until the
+  // user has talked to it today (stored per browser, like the tutorial).
+  const [talking, setTalking] = useState(false);
+  const [talkedNow, setTalkedNow] = useState(false);
+  const talkedToday = useSyncExternalStore(
+    noSubscribe,
+    () => hasSeenRetrospective(window.localStorage, userId, koreanToday()),
+    () => true,
+  );
+  const closeTalk = useCallback(() => setTalking(false), []);
   const sleep = useTodaySleep(userId);
   const caffeine = useTodayCaffeine(userId);
   const meals = useTodayMealProgress(userId);
@@ -154,6 +170,13 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
   });
   const tutorialStep = Math.min(movedStep ?? savedStep, lines.length - 1);
   const step = tutorialActive ? lines[tutorialStep] : undefined;
+  const canTalk = !tutorialActive && !panel && !shop && !meditating;
+  const startTalk = () => {
+    if (!canTalk) return;
+    markRetrospectiveSeen(window.localStorage, userId, koreanToday());
+    setTalkedNow(true);
+    setTalking(true);
+  };
   const nextStep = () => {
     turned.current = 0;
     if (tutorialStep + 1 >= lines.length) return finishTutorial();
@@ -191,6 +214,8 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           statuses={statuses}
           avatar={profile.avatar}
           showcase={showcase}
+          onCharacterSelect={startTalk}
+          characterNotice={canTalk && !talking && !talkedToday && !talkedNow}
           onRotate={(radians) => {
             // A real drag, not a click: the room has to turn a fair way before moving on.
             if (step?.waitFor !== 'rotate') return;
@@ -199,6 +224,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           }}
           onSelect={(key) => {
             if (meditating) return;
+            setTalking(false);
             // Until the character asks for it, objects stay shut: opening one while the camera
             // is held on another object would leave the panel unable to close.
             if (step && step.waitFor !== 'select') return;
@@ -254,7 +280,10 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           type="button"
           aria-label="상점 열기"
           aria-haspopup="dialog"
-          onClick={() => setShop({ closing: false })}
+          onClick={() => {
+            setTalking(false);
+            setShop({ closing: false });
+          }}
           className={`${chipClass} pointer-events-auto grid size-11 cursor-pointer place-items-center rounded-full text-[#1f2e3b] transition-colors hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
         >
           <svg
@@ -289,7 +318,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         />
       )}
       <p
-        hidden={step !== undefined || shop !== null || meditating}
+        hidden={step !== undefined || shop !== null || meditating || talking}
         className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center sm:bottom-12 text-[13px] text-[#55656f]"
       >
         드래그해서 방을 돌려 보세요 · 이름표가 붙은 물건을 누르면 기록해요
@@ -303,6 +332,14 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           total={lines.length}
           onNext={nextStep}
           onSkip={finishTutorial}
+        />
+      )}
+      {talking && canTalk && (
+        <RetrospectiveDialogue
+          userId={userId}
+          name={profile.nickname}
+          avatar={profile.avatar}
+          onClose={closeTalk}
         />
       )}
       {panel && (

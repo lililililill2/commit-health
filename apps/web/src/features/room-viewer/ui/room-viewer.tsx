@@ -45,6 +45,8 @@ function RoomScene({
   showcase,
   onHoverChange,
   onSelect,
+  onCharacterSelect,
+  onCharacterHover,
   onReady,
 }: {
   runtime: RoomRuntime;
@@ -55,6 +57,8 @@ function RoomScene({
   showcase: RoomShowcase | null;
   onHoverChange: (key: RoomItemKey | null) => void;
   onSelect: (key: RoomItemKey) => void;
+  onCharacterSelect?: () => void;
+  onCharacterHover: (hovered: boolean) => void;
   onReady: () => void;
 }) {
   const { scene } = useGLTF(ROOM_MODEL_URL);
@@ -161,7 +165,24 @@ function RoomScene({
           if (key) onSelect(key);
         }}
       />
-      {character && <primitive object={character.object} />}
+      {character && (
+        <primitive
+          object={character.object}
+          onPointerMove={(event: ThreeEvent<PointerEvent>) => {
+            if (!onCharacterSelect || runtime.browsing) return;
+            // The character stands in front of the room: hovering it is not hovering an object.
+            event.stopPropagation();
+            if (runtime.hover(null)) onHoverChange(null);
+            onCharacterHover(true);
+          }}
+          onPointerOut={() => onCharacterHover(false)}
+          onClick={(event: ThreeEvent<MouseEvent>) => {
+            if (!onCharacterSelect || event.delta > 6 || runtime.browsing) return;
+            event.stopPropagation();
+            onCharacterSelect();
+          }}
+        />
+      )}
     </>
   );
 }
@@ -193,6 +214,8 @@ export function RoomViewer({
   showcase = null,
   onSelect,
   onRotate,
+  onCharacterSelect,
+  characterNotice = false,
   label = '내 방. 드래그해서 돌리고, 이름표가 붙은 물건을 누르면 기록해요.',
 }: {
   /** Record object the camera zooms toward while its panel is open. */
@@ -207,6 +230,10 @@ export function RoomViewer({
   showcase?: RoomShowcase | null;
   /** Omitted for a friend's room: objects only show whether they are done and cannot be opened. */
   onSelect?: (key: RoomItemKey) => void;
+  /** Pressing the character; omitted where it cannot be talked to. */
+  onCharacterSelect?: () => void;
+  /** Shows a [ ! ] bubble above the character's head: it has something to say. */
+  characterNotice?: boolean;
   /** Accessible name of the canvas. */
   label?: string;
   /** While the user drags the room around: how far it just turned, in radians (always positive). */
@@ -214,6 +241,7 @@ export function RoomViewer({
 }) {
   const [runtime] = useState(createRoomRuntime);
   const [hovered, setHovered] = useState<RoomItemKey | null>(null);
+  const [characterHovered, setCharacterHovered] = useState(false);
   const [ready, setReady] = useState(false);
   const tooltip = useRef<HTMLDivElement>(null);
   const markReady = useMemo(() => () => setReady(true), []);
@@ -230,7 +258,9 @@ export function RoomViewer({
     <div
       className={cn(
         'relative size-full',
-        hovered && onSelect ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing',
+        (hovered && onSelect) || (characterHovered && onCharacterSelect)
+          ? 'cursor-pointer'
+          : 'cursor-grab active:cursor-grabbing',
       )}
       onPointerMove={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
@@ -272,6 +302,8 @@ export function RoomViewer({
               showcase={showcase}
               onHoverChange={setHovered}
               onSelect={onSelect ?? ignoreSelect}
+              onCharacterSelect={onCharacterSelect}
+              onCharacterHover={setCharacterHovered}
               onReady={markReady}
             />
           </Suspense>
@@ -327,6 +359,22 @@ export function RoomViewer({
           )}
         </div>
       ))}
+      {characterNotice && onCharacterSelect && (
+        <button
+          type="button"
+          ref={(element) => {
+            runtime.setCharacterLabel(element);
+            return () => runtime.setCharacterLabel(null);
+          }}
+          aria-label="캐릭터와 이야기하기"
+          onClick={onCharacterSelect}
+          className="absolute top-0 left-0 cursor-pointer opacity-0 transition-opacity duration-200 focus-visible:outline-none"
+        >
+          <span className="relative mb-3 grid size-10 place-items-center rounded-full bg-white text-lg font-black text-[#e0793a] shadow-[0_6px_14px_rgb(31_51_71/0.18)] motion-safe:animate-bounce after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-x-[6px] after:border-t-[8px] after:border-x-transparent after:border-t-white">
+            !
+          </span>
+        </button>
+      )}
       <div
         ref={tooltip}
         role="tooltip"

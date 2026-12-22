@@ -164,6 +164,10 @@ export function createRoomRuntime() {
   const items = new Map<RoomItemKey, { object: Object3D; top: Vector3; seat: Vector3 }>();
   const labels: Partial<Record<RoomItemKey, HTMLElement | null>> = {};
   let character: AvatarInstance | null = null;
+  // The bubble above the character's head, and how high the head is above its feet.
+  let characterLabel: HTMLElement | null = null;
+  let headHeight = 0;
+  const head = new Vector3();
   let floor: FloorGrid | null = null;
   // Turning points still to walk through; empty while the character stands still.
   const route: Vector3[] = [];
@@ -226,6 +230,9 @@ export function createRoomRuntime() {
     },
     setLabel(key: RoomItemKey, element: HTMLElement | null) {
       labels[key] = element;
+    },
+    setCharacterLabel(element: HTMLElement | null) {
+      characterLabel = element;
     },
     setControls(next: OrbitTarget | null) {
       controls = next;
@@ -397,6 +404,7 @@ export function createRoomRuntime() {
       next.object.traverse((object) => {
         object.castShadow = true;
       });
+      headHeight = new Box3().setFromObject(next.object).max.y - next.object.position.y;
     },
 
     frame(
@@ -504,6 +512,17 @@ export function createRoomRuntime() {
           (focused === null || focused === key);
         label.style.transform = `translate(${((screen.x + 1) / 2) * width}px, ${((1 - screen.y) / 2) * height}px) translate(-50%, -100%)`;
         label.style.opacity = visible ? '1' : '0';
+      }
+      if (characterLabel) {
+        const visible = Boolean(character) && !browsing && focused === null && !seated;
+        if (character) {
+          head.copy(character.object.position);
+          head.y += headHeight;
+          screen.copy(head).project(camera);
+          characterLabel.style.transform = `translate(${((screen.x + 1) / 2) * width}px, ${((1 - screen.y) / 2) * height}px) translate(-50%, -100%)`;
+        }
+        characterLabel.style.opacity = visible ? '1' : '0';
+        characterLabel.style.pointerEvents = visible ? 'auto' : 'none';
       }
       if (walls.length) firstFrame = false;
       frameCount += 1;
