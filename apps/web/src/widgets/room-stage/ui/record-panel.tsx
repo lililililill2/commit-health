@@ -181,6 +181,17 @@ function PanelBody({
             max={100}
             format={(value) => `${Math.round(value)}점`}
           />
+          {/* The desktop app has no download yet, so the link is shown but does not navigate. */}
+          <p className="text-center text-[12px] leading-5 text-[#55656f]">
+            데스크톱 앱으로 편리하게 기록하세요 ·{' '}
+            <a
+              aria-disabled="true"
+              title="준비 중이에요"
+              className="cursor-not-allowed font-medium text-[#397ea9] underline underline-offset-2"
+            >
+              앱 내려받기
+            </a>
+          </p>
         </div>
       );
     case 'stretch':

@@ -1,5 +1,7 @@
 packages:
   - apps/*
+  # Electron widget built on its own with npm, like apps/android with Gradle.
+  - '!apps/desktop-widget'
 
 overrides:
   '@teachablemachine/pose@0.8.6>@tensorflow-models/posenet': 2.2.0

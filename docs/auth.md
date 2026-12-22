@@ -90,6 +90,26 @@ callback 응답은 즉시 깨끗한 프론트엔드 URL로 이동하고 `no-stor
 - 연결을 해제해도 이미 올린 걸음 수 기록은 남습니다.
 - 앱은 마지막 `GET /api/app/home` 응답을 오프라인 표시용으로 앱 내부에 저장합니다. 백업에서 빼고, 로그아웃하거나 웹에서 연결이 해제되면 지웁니다.
 
+## 데스크톱 컨디션 위젯 연결
+
+Windows 컨디션 위젯은 Google 로그인을 직접 하지 않고, 웹에 로그인한 사용자가 발급한 1회용 연결 코드로 위젯 전용 Bearer 토큰을 받습니다.
+
+| API                                | 접근          | 결과                                                                               |
+| ---------------------------------- | ------------- | ---------------------------------------------------------------------------------- |
+| `POST /api/desktop/pairing-code`   | 로그인 + CSRF | `{ challenge? }`로 10분 만료 1회용 코드 `{ code: "XXXX-XXXX", expiresAt }` 발급    |
+| `POST /api/desktop/auth/pair`      | 공개          | `{ code, deviceName, verifier? }`를 확인하고 `{ token }` 발급, 코드는 즉시 폐기    |
+| `DELETE /api/desktop/auth/session` | 위젯 토큰     | 위젯에서 연결 해제, 204                                                            |
+| `GET /api/desktop/condition`       | 위젯 토큰     | `{ recordDate, dayEndsAt, condition: { score, note, updatedAt } \| null }`         |
+| `PUT /api/desktop/condition`       | 위젯 토큰     | `{ score: 0–100, note? (60자) }`를 오늘(한국 날짜) 컨디션으로 저장, 위와 같은 응답 |
+| `GET /api/desktop/device`          | 로그인        | `{ device: { name, connectedAt, lastSeenAt } \| null }`                            |
+| `DELETE /api/desktop/device`       | 로그인 + CSRF | 웹에서 연결 해제, 204                                                              |
+
+- 브라우저 로그인: 위젯이 `127.0.0.1`의 임시 포트에서 기다리며 `/desktop/connect?port=…&challenge=…`를 엽니다. 로그인한 사용자가 "위젯 연결하기"를 누르면 웹이 challenge를 붙여 코드를 발급받아 `http://127.0.0.1:port/callback`으로만 넘깁니다. challenge가 있는 코드는 위젯이 가진 verifier(`base64url(SHA-256(verifier)) = challenge`)와 함께여야 교환됩니다.
+- 코드 입력: 설정의 "데스크톱 위젯 연결"에서 challenge 없는 코드를 받아 위젯에 입력합니다. 코드는 혼동 문자를 뺀 32자 집합의 8자리이고 DB에는 해시만 저장하며 계정당 1개(새로 발급하면 이전 코드 폐기)입니다.
+- 위젯 토큰은 32바이트 무작위 값이며 DB에는 SHA-256 해시만 저장합니다. 계정당 위젯 1대이며 다시 연결하면 이전 위젯 토큰을 교체합니다. 폰 연결(`AppDevice`)과는 따로 관리합니다.
+- 위젯 토큰 경로는 `@DesktopAuth()`로 표시하며 쿠키 세션으로는 접근할 수 없고, 위젯 토큰으로는 쿠키 세션 경로나 앱 토큰 경로에 접근할 수 없습니다.
+- 컨디션 `note`를 생략하면 저장된 한마디를 유지하고, 빈 문자열이면 지웁니다. 웹 컨디션 패널도 같은 한마디를 보여 주고 고칠 수 있습니다.
+
 ## 이후 사용자 데이터 구현 규칙
 
 백엔드 API는 기본적으로 인증이 필요합니다. 공개할 경로에만 `@Public()`을 명시합니다.

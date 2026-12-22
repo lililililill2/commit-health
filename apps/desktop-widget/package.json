@@ -1,0 +1,57 @@
+{
+  "name": "commit-health-desktop-widget",
+  "version": "1.0.1",
+  "description": "Commit Health 컨디션 위젯",
+  "author": "happy-widget",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis",
+    "dist:portable": "electron-builder --win portable"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.4"
+  },
+  "devDependencies": {
+    "electron": "^31.3.1",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.happywidget.app",
+    "productName": "컨디션 위젯",
+    "files": [
+      "main.js",
+      "preload.js",
+      "tray-icon.png",
+      "build/icon.ico",
+      "renderer/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://emotion.sharetion.kro.kr/downloads/"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "portable",
+        "nsis"
+      ]
+    },
+    "portable": {
+      "artifactName": "happy-widget.exe"
+    },
+    "nsis": {
+      "artifactName": "happy-widget-setup.exe",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true
+    }
+  },
+  "private": true
+}
