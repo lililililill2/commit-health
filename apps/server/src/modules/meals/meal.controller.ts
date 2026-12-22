@@ -1,7 +1,14 @@
 import { Body, Controller, Delete, Get, HttpCode, Put, Query } from '@nestjs/common';
 
 import { CurrentUser, type SessionUser } from '../../auth/auth-context.js';
-import { MealDateDto, SaveMealDayDto, SchoolDto, SchoolSearchDto } from './meal.dto.js';
+import { CalorieEstimateService } from './calorie-estimate.service.js';
+import {
+  CalorieEstimateDto,
+  MealDateDto,
+  SaveMealDayDto,
+  SchoolDto,
+  SchoolSearchDto,
+} from './meal.dto.js';
 import { MealService } from './meal.service.js';
 import { NeisService } from './neis.service.js';
 
@@ -10,6 +17,7 @@ export class MealController {
   constructor(
     private readonly meals: MealService,
     private readonly neis: NeisService,
+    private readonly calories: CalorieEstimateService,
   ) {}
 
   @Get()
@@ -25,6 +33,11 @@ export class MealController {
   @Get('today-progress')
   progress(@CurrentUser() user: SessionUser) {
     return this.meals.todayProgress(user.id);
+  }
+
+  @Get('calorie-estimate')
+  estimate(@CurrentUser() user: SessionUser, @Query() { name }: CalorieEstimateDto) {
+    return this.calories.estimate(user.id, name);
   }
 
   @Get('schools')

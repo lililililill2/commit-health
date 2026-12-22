@@ -11,3 +11,7 @@ export const mealInput =
 
 export const mealMuted = 'text-sm text-[#55656f]';
 export const mealAlert = 'text-sm text-[#9a3324]';
+
+/** Small pill buttons for quick picks such as recent foods. */
+export const mealChip =
+  'inline-flex min-h-9 cursor-pointer items-center rounded-full border border-[#c9d6da] bg-white px-3 text-sm text-[#1b2a31] hover:bg-[#e8f0f2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9] disabled:cursor-not-allowed disabled:opacity-50';

@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   canSaveSlot,
   dayInput,
+  savedKinds,
   draftSlot,
   hasMeal,
   mainMealKinds,
@@ -41,6 +42,28 @@ test('skipped is explicit and unfinished manual input cannot be saved', () => {
   assert.equal(request.meals[0].skipped, true);
   assert.equal(request.meals[1].items[0].name, '김밥');
   assert.equal(request.requestId, 'stable-retry-id');
+});
+
+test('only answered or already saved meals are sent', () => {
+  const empty = draftSlot();
+  const lunch = {
+    ...empty,
+    items: [
+      { key: 'x', name: '김밥', source: 'MANUAL', input: { name: '김밥' }, portions: 1, kcal: '' },
+    ],
+  };
+  const slots = { BREAKFAST: empty, LUNCH: lunch, DINNER: empty, SNACK: empty };
+  assert.deepEqual(savedKinds(slots), ['LUNCH']);
+  const cleared = { ...slots, DINNER: { ...empty, previous: { id: 'd', revision: 2 } } };
+  const request = dayInput('2026-11-25', { requestId: 'r', slots: cleared }, cleared);
+  assert.deepEqual(
+    request.meals.map(({ kind, items }) => [kind, items.length]),
+    [
+      ['LUNCH', 1],
+      ['DINNER', 0],
+    ],
+  );
+  assert.deepEqual(savedKinds({ ...slots, LUNCH: empty }), []);
 });
 
 test('a browser draft survives reopening and carries no state into another date key', (context) => {

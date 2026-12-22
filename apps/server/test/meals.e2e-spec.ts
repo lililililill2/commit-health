@@ -9,7 +9,6 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/config/configure-app.js';
 import { AuthService } from '../src/modules/auth/auth.service.js';
-import { catalogById, catalogVersion } from '../src/modules/meals/meal-catalog.js';
 import { NeisService } from '../src/modules/meals/neis.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -122,8 +121,11 @@ describe('Meal records', () => {
     await write(client().put(`${path}/day`))
       .send({
         ...payload,
-        meals: [payload.meals[0], payload.meals[1], { kind: 'DINNER', items: [] }],
+        meals: [payload.meals[0], payload.meals[1], payload.meals[1]],
       })
+      .expect(400);
+    await write(client().put(`${path}/day`))
+      .send({ ...payload, meals: [{ kind: 'SNACK', skipped: true, items: [] }] })
       .expect(400);
     expect(writeDay).not.toHaveBeenCalled();
     await write(client().put(`${path}/day`))
@@ -152,6 +154,38 @@ describe('Meal records', () => {
       .send(payload)
       .expect(204);
     expect(writeDay).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves only the meals sent and clears a meal sent empty', async () => {
+    await write(client().put(`${path}/day`))
+      .send({
+        requestId: randomUUID(),
+        date,
+        meals: [{ kind: 'LUNCH', items: [{ name: '김밥' }] }],
+      })
+      .expect(204);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId, kind: 'LUNCH' }),
+    });
+
+    create.mockClear();
+    findMany.mockResolvedValue([{ ...record, requestId: randomUUID() }]);
+    deleteMany.mockResolvedValueOnce({ count: 1 });
+    await write(client().put(`${path}/day`))
+      .send({
+        requestId: randomUUID(),
+        date,
+        meals: [
+          { kind: 'LUNCH', items: [], previous: { id, revision: 1 } },
+          { kind: 'DINNER', items: [] },
+        ],
+      })
+      .expect(204);
+    expect(deleteMany).toHaveBeenCalledWith({
+      where: { userId, recordDate: new Date(date), kind: 'LUNCH', id, revision: 1 },
+    });
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('protects a saved day against edits prepared from stale records', async () => {
@@ -227,19 +261,11 @@ describe('Meal records', () => {
     expect(writeDay).not.toHaveBeenCalled();
   });
 
-  it('checks the catalog version and snapshots canonical nutrition reference values', async () => {
-    const food = [...catalogById.values()].find(({ basis }) => basis === '100ml');
-    if (!food) throw new Error('Expected a reference per 100ml');
-    const items = [{ foodId: food.id }];
+  it('no longer accepts food catalog ids now that foods are entered by name', async () => {
     await write(client().put(`${path}/day`))
-      .send(lunchDay({ items }))
-      .expect(409);
-    await write(client().put(`${path}/day`))
-      .send(lunchDay({ items, catalogVersion }))
-      .expect(204);
-    expect(createdLunch()).toMatchObject([
-      { name: food.name, source: 'CATALOG', kcal: food.kcal, basis: '100ml', catalogVersion },
-    ]);
+      .send(lunchDay({ items: [{ foodId: 'food_46dc80385185483f' }] }))
+      .expect(400);
+    expect(writeDay).not.toHaveBeenCalled();
   });
 
   it('keeps stored snapshots when editing and scopes the update to the previous revision', async () => {
@@ -271,44 +297,26 @@ describe('Meal records', () => {
     });
   });
 
-  it('calculates energy using only the official basis and the submitted amount', async () => {
-    const food = [...catalogById.values()].find((item) => item.basis === '100ml' && item.kcal > 0);
-    if (!food) throw new Error('Expected a reference per 100ml');
-    await write(client().put(`${path}/day`))
-      .send(lunchDay({ items: [{ foodId: food.id, amount: 0 }], catalogVersion }))
-      .expect(400);
+  it('stores 1-serving calories for named foods and leaves unknown values uncalculated', async () => {
     await write(client().put(`${path}/day`))
       .send(lunchDay({ items: [{ name: '밥', amount: 100 }] }))
       .expect(400);
     await write(client().put(`${path}/day`))
-      .send(lunchDay({ items: [{ foodId: food.id, amount: 125.5 }], catalogVersion }))
-      .expect(204);
-    expect(createdLunch()).toMatchObject([
-      { basis: '100ml', amount: 125.5, energyKcal: Math.round(food.kcal * 125.5) / 100 },
-    ]);
-  });
-
-  it('stores manual and verified 1-serving calories and leaves unknown values uncalculated', async () => {
-    const foodId = 'food_46dc80385185483f';
-    await write(client().put(`${path}/day`))
-      .send(lunchDay({ items: [{ foodId, portions: 1, kcalPerPortion: 100 }], catalogVersion }))
+      .send(lunchDay({ items: [{ name: '밥', kcalPerPortion: 300 }] }))
       .expect(400);
     await write(client().put(`${path}/day`))
       .send(
         lunchDay({
           items: [
-            { foodId, portions: 0.5 },
             { name: '직접 입력', portions: 1.5, kcalPerPortion: 120 },
             { name: '열량 모름', portions: 1 },
           ],
-          catalogVersion,
         }),
       )
       .expect(204);
     expect(createdLunch()).toMatchObject([
-      { portions: 0.5, kcalPerPortion: 500.4, energyKcal: 250.2 },
-      { portions: 1.5, kcalPerPortion: 120, energyKcal: 180 },
-      { portions: 1, kcalPerPortion: null, energyKcal: null },
+      { source: 'MANUAL', portions: 1.5, kcalPerPortion: 120, energyKcal: 180 },
+      { source: 'MANUAL', portions: 1, kcalPerPortion: null, energyKcal: null },
     ]);
   });
 
