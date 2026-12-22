@@ -95,15 +95,20 @@ export function FriendsPage() {
               <FriendsSummary friends={friends} />
               <ul className="flex flex-col gap-3">
                 {friends.map((friend) => (
-                  <li key={friend.id} className="flex items-center gap-2.5">
-                    <div className="min-w-0 flex-1">
-                      <FriendCard
+                  <li key={friend.id} className="relative">
+                    <FriendCard
+                      friend={friend}
+                      selected={friend.id === selected?.id}
+                      onSelect={() => select(friend.id)}
+                      className="pr-17"
+                    />
+                    {userId && (
+                      <GiftButton
+                        userId={userId}
                         friend={friend}
-                        selected={friend.id === selected?.id}
-                        onSelect={() => select(friend.id)}
+                        className="absolute top-1/2 right-4 -translate-y-1/2"
                       />
-                    </div>
-                    {userId && <GiftButton userId={userId} friend={friend} />}
+                    )}
                   </li>
                 ))}
               </ul>
