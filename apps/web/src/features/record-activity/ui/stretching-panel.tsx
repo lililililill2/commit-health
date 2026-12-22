@@ -52,21 +52,6 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
         {exercise.title}
       </h2>
       <p className="text-sm leading-6 text-[#4a5f69]">{exercise.description}</p>
-      {!usingCamera && (
-        <div className="grid grid-cols-2 gap-3" aria-label="따라 할 동작">
-          {(['left', 'right'] as const).map((side, index) => (
-            <figure
-              key={side}
-              className="flex flex-col items-center gap-1 rounded-lg bg-white/80 px-2 pt-3 pb-2"
-            >
-              <StretchPictogram side={side} className="size-24" />
-              <figcaption className="text-xs text-[#4a5f69]">
-                {index + 1}. {side === 'left' ? '왼팔' : '오른팔'} 10초
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-      )}
       <div
         className={cn(
           'gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-1',
@@ -102,6 +87,27 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
                 exercise.flipInput && '-scale-x-100',
               )}
             />
+            {/* The moves to copy, shown while the pose model loads and faded out once it runs. */}
+            <div
+              aria-hidden={status !== 'loading'}
+              className={cn(
+                'pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-[#f2f6f5]/92 transition-opacity duration-700 ease-out motion-reduce:transition-none starting:opacity-0 lg:rounded-2xl',
+                status === 'loading' ? 'opacity-100' : 'opacity-0',
+              )}
+            >
+              <p className="text-sm font-bold text-[#1f2d3a]">이렇게 따라 해요</p>
+              <div className="flex gap-3 lg:gap-6">
+                {(['left', 'right'] as const).map((side, index) => (
+                  <figure key={side} className="flex flex-col items-center gap-1">
+                    <StretchPictogram side={side} className="size-24 lg:size-40" />
+                    <figcaption className="text-xs text-[#4a5f69] lg:text-sm">
+                      {index + 1}. {side === 'left' ? '왼팔' : '오른팔'} 10초
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+              <p className="text-xs text-[#55656f]">자세 인식 모델을 준비하는 중…</p>
+            </div>
             {status === 'running' && (
               <p
                 aria-hidden="true"
@@ -137,10 +143,7 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
                 className="block h-3 w-full accent-[#397ea9]"
               />
             </div>
-            <div className="flex items-center gap-4 rounded-lg bg-white/80 p-3">
-              <StretchPictogram side={direction} className="size-24" />
-              <p className="text-sm leading-6 text-[#4a5f69]">{guidance}</p>
-            </div>
+            <p className="text-sm leading-6 text-[#4a5f69]">{guidance}</p>
             <p className="text-xs leading-5 text-[#4a5f69]">
               인식 확률이 90% 이상일 때만 시간이 쌓여요.
             </p>
