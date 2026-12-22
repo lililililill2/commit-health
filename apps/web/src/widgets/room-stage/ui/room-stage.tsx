@@ -210,19 +210,22 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       </div>
 
       <div className="pointer-events-none absolute top-5 left-5 flex flex-col items-start gap-4 sm:top-7 sm:left-8 sm:gap-5">
-        <Link
-          href="/records"
-          className={`${chipClass} pointer-events-auto flex items-center gap-3 rounded-full py-2.5 pr-4.5 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
-        >
-          <span aria-hidden="true" className="size-11 rounded-full bg-[#d4e8ed]" />
-          <span className="text-[15px] font-bold">{profile.nickname}</span>
-          <span className="flex gap-1 border-l border-[#e3ebed] pl-3 text-[13px]">
-            <span className="text-[#55656f]">오늘</span>
-            <span className="font-bold text-[#1f2e3b]">
-              {doneToday} / {profile.goals.dailyRecordTarget}
+        <div className="flex items-center gap-3">
+          <Link
+            href="/records"
+            className={`${chipClass} pointer-events-auto flex items-center gap-3 rounded-full py-2.5 pr-4.5 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
+          >
+            <span aria-hidden="true" className="size-11 rounded-full bg-[#d4e8ed]" />
+            <span className="text-[15px] font-bold">{profile.nickname}</span>
+            <span className="flex gap-1 border-l border-[#e3ebed] pl-3 text-[13px]">
+              <span className="text-[#55656f]">오늘</span>
+              <span className="font-bold text-[#1f2e3b]">
+                {doneToday} / {profile.goals.dailyRecordTarget}
+              </span>
             </span>
-          </span>
-        </Link>
+          </Link>
+          <CoinChip className="pointer-events-auto" />
+        </div>
         <nav aria-label="메뉴" className="pointer-events-auto">
           <ul className="flex flex-col items-start gap-1.5">
             {MENU.map((item) => (
@@ -247,7 +250,6 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         <p className={`${chipClass} hidden rounded-full px-4.5 py-3 text-sm font-medium sm:block`}>
           {today.format(new Date())}
         </p>
-        <CoinChip />
         <button
           type="button"
           aria-label="상점 열기"

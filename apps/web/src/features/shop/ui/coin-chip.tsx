@@ -123,7 +123,7 @@ export function CoinChip({ className }: { className?: string }) {
           key={burst.id}
           role="status"
           className={cn(
-            'pointer-events-none absolute top-full right-0 z-20 mt-2 rounded-xl bg-white px-3 py-2 text-[13px] whitespace-nowrap shadow-[0_8px_16px_rgb(31_51_71/0.14)] transition duration-300 ease-out motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0',
+            'pointer-events-none absolute top-full left-0 z-20 mt-2 rounded-xl bg-white px-3 py-2 text-[13px] whitespace-nowrap shadow-[0_8px_16px_rgb(31_51_71/0.14)] transition duration-300 ease-out motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0',
             burst.leaving && 'opacity-0',
           )}
         >
