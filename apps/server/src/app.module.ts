@@ -15,6 +15,7 @@ import { ProfileModule } from './modules/profile/profile.module.js';
 import { RecordsModule } from './modules/records/records.module.js';
 import { FriendsModule } from './modules/friends/friends.module.js';
 import { ShopModule } from './modules/shop/shop.module.js';
+import { RetrospectiveModule } from './modules/retrospective/retrospective.module.js';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { ShopModule } from './modules/shop/shop.module.js';
     RecordsModule,
     FriendsModule,
     ShopModule,
+    RetrospectiveModule,
   ],
 })
 export class AppModule {}

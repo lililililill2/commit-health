@@ -1,0 +1,168 @@
+import { describe, expect, it } from '@jest/globals';
+
+import {
+  buildFacts,
+  formatMinutes,
+  isLateCaffeine,
+  templateLines,
+  type DayRecord,
+  type Goals,
+} from './retrospective-facts.js';
+import { parseLines } from './retrospective.service.js';
+
+const goals: Goals = {
+  sleepGoalMinutes: 420,
+  caffeineLimitMg: 200,
+  stretchingPerWeek: 3,
+  meditationPerWeek: 2,
+  stepsGoal: 6000,
+};
+
+const blank = (date: string): DayRecord => ({
+  date,
+  sleepMinutes: null,
+  condition: null,
+  caffeineMg: null,
+  lateCaffeine: false,
+  meals: 0,
+  stretching: 0,
+  meditation: 0,
+  steps: null,
+});
+const days = (count: number, start: number, fill: (index: number) => Partial<DayRecord>) =>
+  Array.from({ length: count }, (_, index) => ({
+    ...blank(`2026-12-${String(start + index).padStart(2, '0')}`),
+    ...fill(index),
+  }));
+
+describe('retrospective facts', () => {
+  it('formats minutes and finds caffeine after 3 pm in Korea', () => {
+    expect(formatMinutes(370)).toBe('6시간 10분');
+    expect(formatMinutes(420)).toBe('7시간');
+    expect(formatMinutes(40)).toBe('40분');
+    expect(isLateCaffeine(new Date('2026-12-21T05:59:00Z'))).toBe(false); // 14:59 KST
+    expect(isLateCaffeine(new Date('2026-12-21T06:00:00Z'))).toBe(true); // 15:00 KST
+  });
+
+  it('says little and suggests a first record when nothing was recorded', () => {
+    const facts = buildFacts({
+      period: 'day',
+      current: days(1, 21, () => ({})),
+      previous: [],
+      recent: [],
+      nextMorningSleep: new Map(),
+      goals,
+    });
+    expect(facts.recordedDays).toBe(0);
+    expect(templateLines(facts)).toEqual([
+      '어제는 기록이 없어서 돌아볼 이야기가 별로 없어요.',
+      '오늘은 일어나면 잠 기록부터 남겨볼까요?',
+    ]);
+  });
+
+  it('praises a day against the goal and the usual, and suggests from the first concern', () => {
+    const facts = buildFacts({
+      period: 'day',
+      current: days(1, 21, () => ({
+        sleepMinutes: 450,
+        condition: 80,
+        caffeineMg: 150,
+        lateCaffeine: true,
+        meals: 3,
+        stretching: 1,
+      })),
+      previous: [],
+      recent: days(30, 1, () => ({ sleepMinutes: 380, condition: 60 })),
+      nextMorningSleep: new Map(),
+      goals,
+    });
+    expect(facts.good).toEqual([
+      '7시간 30분 잤어요. 목표 7시간을 채웠어요.',
+      '잠이 평소보다 1시간 10분 늘었어요.',
+      '컨디션이 평소보다 20점 좋았어요.',
+      '스트레칭도 했어요.',
+    ]);
+    expect(facts.watch.map((item) => item.kind)).toEqual(['late-caffeine']);
+    expect(facts.suggestion).toBe('오늘은 오후 3시 이후 커피를 참아보는 건 어때요?');
+  });
+
+  it('finds links in a week only with enough days on both sides', () => {
+    // Four short-sleep days with low condition and late coffee, three long-sleep good days.
+    const week = days(7, 15, (index) =>
+      index < 4
+        ? { sleepMinutes: 330, condition: 50, caffeineMg: 300, lateCaffeine: true, meals: 2 }
+        : { sleepMinutes: 450, condition: 80, caffeineMg: 100, meals: 3 },
+    );
+    const nextMorningSleep = new Map(
+      week.map((day, index) => [day.date, index < 4 ? 330 : 450] as const),
+    );
+    const facts = buildFacts({
+      period: 'week',
+      current: week,
+      previous: days(7, 8, () => ({ sleepMinutes: 400, condition: 60 })),
+      recent: [],
+      nextMorningSleep,
+      goals,
+    });
+    expect(facts.summary).toBe('지난 일주일 중 7일을 기록했어요.');
+    expect(facts.links).toEqual([
+      '목표만큼 잔 날은 컨디션이 평균 30점 높았어요.',
+      '카페인을 늦게 또는 많이 마신 다음 날은 잠이 평균 2시간 짧았어요.',
+    ]);
+    expect(facts.watch.map((item) => item.kind)).toEqual([
+      'sleep-short',
+      'late-caffeine',
+      'caffeine-over',
+    ]);
+
+    const fewDays = buildFacts({
+      period: 'week',
+      current: days(7, 15, (index) => (index < 2 ? week[index] : {})),
+      previous: [],
+      recent: [],
+      nextMorningSleep,
+      goals,
+    });
+    expect(fewDays.links).toEqual([]);
+    expect(fewDays.watch.map((item) => item.text)).toContain('수면 기록이 2일뿐이에요.');
+  });
+
+  it('keeps the plain lines to six with the suggestion last', () => {
+    const facts = buildFacts({
+      period: 'week',
+      current: days(7, 15, () => ({ sleepMinutes: 450, condition: 70, stretching: 1, meals: 3 })),
+      previous: days(7, 8, () => ({ sleepMinutes: 400, condition: 60 })),
+      recent: [],
+      nextMorningSleep: new Map(),
+      goals,
+    });
+    const lines = templateLines(facts);
+    expect(lines.length).toBeLessThanOrEqual(6);
+    expect(lines[0]).toBe('지난 일주일 중 7일을 기록했어요.');
+    expect(lines.at(-1)).toBe('지금처럼만 이어가면 충분해요!');
+  });
+
+  it('accepts AI lines only when they are well formed and use known numbers', () => {
+    const facts = buildFacts({
+      period: 'day',
+      current: days(1, 21, () => ({ sleepMinutes: 450, meals: 3 })),
+      previous: [],
+      recent: [],
+      nextMorningSleep: new Map(),
+      goals,
+    });
+    const answer = (lines: unknown) => `답: ${JSON.stringify({ lines })}`;
+    expect(
+      parseLines(
+        answer(['어제를 돌아볼게요.', '7시간 30분이나 잤네요!', '오늘도 화이팅해요.']),
+        facts,
+      ),
+    ).toEqual(['어제를 돌아볼게요.', '7시간 30분이나 잤네요!', '오늘도 화이팅해요.']);
+    // 9 hours was never in the facts.
+    expect(
+      parseLines(answer(['어제를 돌아볼게요.', '9시간 잤어요.', '좋아요.']), facts),
+    ).toBeNull();
+    expect(parseLines(answer(['하나', '둘']), facts)).toBeNull();
+    expect(parseLines('JSON이 아니에요', facts)).toBeNull();
+  });
+});

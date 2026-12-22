@@ -1,0 +1,176 @@
+import type { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
+import type { Server } from 'node:http';
+import request from 'supertest';
+
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/config/configure-app.js';
+import { koreanDay } from '../src/common/korean-day.js';
+import { Prisma } from '../src/generated/prisma/client.js';
+import { AuthService } from '../src/modules/auth/auth.service.js';
+import { addDays } from '../src/modules/records/records-overview.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+
+const origin = 'http://localhost:3000';
+const sessionToken = 'a'.repeat(43);
+const me = '11111111-1111-4111-8111-111111111111';
+const yesterday = addDays(koreanDay(new Date()).recordDate, -1);
+
+type Fn = (args: unknown) => Promise<unknown>;
+const many = () => ({ findMany: jest.fn<Fn>() });
+const db = {
+  userProfile: { findUnique: jest.fn<Fn>() },
+  retrospective: { findUnique: jest.fn<Fn>(), createMany: jest.fn<Fn>() },
+  sleepRecord: many(),
+  conditionRecord: many(),
+  caffeineRecord: many(),
+  caffeineFreeDay: many(),
+  mealRecord: many(),
+  activitySession: many(),
+  dailyAppMetric: many(),
+};
+const config = new ConfigService<Record<string, unknown>>({
+  NODE_ENV: 'test',
+  CORS_ORIGIN: origin,
+  FRONTEND_URL: origin,
+});
+const aiAnswer = (lines: string[]) =>
+  Promise.resolve(
+    new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ lines }) }] } }],
+      }),
+    ),
+  );
+
+describe('Retrospectives', () => {
+  let app: INestApplication<Server>;
+  const get = (period: string) =>
+    request(app.getHttpServer())
+      .get(`/api/retrospectives/${period}`)
+      .set('Cookie', `commit_health_session=${sessionToken}`)
+      .set('Origin', origin);
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ConfigService)
+      .useValue(config)
+      .overrideProvider(PrismaService)
+      .useValue({ client: db })
+      .overrideProvider(AuthService)
+      .useValue({
+        resolveSession: (token?: string) =>
+          token === sessionToken ? { user: { id: me }, csrfToken: 'b'.repeat(43) } : null,
+      })
+      .compile();
+    app = moduleRef.createNestApplication<INestApplication<Server>>();
+    configureApp(app);
+    await app.init();
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    config.set('GEMINI_API_KEY', undefined);
+    db.userProfile.findUnique.mockResolvedValue({
+      nickname: '건강이',
+      sleepGoalMinutes: 420,
+      caffeineLimitMg: 200,
+      stretchingPerWeek: 3,
+      meditationPerWeek: 2,
+      stepsGoal: 6000,
+    });
+    db.retrospective.findUnique.mockResolvedValue(null);
+    db.retrospective.createMany.mockResolvedValue({ count: 1 });
+    for (const table of [
+      db.sleepRecord,
+      db.conditionRecord,
+      db.caffeineRecord,
+      db.caffeineFreeDay,
+      db.mealRecord,
+      db.activitySession,
+      db.dailyAppMetric,
+    ])
+      table.findMany.mockResolvedValue([]);
+    db.sleepRecord.findMany.mockResolvedValue([
+      { recordDate: new Date(yesterday), durationMinutes: 450 },
+    ]);
+    db.caffeineRecord.findMany.mockResolvedValue([
+      {
+        recordDate: new Date(yesterday),
+        caffeineMg: new Prisma.Decimal(150),
+        consumedAt: new Date(`${yesterday}T16:30:00+09:00`),
+      },
+    ]);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+  afterAll(() => app?.close());
+
+  it('needs a session and a known period', async () => {
+    await request(app.getHttpServer()).get('/api/retrospectives/day').expect(401);
+    await get('year').expect(400);
+  });
+
+  it("looks back over yesterday from the user's own records, in plain lines without AI", async () => {
+    const { body } = (await get('day').expect(200)) as {
+      body: { period: string; from: string; to: string; lines: string[] };
+    };
+    expect(body).toMatchObject({ period: 'day', from: yesterday, to: yesterday });
+    expect(body.lines).toEqual([
+      '어제 하루를 돌아볼게요.',
+      '7시간 30분 잤어요. 목표 7시간을 채웠어요.',
+      '오후 3시 이후에 카페인을 마셨어요.',
+      '오늘은 오후 3시 이후 커피를 참아보는 건 어때요?',
+    ]);
+    expect(db.sleepRecord.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ userId: me }) }),
+    );
+    expect(db.retrospective.createMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps AI-worded lines once and reads them back without another call', async () => {
+    config.set('GEMINI_API_KEY', 'test-key');
+    const lines = [
+      '어제 하루를 돌아볼게요!',
+      '7시간 30분이나 잤네요.',
+      '오늘은 3시 이후 커피는 쉬어요.',
+    ];
+    const network = jest.spyOn(globalThis, 'fetch').mockImplementation(() => aiAnswer(lines));
+    const { body } = (await get('week').expect(200)) as { body: { lines: string[] } };
+    expect(body.lines).toEqual(lines);
+    expect(network).toHaveBeenCalledTimes(1);
+    expect(db.retrospective.createMany).toHaveBeenCalledWith({
+      data: [{ userId: me, period: 'week', endDate: new Date(yesterday), lines }],
+      skipDuplicates: true,
+    });
+
+    db.retrospective.findUnique.mockResolvedValue({ lines });
+    await get('week').expect(200);
+    expect(network).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to plain lines when the AI invents a number or fails', async () => {
+    config.set('GEMINI_API_KEY', 'test-key');
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementationOnce(() => aiAnswer(['어제요', '9시간 잤어요', '좋아요']))
+      .mockImplementationOnce(() => Promise.reject(new Error('network down')));
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const { body } = (await get('day').expect(200)) as { body: { lines: string[] } };
+      expect(body.lines[0]).toBe('어제 하루를 돌아볼게요.');
+    }
+    expect(db.retrospective.createMany).not.toHaveBeenCalled();
+  });
+});

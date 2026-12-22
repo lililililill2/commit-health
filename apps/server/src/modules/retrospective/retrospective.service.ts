@@ -1,0 +1,256 @@
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+
+import { generateText, geminiKey } from '../../common/gemini.js';
+import { koreanDay } from '../../common/korean-day.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { addDays } from '../records/records-overview.js';
+import {
+  buildFacts,
+  isLateCaffeine,
+  PERIOD_DAYS,
+  templateLines,
+  type DayRecord,
+  type Facts,
+  type Period,
+} from './retrospective-facts.js';
+
+/** A quiet site-wide cap on AI wording per Korean day; past it the plain lines are shown. */
+const SITE_AI_PER_DAY = 500;
+/** Enough days for a month and the month before it. */
+const LOADED_DAYS = 60;
+const MAX_LINE = 120;
+
+const dateOf = (day: string) => new Date(`${day}T00:00:00.000Z`);
+const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+const numbers = (text: string) => text.replace(/(\d),(\d)/g, '$1$2').match(/\d+/g) ?? [];
+
+const SPANS: Record<Period, string> = {
+  day: '어제 하루',
+  week: '지난 일주일',
+  month: '지난 한 달',
+};
+
+function prompt(nickname: string, facts: Facts) {
+  const list = (items: string[]) => (items.length ? items.join(' / ') : '없음');
+  return [
+    '너는 사용자의 방에 같이 사는 다정한 캐릭터야.',
+    `사용자 이름: ${JSON.stringify(nickname)}`,
+    `아래 사실만 가지고 ${SPANS[facts.period]} 회고를 4~6개의 짧은 대사로 말해 줘.`,
+    '규칙:',
+    '- 존댓말 "~요"체로, 친구처럼 다정하게. 대사 하나는 60자 이내.',
+    `- 첫 대사는 ${SPANS[facts.period]}를 돌아본다는 말로 시작해.`,
+    '- 사실에 있는 숫자만 그대로 쓰고, 새 숫자나 새 사실을 만들지 마.',
+    '- 잘한 점을 먼저 칭찬하고, 아쉬운 점은 부드럽게 말해.',
+    '- 마지막 대사는 "다음에 해볼 것"을 자연스럽게 권해.',
+    '- 병명, 진단, 약, 치료 같은 의학적인 말과 이모지는 쓰지 마.',
+    '- 다른 말 없이 JSON 한 줄로만 답해: {"lines":["대사1","대사2"]}',
+    '사실:',
+    `- 요약: ${facts.summary}`,
+    `- 잘한 점: ${list(facts.good)}`,
+    `- 아쉬운 점: ${list(facts.watch.map((item) => item.text))}`,
+    `- 발견: ${list(facts.links)}`,
+    `- 다음에 해볼 것: ${facts.suggestion}`,
+  ].join('\n');
+}
+
+/**
+ * Reads the AI's lines, or null if they are malformed or use a number the facts do not have, so
+ * a made-up figure never reaches the user.
+ */
+export function parseLines(text: string, facts: Facts): string[] | null {
+  const json = /\{[\s\S]*\}/.exec(text)?.[0];
+  if (!json) return null;
+  let value: unknown;
+  try {
+    value = (JSON.parse(json) as { lines?: unknown }).lines;
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(value) || value.length < 3 || value.length > 7) return null;
+  const lines = value.map((line) => (typeof line === 'string' ? line.trim() : ''));
+  if (lines.some((line) => !line || line.length > MAX_LINE)) return null;
+  const known = new Set(
+    numbers(
+      [
+        facts.summary,
+        ...facts.good,
+        ...facts.watch.map((item) => item.text),
+        ...facts.links,
+        facts.suggestion,
+      ].join(' '),
+    ),
+  );
+  if (lines.some((line) => numbers(line).some((number) => !known.has(number)))) return null;
+  return lines;
+}
+
+const validLines = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.length > 0 && value.every((line) => typeof line === 'string');
+
+@Injectable()
+export class RetrospectiveService {
+  private readonly logger = new Logger(RetrospectiveService.name);
+  private daily = { day: '', count: 0 };
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
+  ) {}
+
+  /** The character's lines looking back over the period that ended yesterday. */
+  async get(userId: string, period: Period, now = new Date()) {
+    const today = koreanDay(now).recordDate;
+    const to = addDays(today, -1);
+    const from = addDays(to, -(PERIOD_DAYS[period] - 1));
+    const db = this.prisma.client;
+    const profile = await db.userProfile.findUnique({
+      where: { userId },
+      select: {
+        nickname: true,
+        sleepGoalMinutes: true,
+        caffeineLimitMg: true,
+        stretchingPerWeek: true,
+        meditationPerWeek: true,
+        stepsGoal: true,
+      },
+    });
+    if (!profile) throw new ForbiddenException('프로필을 먼저 만들어 주세요.');
+    const saved = await db.retrospective.findUnique({
+      where: { userId_period_endDate: { userId, period, endDate: dateOf(to) } },
+      select: { lines: true },
+    });
+    if (saved && validLines(saved.lines)) return { period, from, to, lines: saved.lines };
+
+    const facts = await this.facts(userId, period, to, today, profile);
+    if (facts.recordedDays && geminiKey(this.config) && this.allowAi(today)) {
+      try {
+        const lines = parseLines(
+          await generateText(this.config, prompt(profile.nickname, facts), {
+            timeoutMs: 15_000,
+            temperature: 0.7,
+          }),
+          facts,
+        );
+        if (lines) {
+          await db.retrospective.createMany({
+            data: [{ userId, period, endDate: dateOf(to), lines }],
+            skipDuplicates: true,
+          });
+          return { period, from, to, lines };
+        }
+        this.logger.warn('Retrospective AI answer rejected; using plain lines');
+      } catch {
+        this.logger.warn('Retrospective AI unavailable; using plain lines');
+      }
+    }
+    return { period, from, to, lines: templateLines(facts) };
+  }
+
+  private allowAi(today: string) {
+    if (this.daily.day !== today) this.daily = { day: today, count: 0 };
+    if (this.daily.count >= SITE_AI_PER_DAY) return false;
+    this.daily.count += 1;
+    return true;
+  }
+
+  private async facts(
+    userId: string,
+    period: Period,
+    to: string,
+    today: string,
+    goals: Parameters<typeof buildFacts>[0]['goals'],
+  ) {
+    const start = addDays(to, -(LOADED_DAYS - 1));
+    // Through today, for the sleep that followed yesterday's caffeine.
+    const where = { userId, recordDate: { gte: dateOf(start), lte: dateOf(today) } };
+    const db = this.prisma.client;
+    const [sleeps, conditions, caffeine, caffeineFree, meals, sessions, metrics] =
+      await Promise.all([
+        db.sleepRecord.findMany({ where, select: { recordDate: true, durationMinutes: true } }),
+        db.conditionRecord.findMany({ where, select: { recordDate: true, score: true } }),
+        db.caffeineRecord.findMany({
+          where,
+          select: { recordDate: true, caffeineMg: true, consumedAt: true },
+        }),
+        db.caffeineFreeDay.findMany({ where, select: { recordDate: true } }),
+        db.mealRecord.findMany({
+          where: { ...where, kind: { not: 'SNACK' } },
+          select: { recordDate: true, items: true },
+        }),
+        db.activitySession.findMany({
+          where: {
+            ...where,
+            status: 'COMPLETED',
+            kind: { in: ['MEDITATION', 'SHOULDER_CROSS_BODY'] },
+          },
+          select: { recordDate: true, kind: true },
+        }),
+        db.dailyAppMetric.findMany({ where, select: { recordDate: true, steps: true } }),
+      ]);
+
+    const days = new Map<string, DayRecord>();
+    for (let day = start; day <= today; day = addDays(day, 1))
+      days.set(day, {
+        date: day,
+        sleepMinutes: null,
+        condition: null,
+        caffeineMg: null,
+        lateCaffeine: false,
+        meals: 0,
+        stretching: 0,
+        meditation: 0,
+        steps: null,
+      });
+    const on = (date: Date) => days.get(dayOf(date));
+    for (const row of sleeps) {
+      const day = on(row.recordDate);
+      if (day) day.sleepMinutes = row.durationMinutes;
+    }
+    for (const row of conditions) {
+      const day = on(row.recordDate);
+      if (day) day.condition = row.score;
+    }
+    for (const row of caffeineFree) {
+      const day = on(row.recordDate);
+      if (day && day.caffeineMg === null) day.caffeineMg = 0;
+    }
+    for (const row of caffeine) {
+      const day = on(row.recordDate);
+      if (!day) continue;
+      day.caffeineMg = (day.caffeineMg ?? 0) + row.caffeineMg.toNumber();
+      if (isLateCaffeine(row.consumedAt)) day.lateCaffeine = true;
+    }
+    for (const row of meals) {
+      const day = on(row.recordDate);
+      if (day && Array.isArray(row.items) && row.items.length) day.meals += 1;
+    }
+    for (const row of sessions) {
+      const day = on(row.recordDate);
+      if (!day) continue;
+      if (row.kind === 'MEDITATION') day.meditation += 1;
+      else day.stretching += 1;
+    }
+    for (const row of metrics) {
+      const day = on(row.recordDate);
+      if (day) day.steps = row.steps;
+    }
+
+    const range = (end: string, length: number) =>
+      Array.from({ length }, (_, index) => days.get(addDays(end, index - length + 1))!);
+    const length = PERIOD_DAYS[period];
+    const nextMorningSleep = new Map<string, number>();
+    for (const day of days.values()) {
+      const sleep = days.get(addDays(day.date, 1))?.sleepMinutes;
+      if (sleep != null) nextMorningSleep.set(day.date, sleep);
+    }
+    return buildFacts({
+      period,
+      current: range(to, length),
+      previous: range(addDays(to, -length), length),
+      recent: range(addDays(to, -1), 30),
+      nextMorningSleep,
+      goals,
+    });
+  }
+}
