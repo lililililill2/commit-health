@@ -143,6 +143,22 @@ describe('Retrospectives', () => {
       expect.objectContaining({ where: expect.objectContaining({ userId: me }) }),
     );
     expect(db.retrospective.createMany).not.toHaveBeenCalled();
+    // The day's own numbers come along for the room's chart.
+    expect(body).toMatchObject({
+      chart: {
+        days: [
+          {
+            date: yesterday,
+            sleepMinutes: 450,
+            caffeineMg: 150,
+            lateCaffeine: true,
+            nextSleepMinutes: null,
+          },
+        ],
+        goals: { sleepMinutes: 420, caffeineMg: 200, steps: 6000 },
+        usual: { sleepMinutes: null, condition: null },
+      },
+    });
   });
 
   it('keeps AI-worded lines once and reads them back without another call', async () => {

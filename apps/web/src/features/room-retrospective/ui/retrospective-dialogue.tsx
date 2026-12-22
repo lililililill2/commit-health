@@ -6,11 +6,13 @@ import { AvatarPortrait, type Avatar } from '@/entities/profile';
 import { cn, useTypewriter } from '@/shared/lib';
 
 import { askLine, LOCK_RULE, RETRO_PERIODS, type RetroPeriod } from '../model/retrospective';
+import { visualFor, type VisualKind } from '../model/retro-visual';
 import {
   useRetrospective,
   useRetrospectiveReward,
   useRetrospectiveStatus,
 } from '../model/use-retrospective';
+import { RetroVisual } from './retro-visual';
 const LOADING = '잠깐만요, 기록을 살펴보고 있어요…';
 const FAILED = '지금은 기록을 불러오지 못했어요. 잠시 뒤에 다시 물어봐 주세요.';
 
@@ -55,6 +57,12 @@ export function RetrospectiveDialogue({
   const talking = period !== null && retro.data !== undefined;
   const last = talking && index >= lines.length - 1;
   const finished = talking && last && done;
+  // The chart for each line: the topic it names, else the one before it.
+  const kinds = lines.reduce<VisualKind[]>(
+    (all, line) => [...all, visualFor(line, all.at(-1) ?? 'summary')],
+    [],
+  );
+  const chart = retro.data?.complete ? retro.data.chart : undefined;
 
   // Coins once the last line of a full look back has been read; asked once per period here,
   // and the server gives them only once a day anyway.
@@ -188,6 +196,13 @@ export function RetrospectiveDialogue({
       aria-label="캐릭터와 기록 돌아보기"
       className="pointer-events-auto absolute inset-x-0 bottom-4 z-10 mx-auto w-[min(760px,calc(100%-1.5rem))] motion-safe:animate-graph-rise sm:bottom-8"
     >
+      {talking && chart && kinds[index] && (
+        <RetroVisual
+          kind={kinds[index]}
+          chart={chart}
+          className="absolute right-3 bottom-full mb-3 w-[min(340px,calc(100%-8.5rem))] sm:right-6 sm:w-[min(380px,calc(100%-12rem))]"
+        />
+      )}
       <AvatarPortrait
         avatar={avatar}
         className="absolute bottom-full left-3 -mb-6 size-28 overflow-hidden rounded-[28px] border-4 border-white bg-[linear-gradient(180deg,#e6f2f5,#cfe3e9)] shadow-[0_8px_20px_rgb(31_51_71/0.16)] motion-safe:animate-cell-pop sm:left-6 sm:size-36"

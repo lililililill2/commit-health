@@ -5,6 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { csrfHeaders } from '@/entities/session';
 import { apiClient } from '@/shared/api';
 
+import type { RetroChart } from './retro-visual';
 import type { RetroPeriod, RetroStatus } from './retrospective';
 
 export interface Retrospective {
@@ -14,6 +15,8 @@ export interface Retrospective {
   lines: string[];
   /** False when there was too little to look back on and the character only asks for records. */
   complete: boolean;
+  /** The period's own numbers for the chart beside each line. */
+  chart?: RetroChart;
 }
 
 /** The character's lines for a period ending yesterday; they only change once a day. */

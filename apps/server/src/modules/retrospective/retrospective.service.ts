@@ -99,6 +99,60 @@ export function parseLines(text: string, facts: Facts): string[] | null {
 const validLines = (value: unknown): value is string[] =>
   Array.isArray(value) && value.length > 0 && value.every((line) => typeof line === 'string');
 
+type Loaded = {
+  days: Map<string, DayRecord>;
+  range: (end: string, length: number) => DayRecord[];
+};
+type Goals = Parameters<typeof buildFacts>[0]['goals'];
+
+function factsOf(period: Period, { days, range }: Loaded, to: string, goals: Goals) {
+  const length = PERIOD_DAYS[period];
+  const nextMorningSleep = new Map<string, number>();
+  for (const day of days.values()) {
+    const sleep = days.get(addDays(day.date, 1))?.sleepMinutes;
+    if (sleep != null) nextMorningSleep.set(day.date, sleep);
+  }
+  return buildFacts({
+    period,
+    current: range(to, length),
+    previous: range(addDays(to, -length), length),
+    recent: range(addDays(to, -1), 30),
+    nextMorningSleep,
+    goals,
+  });
+}
+
+const average = (values: (number | null)[]) => {
+  const known = values.filter((value): value is number => value !== null);
+  return known.length
+    ? Math.round(known.reduce((sum, value) => sum + value, 0) / known.length)
+    : null;
+};
+
+/**
+ * The period's days for the room's charts: each day's records plus the sleep the next morning
+ * (for caffeine), the goals, and the usual values the facts compare against.
+ */
+function chartOf(period: Period, { days, range }: Loaded, to: string, goals: Goals) {
+  const length = PERIOD_DAYS[period];
+  const base = period === 'day' ? range(addDays(to, -1), 30) : range(addDays(to, -length), length);
+  return {
+    days: range(to, length).map((day) => ({
+      ...day,
+      nextSleepMinutes: days.get(addDays(day.date, 1))?.sleepMinutes ?? null,
+    })),
+    goals: {
+      sleepMinutes: goals.sleepGoalMinutes,
+      caffeineMg: goals.caffeineLimitMg,
+      steps: goals.stepsGoal,
+    },
+    usual: {
+      sleepMinutes: average(base.map((day) => day.sleepMinutes)),
+      condition: average(base.map((day) => day.condition)),
+    },
+  };
+}
+
 @Injectable()
 export class RetrospectiveService {
   private readonly logger = new Logger(RetrospectiveService.name);
@@ -126,15 +180,20 @@ export class RetrospectiveService {
       },
     });
     if (!profile) throw new ForbiddenException('프로필을 먼저 만들어 주세요.');
-    const saved = await db.retrospective.findUnique({
-      where: { userId_period_endDate: { userId, period, endDate: dateOf(to) } },
-      select: { lines: true },
-    });
+    const [saved, loaded] = await Promise.all([
+      db.retrospective.findUnique({
+        where: { userId_period_endDate: { userId, period, endDate: dateOf(to) } },
+        select: { lines: true },
+      }),
+      this.days(userId, to, today),
+    ]);
+    // The period's own numbers, so the room can draw a small chart beside each line.
+    const chart = chartOf(period, loaded, to, profile);
     // Only full look backs are kept, so a saved one is always complete.
     if (saved && validLines(saved.lines))
-      return { period, from, to, lines: saved.lines, complete: true };
+      return { period, from, to, lines: saved.lines, complete: true, chart };
 
-    const facts = await this.facts(userId, period, to, today, profile);
+    const facts = factsOf(period, loaded, to, profile);
     // Nothing or too little to look back on: a friendly ask to keep recording, no AI needed.
     if (!facts.sparse && geminiKey(this.config) && this.allowAi(today)) {
       try {
@@ -150,7 +209,7 @@ export class RetrospectiveService {
             data: [{ userId, period, endDate: dateOf(to), lines }],
             skipDuplicates: true,
           });
-          return { period, from, to, lines, complete: true };
+          return { period, from, to, lines, complete: true, chart };
         }
         this.logger.warn('Retrospective AI answer rejected; using plain lines');
       } catch {
@@ -158,7 +217,7 @@ export class RetrospectiveService {
       }
     }
     // Not complete when there was too little to look back on: only an ask to record more.
-    return { period, from, to, lines: templateLines(facts), complete: !facts.sparse };
+    return { period, from, to, lines: templateLines(facts), complete: !facts.sparse, chart };
   }
 
   /**
@@ -208,30 +267,6 @@ export class RetrospectiveService {
         return { period, open: recorded >= need, recorded, need };
       }),
     };
-  }
-
-  private async facts(
-    userId: string,
-    period: Period,
-    to: string,
-    today: string,
-    goals: Parameters<typeof buildFacts>[0]['goals'],
-  ) {
-    const { days, range } = await this.days(userId, to, today);
-    const length = PERIOD_DAYS[period];
-    const nextMorningSleep = new Map<string, number>();
-    for (const day of days.values()) {
-      const sleep = days.get(addDays(day.date, 1))?.sleepMinutes;
-      if (sleep != null) nextMorningSleep.set(day.date, sleep);
-    }
-    return buildFacts({
-      period,
-      current: range(to, length),
-      previous: range(addDays(to, -length), length),
-      recent: range(addDays(to, -1), 30),
-      nextMorningSleep,
-      goals,
-    });
   }
 
   /** The user's records by Korean day over the loaded span, ending today. */
