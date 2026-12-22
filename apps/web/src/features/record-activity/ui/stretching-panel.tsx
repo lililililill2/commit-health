@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib';
 import { stretchExercises, type StretchExercise } from '../model/stretch-config';
 import { DIRECTION_MS } from '../model/stretch-progress';
 import { useStretching } from '../model/use-stretching';
+import { StretchPictogram } from './stretch-pictogram';
 
 const panel = 'rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-5 sm:p-6';
 const button =
@@ -51,6 +52,21 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
         {exercise.title}
       </h2>
       <p className="text-sm leading-6 text-[#4a5f69]">{exercise.description}</p>
+      {!usingCamera && (
+        <div className="grid grid-cols-2 gap-3" aria-label="따라 할 동작">
+          {(['left', 'right'] as const).map((side, index) => (
+            <figure
+              key={side}
+              className="flex flex-col items-center gap-1 rounded-lg bg-white/80 px-2 pt-3 pb-2"
+            >
+              <StretchPictogram side={side} className="size-24" />
+              <figcaption className="text-xs text-[#4a5f69]">
+                {index + 1}. {side === 'left' ? '왼팔' : '오른팔'} 10초
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
       <div
         className={cn(
           'gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-1',
@@ -93,7 +109,10 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
                 className="block h-3 w-full accent-[#397ea9]"
               />
             </div>
-            <p className="text-sm leading-6 text-[#4a5f69]">{guidance}</p>
+            <div className="flex items-center gap-4 rounded-lg bg-white/80 p-3">
+              <StretchPictogram side={direction} className="size-24" />
+              <p className="text-sm leading-6 text-[#4a5f69]">{guidance}</p>
+            </div>
             <p className="text-xs leading-5 text-[#4a5f69]">
               인식 확률이 90% 이상일 때만 시간이 쌓여요.
             </p>
