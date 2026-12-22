@@ -130,12 +130,15 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
     setTutorialDone(true);
   }, [userId]);
   // Pressing the character looks back over past records; the [ ! ] bubble shows until the
-  // user has talked to it today (stored per browser, like the tutorial).
+  // user has talked to it today (stored per browser, like the tutorial); `?retro` shows it
+  // again (handy for demos).
   const [talking, setTalking] = useState(false);
   const [talkedNow, setTalkedNow] = useState(false);
   const talkedToday = useSyncExternalStore(
     noSubscribe,
-    () => hasSeenRetrospective(window.localStorage, userId, koreanToday()),
+    () =>
+      hasSeenRetrospective(window.localStorage, userId, koreanToday()) &&
+      !new URLSearchParams(window.location.search).has('retro'),
     () => true,
   );
   const closeTalk = useCallback(() => setTalking(false), []);
