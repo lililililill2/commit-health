@@ -11,6 +11,7 @@ import {
   FriendCard,
   FriendDetail,
   FriendsSummary,
+  GiftButton,
   RequestsPanel,
 } from '@/features/manage-friends';
 
@@ -94,12 +95,15 @@ export function FriendsPage() {
               <FriendsSummary friends={friends} />
               <ul className="flex flex-col gap-3">
                 {friends.map((friend) => (
-                  <li key={friend.id}>
-                    <FriendCard
-                      friend={friend}
-                      selected={friend.id === selected?.id}
-                      onSelect={() => select(friend.id)}
-                    />
+                  <li key={friend.id} className="flex items-center gap-2.5">
+                    <div className="min-w-0 flex-1">
+                      <FriendCard
+                        friend={friend}
+                        selected={friend.id === selected?.id}
+                        onSelect={() => select(friend.id)}
+                      />
+                    </div>
+                    {userId && <GiftButton userId={userId} friend={friend} />}
                   </li>
                 ))}
               </ul>
