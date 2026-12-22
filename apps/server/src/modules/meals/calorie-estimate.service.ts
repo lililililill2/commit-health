@@ -15,6 +15,8 @@ export type CalorieEstimate = { name: string; kcal: number; serving: string };
 const USERS_TRACKED = 500;
 const WINDOW_MS = 60_000;
 const REQUESTS_PER_WINDOW = 10;
+/** Well under the site cap, so one account cannot use up everyone's lookups for the day. */
+const USER_REQUESTS_PER_DAY = 30;
 /** A quiet site-wide cap per Korean day; past it the lookup just looks unavailable. */
 const SITE_REQUESTS_PER_DAY = 300;
 
@@ -58,7 +60,7 @@ export const foodKey = (name: string) =>
 @Injectable()
 export class CalorieEstimateService {
   private readonly recent = new Map<string, number[]>();
-  private daily = { day: '', count: 0 };
+  private daily = { day: '', count: 0, users: new Map<string, number>() };
 
   constructor(
     private readonly config: ConfigService,
@@ -74,10 +76,17 @@ export class CalorieEstimateService {
     if (!key) throw new ServiceUnavailableException('칼로리 찾기가 아직 설정되지 않았어요.');
     this.limit(userId);
     const day = koreanDay(new Date()).recordDate;
-    if (this.daily.day !== day) this.daily = { day, count: 0 };
+    if (this.daily.day !== day) this.daily = { day, count: 0, users: new Map() };
+    const used = this.daily.users.get(userId) ?? 0;
+    if (used >= USER_REQUESTS_PER_DAY)
+      throw new HttpException(
+        '오늘은 칼로리를 많이 찾았어요. 직접 입력해 주세요.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     if (this.daily.count >= SITE_REQUESTS_PER_DAY)
       throw new ServiceUnavailableException('칼로리를 찾지 못했어요. 잠시 뒤 다시 시도해 주세요.');
     this.daily.count += 1;
+    this.daily.users.set(userId, used + 1);
 
     const model = this.config.get<string>('GEMINI_MODEL')?.trim() || 'gemini-3.5-flash';
     let text = '';
@@ -124,7 +133,10 @@ export class CalorieEstimateService {
     if (times.length >= REQUESTS_PER_WINDOW)
       throw new HttpException('조금 뒤에 다시 찾아 주세요.', HttpStatus.TOO_MANY_REQUESTS);
     times.push(now);
-    if (this.recent.size >= USERS_TRACKED) this.recent.clear();
+    // Forget the user seen longest ago, not everyone, so a crowd cannot reset the window.
+    this.recent.delete(userId);
+    const oldest = this.recent.keys().next().value;
+    if (this.recent.size >= USERS_TRACKED && oldest !== undefined) this.recent.delete(oldest);
     this.recent.set(userId, times);
   }
 }

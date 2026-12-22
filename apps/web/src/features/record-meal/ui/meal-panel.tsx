@@ -47,6 +47,8 @@ function DayMeals({ userId, date, today }: { userId: string; date: string; today
   const schoolMenus = useSchoolMenus(userId, date, school.data);
   const storageKey = `commit-health:meal-draft:v1:${userId}:${date}`;
   const [draft, setDraft] = useState(() => readDayDraft(storageKey));
+  // The draft as last stored, for answers that arrive after later edits (calorie lookups).
+  const latestDraft = useRef(draft);
   const [editor, setEditor] = useState<MealKind>();
   const [message, setMessage] = useState('');
   const [storageAvailable, setStorageAvailable] = useState(true);
@@ -72,6 +74,7 @@ function DayMeals({ userId, date, today }: { userId: string; date: string; today
   );
 
   function store(next?: DayDraft) {
+    latestDraft.current = next;
     setDraft(next);
     setStorageAvailable(writeDayDraft(storageKey, next));
   }
@@ -79,7 +82,17 @@ function DayMeals({ userId, date, today }: { userId: string; date: string; today
   function editSlot(kind: MealKind, slot: DraftSlot) {
     change.reset();
     setMessage('');
-    store({ requestId: crypto.randomUUID(), slots: { ...draft?.slots, [kind]: slot } });
+    store({
+      requestId: crypto.randomUUID(),
+      slots: { ...latestDraft.current?.slots, [kind]: slot },
+    });
+  }
+
+  /** Changes a meal from its newest state, so edits made while waiting are kept. */
+  function updateSlot(kind: MealKind, update: (slot: DraftSlot) => DraftSlot) {
+    const current = latestDraft.current?.slots[kind] ?? draftSlot(records.get(kind));
+    const next = update(current);
+    if (next !== current) editSlot(kind, next);
   }
 
   function saveDay() {
@@ -231,6 +244,7 @@ function DayMeals({ userId, date, today }: { userId: string; date: string; today
             draft={slot}
             busy={change.isPending}
             onChange={(next) => editSlot(kind, next)}
+            onUpdate={(update) => updateSlot(kind, update)}
           />
         )}
       </div>

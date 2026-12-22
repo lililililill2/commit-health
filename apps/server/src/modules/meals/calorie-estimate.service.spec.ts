@@ -104,6 +104,23 @@ describe('calorie estimate', () => {
     await expect(lookup.estimate('other', '하나 더')).rejects.toMatchObject({ status: 404 });
   });
 
+  it('caps one user per day well below the site cap', async () => {
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => Promise.resolve(answer('{"found":false}')));
+    let now = Date.parse('2026-12-22T03:00:00Z');
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    const lookup = service({ GEMINI_API_KEY: 'test-key' });
+    for (let index = 0; index < 30; index += 1) {
+      // Spread out so only the daily cap, not the per-minute one, can stop it.
+      now += 61_000;
+      await expect(lookup.estimate('user', `음식${index}`)).rejects.toMatchObject({ status: 404 });
+    }
+    now += 61_000;
+    await expect(lookup.estimate('user', '하나 더')).rejects.toMatchObject({ status: 429 });
+    await expect(lookup.estimate('other', '하나 더')).rejects.toMatchObject({ status: 404 });
+  });
+
   it('quietly stops after the site-wide daily cap', async () => {
     const network = jest
       .spyOn(globalThis, 'fetch')

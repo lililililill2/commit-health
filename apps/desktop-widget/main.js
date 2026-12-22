@@ -155,17 +155,23 @@ function startBrowserLogin() {
       response.writeHead(404).end();
       return;
     }
-    const current = browserLogin && browserLogin.server === server;
-    stopBrowserLogin();
     const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' };
+    const login = browserLogin && browserLogin.server === server ? browserLogin : null;
+    // Any local page can reach this port, so a wrong code must not end the real login: keep
+    // waiting until a code bound to this widget's verifier pairs, or the timeout fires.
+    if (!login || login.pairing) {
+      response.writeHead(409, headers).end(page('연결하지 못했어요. 위젯에서 다시 시도해 주세요.'));
+      return;
+    }
+    login.pairing = true;
     try {
-      if (!current) throw new Error('로그인을 다시 시작해 주세요.');
       await pair(code, verifier);
+      stopBrowserLogin();
       response.writeHead(200, headers).end(page('위젯이 연결됐어요. 이 창은 닫아도 돼요.'));
       showWindow();
-    } catch (error) {
+    } catch {
+      login.pairing = false;
       response.writeHead(400, headers).end(page('연결하지 못했어요. 위젯에서 다시 시도해 주세요.'));
-      sendToWindow('auth:error', error.message);
     }
   });
   return new Promise((resolve, reject) => {

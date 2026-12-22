@@ -61,10 +61,13 @@ export class DesktopAppService {
         where: { codeHash: hashToken(value) },
       });
       if (!pairing || pairing.expiresAt <= now) throw rejected();
-      // A code issued for the browser hand-off is bound to the widget that asked for it.
+      // A code issued for the browser hand-off is bound to the widget that asked for it, and a
+      // widget waiting on a hand-off accepts only such a code, so a code typed on someone else's
+      // settings page cannot be slipped into its loopback callback.
       if (
-        pairing.challenge &&
-        !(input.verifier && equalToken(pkceChallenge(input.verifier), pairing.challenge))
+        pairing.challenge
+          ? !(input.verifier && equalToken(pkceChallenge(input.verifier), pairing.challenge))
+          : input.verifier !== undefined
       ) {
         this.logger.warn('Desktop pairing rejected: PKCE verifier mismatch');
         throw rejected();

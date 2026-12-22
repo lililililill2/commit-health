@@ -37,8 +37,9 @@ export interface ShopItem {
 }
 
 /**
- * Sample goods with names only: there is no currency, ownership or item art yet, so the
- * preview shows which part an item changes rather than the item itself.
+ * The goods on sale. The server charges its own prices
+ * (apps/server/src/modules/shop/shop-catalog.ts); keep ids, prices and package contents the same.
+ * There is no item art yet, so the preview shows which part an item changes.
  */
 export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: 'round-glasses', tab: 'cosmetic', name: '동그란 안경', price: 120 },

@@ -83,6 +83,7 @@ describe('Shop', () => {
     db.$transaction.mockImplementation((action) => action(db));
     // Three days: 6 records (goal met), 4 records (goal met, today), 2 records (not met).
     records.overview.mockResolvedValue({
+      from: '2026-01-05',
       days: [
         { date: '2026-12-01', count: 6 },
         { date: '2026-12-02', count: 2 },
@@ -133,10 +134,16 @@ describe('Shop', () => {
 
   it('refuses unknown items, owned items and too few coins', async () => {
     await buy('free-money').expect(404);
+    await buy('constructor').expect(404);
     await buy('BAD id!').expect(400);
     db.shopPurchase.findMany.mockResolvedValue([{ itemId: 'star-pin', price: 90 }]);
     await buy('star-pin').expect(409);
     await buy('cherry-field').expect(400);
+    // A package whose contents were all bought one by one would give nothing.
+    db.shopPurchase.findMany.mockResolvedValue(
+      ['round-glasses', 'desk-lamp', 'starry-night'].map((itemId) => ({ itemId, price: 0 })),
+    );
+    await buy('all-nighter').expect(409);
     expect(db.shopPurchase.create).not.toHaveBeenCalled();
   });
 
@@ -157,6 +164,20 @@ describe('Shop', () => {
       today: { records: 4, target: 2, coins: 50, steps: 12_000, stepCoins: 30 },
       rule: { goalBonus: 10, gift: 10 },
     });
+  });
+
+  it('pays steps even before the first hand-entered record', async () => {
+    records.overview.mockResolvedValue({ from: '2026-01-05', days: [] });
+    db.dailyAppMetric.findMany.mockResolvedValue([{ recordDate: new Date(today), steps: 6_500 }]);
+    const { body } = (await session(http().get('/api/shop/wallet')).expect(200)) as {
+      body: Record<string, unknown>;
+    };
+    expect(body).toMatchObject({ earned: 15, today: { records: 0, stepCoins: 15 } });
+    expect(db.dailyAppMetric.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: me, recordDate: { gte: new Date('2026-01-05T00:00:00.000Z') } },
+      }),
+    );
   });
 
   it('sends one free reminder a day per friend, three in all, without costing the sender', async () => {

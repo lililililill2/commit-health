@@ -30,4 +30,8 @@ test('an item, or a package whose contents are all owned, cannot be bought again
     purchaseState(pack, { balance: 0, owned: ['all-nighter', 'round-glasses', 'desk-lamp'] }),
     { kind: 'owned' },
   );
+  // Contents bought one by one: the package would give nothing new.
+  assert.deepEqual(purchaseState(pack, { balance: 999, owned: ['round-glasses', 'desk-lamp'] }), {
+    kind: 'owned',
+  });
 });

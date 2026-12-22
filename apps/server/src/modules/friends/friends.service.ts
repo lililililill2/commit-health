@@ -141,6 +141,7 @@ export class FriendsService {
     if (existing?.status === 'ACCEPTED') throw new ConflictException('이미 친구예요.');
     if (existing?.requesterId === userId) throw new ConflictException('이미 요청을 보냈어요.');
     if (existing) {
+      await this.ensureRoom(userId);
       await db.friendship.updateMany({
         where: { id: existing.id, addresseeId: userId, status: 'PENDING' },
         data: { status: 'ACCEPTED' },
@@ -148,12 +149,7 @@ export class FriendsService {
       return { id: existing.id, status: 'ACCEPTED' as const };
     }
 
-    const used = await db.friendship.count({
-      where: { OR: [{ requesterId: userId }, { addresseeId: userId, status: 'ACCEPTED' }] },
-    });
-    if (used >= MAX_FRIENDS)
-      throw new ConflictException(`친구와 보낸 요청은 ${MAX_FRIENDS}명까지예요.`);
-
+    await this.ensureRoom(userId);
     try {
       const created = await db.friendship.create({
         data: { requesterId: userId, addresseeId: target.userId, pairKey },
@@ -206,6 +202,7 @@ export class FriendsService {
 
   /** Only the person who received the request can accept it. */
   async accept(userId: string, id: string) {
+    await this.ensureRoom(userId);
     const { count } = await this.prisma.client.friendship.updateMany({
       where: { id, addresseeId: userId, status: 'PENDING' },
       data: { status: 'ACCEPTED' },
@@ -221,11 +218,19 @@ export class FriendsService {
     if (!count) throw new NotFoundException('친구나 요청을 찾지 못했어요.');
   }
 
+  /** Friends plus sent requests stay within MAX_FRIENDS, whether by sending or accepting. */
+  private async ensureRoom(userId: string) {
+    const used = await this.prisma.client.friendship.count({
+      where: { OR: [{ requesterId: userId }, { addresseeId: userId, status: 'ACCEPTED' }] },
+    });
+    if (used >= MAX_FRIENDS)
+      throw new ConflictException(`친구와 보낸 요청은 ${MAX_FRIENDS}명까지예요.`);
+  }
+
   private today() {
     return new Date(koreanDay(new Date()).recordDate);
   }
 
-  /** Users whose phone sent a step count today. */
   /** Friends the user already sent today's reminder to. */
   private async giftedToday(userId: string, friendIds: string[]) {
     if (!friendIds.length) return new Set<string>();
@@ -236,6 +241,7 @@ export class FriendsService {
     return new Set(rows.map(({ receiverId }) => receiverId));
   }
 
+  /** Users whose phone sent a step count today. */
   private async stepsToday(userIds: string[]) {
     if (!userIds.length) return new Set<string>();
     const rows = await this.prisma.client.dailyAppMetric.findMany({

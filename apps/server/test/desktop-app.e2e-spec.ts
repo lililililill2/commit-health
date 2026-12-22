@@ -163,6 +163,13 @@ describe('Desktop widget API', () => {
       expect(desktopDevices.upsert).not.toHaveBeenCalled();
       await pair({ code, verifier }).expect(201);
     });
+
+    it('refuses a settings-page code handed to a widget waiting on a browser hand-off', async () => {
+      const code = await issuedCode();
+      await pair({ code, verifier }).expect(400);
+      expect(desktopDevices.upsert).not.toHaveBeenCalled();
+      await pair({ code }).expect(201);
+    });
   });
 
   describe('widget routes', () => {
