@@ -9,6 +9,7 @@ import { cn } from '@/shared/lib';
 import { isWorn, purchaseState } from '../model/purchase-state';
 import { SHOP_TABS, goodsOf, type ShopTab } from '../model/use-shop-selection';
 import { purchaseError, useEquip, useWallet } from '../model/wallet';
+import { BagIcon } from './bag-icon';
 
 /** Owned designs, sliding up from the bottom: pressing one puts it on the room or takes it off. */
 export function BagPanel({
@@ -73,15 +74,8 @@ export function BagPanel({
       )}
     >
       <div className="flex items-center gap-5 border-b border-[#dfe8ea]">
-        <h2
-          id="bag-title"
-          ref={heading}
-          tabIndex={-1}
-          className="text-2xl leading-none outline-none"
-        >
-          <span role="img" aria-label="배낭">
-            🎒
-          </span>
+        <h2 id="bag-title" ref={heading} tabIndex={-1} aria-label="배낭" className="outline-none">
+          <BagIcon />
         </h2>
         <div role="tablist" aria-label="물건 종류" onKeyDown={moveTab} className="flex gap-1">
           {SHOP_TABS.map((entry, index) => (

@@ -64,6 +64,7 @@ export function CoinChip({ className }: { className?: string }) {
   const number = useRef<HTMLSpanElement>(null);
   const [burst, setBurst] = useState<Burst>();
   const guideId = useId();
+  const [guideOpen, setGuideOpen] = useState(false);
   const guide = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -141,7 +142,10 @@ export function CoinChip({ className }: { className?: string }) {
           <svg
             viewBox="0 0 20 20"
             aria-hidden="true"
-            className="size-5 rounded-full bg-white/20 transition-colors group-hover:bg-white/35"
+            className={cn(
+              'size-5 rounded-full bg-white/20 transition-[rotate,background-color] duration-300 ease-out group-hover:bg-white/35 motion-reduce:transition-none',
+              guideOpen && 'rotate-45',
+            )}
           >
             <path
               d="M10 5.5v9M5.5 10h9"
@@ -157,6 +161,7 @@ export function CoinChip({ className }: { className?: string }) {
         id={guideId}
         rule={wallet.data.rule}
         target={wallet.data.today.target}
+        onToggle={setGuideOpen}
       />
       {burst && (
         <div

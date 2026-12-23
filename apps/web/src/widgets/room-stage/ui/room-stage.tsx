@@ -37,6 +37,7 @@ import {
 } from '@/features/room-viewer';
 import {
   BagPanel,
+  BagIcon,
   CoinChip,
   GiftInbox,
   ShopPanel,
@@ -407,9 +408,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         style={drift(2)}
         className={`absolute right-8 bottom-8 grid size-14 cursor-pointer place-items-center rounded-full text-[#1f2e3b] hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] ${chipClass} ${DRIFT}`}
       >
-        <span aria-hidden="true" className="text-[28px] leading-none">
-          🎒
-        </span>
+        <BagIcon />
       </button>
       {bag && (
         <BagPanel

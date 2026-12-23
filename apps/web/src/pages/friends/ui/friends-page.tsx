@@ -14,6 +14,7 @@ import {
   GiftButton,
   RequestsPanel,
 } from '@/features/manage-friends';
+import { RoomBackdrop } from '@/widgets/room-backdrop';
 
 const chip =
   'flex items-center rounded-full bg-white shadow-[0_8px_12px_rgb(31_51_71/0.08)] transition-colors hover:bg-[#f5f9fa] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]';
@@ -41,22 +42,21 @@ export function FriendsPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-280 pb-10">
-      <div className="flex items-center justify-between">
-        <Link href="/" className={`${chip} min-h-11 gap-2 py-2.5 pr-4 pl-3 text-sm font-medium`}>
-          <Image src="/friends/back.svg" alt="" width={18} height={18} />
-          방으로
-        </Link>
-        <Link href="/settings" aria-label="설정" className={`${chip} size-11 justify-center`}>
-          <Image src="/friends/settings.svg" alt="" width={20} height={20} />
-        </Link>
-      </div>
+    <main className="relative isolate mx-auto w-full max-w-280 pb-10">
+      <RoomBackdrop />
+      <Link
+        href="/"
+        className={`${chip} min-h-11 w-fit gap-2 py-2.5 pr-4 pl-3 text-sm font-medium`}
+      >
+        <Image src="/friends/back.svg" alt="" width={18} height={18} />
+        방으로
+      </Link>
 
       <div className="mt-6 flex min-h-12 items-center justify-between gap-4">
         <h1 className="flex items-baseline gap-2.5 leading-[1.4]">
           <span className="text-2xl font-bold">친구</span>
           {overview.data && (
-            <span className="text-[15px] font-medium text-[#6b7c85]">{friends.length}명</span>
+            <span className="text-[15px] font-medium text-[#55656f]">{friends.length}명</span>
           )}
         </h1>
         <button
