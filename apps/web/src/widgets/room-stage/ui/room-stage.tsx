@@ -36,6 +36,7 @@ import {
 } from '@/features/room-viewer';
 import { CoinChip, GiftInbox, ShopPanel, useShopSelection, useWallet } from '@/features/shop';
 
+import { QuietMood } from './quiet-mood';
 import { RecordPanel } from './record-panel';
 
 const MENU = [
@@ -72,6 +73,11 @@ const BROWSING: RoomShowcase = { clear: ['character', 'furniture', 'walls'], clo
 /** Centres the room in what the shop leaves free: above it on phones, left of it otherwise. */
 const BESIDE_SHOP: ViewShift = (width, height) =>
   width < 640 ? [0, height * 0.28] : [(Math.min(520, width - 48) + 24) / 2, 0];
+
+/** Each control floats up, blurs and fades when the screen goes quiet, and drifts back after. */
+const DRIFT =
+  'transition-[opacity,translate,filter] duration-[1100ms] ease-[cubic-bezier(0.33,1,0.68,1)] in-data-[quiet]:-translate-y-8 in-data-[quiet]:opacity-0 in-data-[quiet]:blur-[6px] motion-reduce:transition-none';
+const drift = (order: number) => ({ transitionDelay: `${order * 110}ms` });
 
 /** Main screen: the 3D room with today's progress and the text menu beside it. */
 export function RoomStage({ userId, profile }: { userId: string; profile: Profile }) {
@@ -173,6 +179,15 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
   const canTalk = !tutorialActive && !panel && !shop && !meditating;
   // Locked until some period has enough records: hovering explains why, pressing does nothing.
   const retroLocked = Boolean(retroStatus.data) && !retroOpen;
+  // Every control gone, only the slowly turning room; a press (not a drag) brings them back.
+  const [quiet, setQuiet] = useState(false);
+  const quietButton = useRef<HTMLButtonElement>(null);
+  const pressedAt = useRef({ x: 0, y: 0 });
+  const leaveQuiet = useCallback(() => {
+    setQuiet(false);
+    // Once the controls can be focused again.
+    requestAnimationFrame(() => quietButton.current?.focus({ preventScroll: true }));
+  }, []);
   const startTalk = () => {
     if (!canTalk || retroLocked) return;
     setTalking(true);
@@ -188,20 +203,31 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
 
   return (
     <main
+      data-quiet={quiet || undefined}
       aria-labelledby="room-heading"
       className="relative h-dvh overflow-hidden bg-[radial-gradient(ellipse_720px_450px_at_50%_48%,rgb(255_255_255/0.55),transparent),linear-gradient(180deg,#f8fbfa,#dcebee)] text-[#1f2d3a]"
     >
       <h1 id="room-heading" className="sr-only">
         {profile.nickname}님의 방
       </h1>
-      <div className="absolute inset-0">
+      <div
+        className="absolute inset-0"
+        onPointerDown={(event) => {
+          pressedAt.current = { x: event.clientX, y: event.clientY };
+        }}
+        onClick={(event) => {
+          const { x, y } = pressedAt.current;
+          if (quiet && Math.hypot(event.clientX - x, event.clientY - y) < 6) leaveQuiet();
+        }}
+      >
         <RoomViewer
           focused={meditating ? 'meditate' : (openRecord ?? step?.focus ?? null)}
           sitting={sitting}
           onFocusAmount={slidePanel}
           statuses={statuses}
           avatar={profile.avatar}
-          showcase={browsing ? BROWSING : null}
+          showcase={browsing || quiet ? BROWSING : null}
+          drifting={quiet}
           design={design}
           viewShift={browsing ? BESIDE_SHOP : null}
           onCharacterSelect={startTalk}
@@ -246,8 +272,11 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         />
       </div>
 
-      <div className="pointer-events-none absolute top-5 left-5 flex flex-col items-start gap-4 sm:top-7 sm:left-8 sm:gap-5">
-        <div className="flex items-center gap-3">
+      <div
+        inert={quiet}
+        className="pointer-events-none absolute top-5 left-5 flex flex-col items-start gap-4 sm:top-7 sm:left-8 sm:gap-5"
+      >
+        <div className={`flex items-center gap-3 ${DRIFT}`}>
           <Link
             href="/records"
             className={`${chipClass} pointer-events-auto flex items-center gap-3 rounded-full py-2.5 pr-4.5 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
@@ -265,8 +294,8 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         </div>
         <nav aria-label="메뉴" className="pointer-events-auto">
           <ul className="flex flex-col items-start gap-1.5">
-            {MENU.map((item) => (
-              <li key={item.href}>
+            {MENU.map((item, index) => (
+              <li key={item.href} className={DRIFT} style={drift(index + 1)}>
                 <Link
                   href={item.href}
                   className="flex items-center gap-2.5 rounded-[14px] bg-white/90 py-2.5 pr-4.5 pl-3 text-[15px] font-medium text-[#1f2e3b] shadow-[0_4px_12px_rgb(31_51_71/0.06)] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
@@ -282,11 +311,39 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
 
       <div
         hidden={panel !== null || shop !== null || meditating}
-        className="pointer-events-none absolute top-5 right-5 flex items-center gap-2 sm:top-8 sm:right-8"
+        inert={quiet}
+        style={drift(1)}
+        className={`pointer-events-none absolute top-5 right-5 flex flex-col-reverse items-center gap-2 sm:top-8 sm:right-8 sm:flex-row ${DRIFT}`}
       >
         <p className={`${chipClass} hidden rounded-full px-4.5 py-3 text-sm font-medium sm:block`}>
           {today.format(new Date())}
         </p>
+        <button
+          ref={quietButton}
+          type="button"
+          hidden={step !== undefined}
+          aria-label="화면만 감상하기"
+          title="화면만 감상하기"
+          onClick={() => {
+            setTalking(false);
+            setQuiet(true);
+          }}
+          className={`${chipClass} pointer-events-auto grid size-11 cursor-pointer place-items-center rounded-full text-[#1f2e3b] transition-colors hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M10.6 6.1A9.6 9.6 0 0 1 12 6c5 0 8.3 4 9.5 6a16 16 0 0 1-2.7 3.3M6.6 7.4A15.6 15.6 0 0 0 2.5 12c1.2 2 4.5 6 9.5 6a9 9 0 0 0 4.5-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2M4 4l16 16" />
+          </svg>
+        </button>
         <button
           type="button"
           aria-label="상점 열기"
@@ -316,7 +373,9 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       </div>
       <div
         hidden={panel !== null || shop !== null || meditating}
-        className="absolute top-20 right-5 sm:top-24 sm:right-8"
+        inert={quiet}
+        style={drift(2)}
+        className={`absolute top-32 right-5 sm:top-24 sm:right-8 ${DRIFT}`}
       >
         <GiftInbox />
       </div>
@@ -359,6 +418,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           onStartMeditation={() => setPanel(null)}
         />
       )}
+      <QuietMood quiet={quiet} onLeave={leaveQuiet} />
       <MeditationOverlay meditation={meditation} />
     </main>
   );

@@ -241,6 +241,7 @@ export function RoomViewer({
   showcase = null,
   design,
   viewShift = null,
+  drifting = false,
   onSelect,
   onRotate,
   onCharacterSelect,
@@ -263,6 +264,8 @@ export function RoomViewer({
   design?: RoomDesign;
   /** How far a panel beside the room pushes the view aside; keep the function stable. */
   viewShift?: ViewShift | null;
+  /** Lets the room turn slowly on its own, unless the user prefers less motion. */
+  drifting?: boolean;
   /** Omitted for a friend's room: objects only show whether they are done and cannot be opened. */
   onSelect?: (key: RoomItemKey) => void;
   /** Pressing the character; omitted where it cannot be talked to. */
@@ -368,6 +371,8 @@ export function RoomViewer({
             }}
             target={[...ROOM_CAMERA.target]}
             enableDamping
+            autoRotate={drifting && !window.matchMedia('(prefers-reduced-motion: reduce)').matches}
+            autoRotateSpeed={0.5}
             dampingFactor={0.08}
             enablePan={false}
             enableZoom={false}
