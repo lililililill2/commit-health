@@ -3,7 +3,6 @@ import { describe, expect, it } from '@jest/globals';
 import {
   buildFacts,
   formatMinutes,
-  isLateCaffeine,
   templateLines,
   type DayRecord,
   type Goals,
@@ -23,7 +22,6 @@ const blank = (date: string): DayRecord => ({
   sleepMinutes: null,
   condition: null,
   caffeineMg: null,
-  lateCaffeine: false,
   meals: 0,
   stretching: 0,
   meditation: 0,
@@ -36,12 +34,10 @@ const days = (count: number, start: number, fill: (index: number) => Partial<Day
   }));
 
 describe('retrospective facts', () => {
-  it('formats minutes and finds caffeine after 3 pm in Korea', () => {
+  it('formats minutes', () => {
     expect(formatMinutes(370)).toBe('6시간 10분');
     expect(formatMinutes(420)).toBe('7시간');
     expect(formatMinutes(40)).toBe('40분');
-    expect(isLateCaffeine(new Date('2026-12-21T05:59:00Z'))).toBe(false); // 14:59 KST
-    expect(isLateCaffeine(new Date('2026-12-21T06:00:00Z'))).toBe(true); // 15:00 KST
   });
 
   it('says little and suggests a first record when nothing was recorded', () => {
@@ -67,8 +63,7 @@ describe('retrospective facts', () => {
       current: days(1, 21, () => ({
         sleepMinutes: 450,
         condition: 80,
-        caffeineMg: 150,
-        lateCaffeine: true,
+        caffeineMg: 250,
         meals: 3,
         stretching: 1,
       })),
@@ -82,15 +77,15 @@ describe('retrospective facts', () => {
     expect(facts.together).toBe(
       '잠이 평소보다 1시간 10분 늘었는데, 컨디션도 20점 올랐어요. 푹 잔 덕분인가 봐요.',
     );
-    expect(facts.watch.map((item) => item.kind)).toEqual(['late-caffeine']);
-    expect(facts.suggestion).toBe('오늘은 조금 더 일찍 마셔보는 건 어때요?');
+    expect(facts.watch.map((item) => item.kind)).toEqual(['caffeine-over']);
+    expect(facts.suggestion).toBe('오늘은 카페인을 조금만 줄여보는 건 어때요?');
   });
 
   it('finds links in a week only with enough days on both sides', () => {
     // Four short-sleep days with low condition and late coffee, three long-sleep good days.
     const week = days(7, 15, (index) =>
       index < 4
-        ? { sleepMinutes: 330, condition: 50, caffeineMg: 300, lateCaffeine: true, meals: 2 }
+        ? { sleepMinutes: 330, condition: 50, caffeineMg: 300, meals: 2 }
         : { sleepMinutes: 450, condition: 80, caffeineMg: 100, meals: 3 },
     );
     const nextMorningSleep = new Map(
@@ -107,16 +102,12 @@ describe('retrospective facts', () => {
     expect(facts.summary).toBe('지난 일주일 중 7일을 기록했어요.');
     expect(facts.links.map((link) => link.text)).toEqual([
       '목표만큼 잔 날은 덜 잔 날보다 컨디션이 평균 30점 높았어요.',
-      '카페인을 늦게 또는 많이 마신 다음 날은 잠이 평균 2시간 짧았어요.',
+      '카페인을 기준보다 많이 마신 다음 날은 잠이 평균 2시간 짧았어요.',
     ]);
     // The chart draws the same two sides the line talks about.
     expect(facts.links[0]).toMatchObject({ kind: 'sleep', yes: 80, no: 50, unit: 'score' });
     expect(facts.links[1]).toMatchObject({ kind: 'caffeine', yes: 330, no: 450, unit: 'minutes' });
-    expect(facts.watch.map((item) => item.kind)).toEqual([
-      'sleep-short',
-      'late-caffeine',
-      'caffeine-over',
-    ]);
+    expect(facts.watch.map((item) => item.kind)).toEqual(['sleep-short', 'caffeine-over']);
 
     const fewDays = buildFacts({
       period: 'week',
@@ -157,6 +148,45 @@ describe('retrospective facts', () => {
     expect(lookBack(28, 6000).links[0].text).toContain('어제도 그런 날이었어요.');
     // A goal met on no day leaves nothing to compare, so nothing is said about steps.
     expect(lookBack(28, 20000).links.map((link) => link.kind)).toEqual(['activity']);
+  });
+
+  it('tells records that go against common sense as they are', () => {
+    // Heavy caffeine days were followed by longer sleep, and short nights by better days.
+    const week = days(7, 15, (index) =>
+      index < 4
+        ? { sleepMinutes: 330, condition: 85, caffeineMg: 300, meals: 2 }
+        : { sleepMinutes: 450, condition: 60, caffeineMg: 100, meals: 2 },
+    );
+    const facts = buildFacts({
+      period: 'week',
+      current: week,
+      previous: days(7, 8, () => ({ sleepMinutes: 430, condition: 60 })),
+      recent: [],
+      nextMorningSleep: new Map(week.map((day, index) => [day.date, index < 4 ? 500 : 400])),
+      goals,
+    });
+    expect(facts.links.map((link) => link.text)).toEqual([
+      '신기하게도 덜 잔 날은 목표만큼 잔 날보다 컨디션이 평균 25점 높았어요.',
+      '신기하게도 카페인을 기준보다 많이 마신 다음 날은 오히려 잠이 평균 1시간 40분 길었어요.',
+    ]);
+    expect(facts.together).toContain('줄었는데, 컨디션은 오히려');
+
+    // A month where caffeine shortened sleep, except yesterday.
+    const month = days(30, 1, (index) => ({ caffeineMg: index % 2 ? 300 : 100, meals: 2 }));
+    const next = new Map(month.map((day, index) => [day.date, index % 2 ? 330 : 450]));
+    next.set(month[29].date, 480);
+    const day = buildFacts({
+      period: 'day',
+      current: [month[29]],
+      previous: [],
+      recent: month.slice(0, 29),
+      nextMorningSleep: next,
+      goals,
+    });
+    expect(day.links[0].reason).toBe('그런데 어제는 달랐어요.');
+    expect(day.watch.map((item) => item.text)).toContain(
+      '카페인이 기준 200mg을 넘었는데도, 그날 밤엔 8시간이나 잤어요. 그래도 매일 그렇진 않을 수 있어요.',
+    );
   });
 
   it('treats meals without records as not written down, not as skipped', () => {
@@ -255,7 +285,7 @@ describe('retrospective facts', () => {
       '스트레칭 7번 했어요.',
       '하루 평균 4,469보 걸었어요.',
       '목표만큼 잔 날은 컨디션이 24점 높았어요.',
-      '카페인을 늦게 마셨어요.',
+      '카페인이 기준을 넘었어요.',
     ];
     const answer = (...lines: unknown[]) => `답: ${JSON.stringify({ lines })}`;
     const good = [
@@ -263,7 +293,7 @@ describe('retrospective facts', () => {
       '스트레칭을 7번이나 했네요!',
       '평균 4469보를 걸었네요!',
       '잠을 목표만큼 잔 날엔 컨디션이 24점 높았대요.',
-      '카페인을 조금 늦게 마셨네요.',
+      '카페인이 기준을 살짝 넘었네요.',
     ];
     expect(wordStory(answer(...good), story)).toEqual(good);
     // An added record, "7번" told as "7일", a new number, a turned comparison and a guess that
@@ -275,7 +305,7 @@ describe('retrospective facts', () => {
           '스트레칭을 7일 모두 했네요!',
           '9000보를 걸었네요!',
           '잠을 목표만큼 잔 날엔 컨디션이 24점 낮았대요.',
-          '카페인을 늦게, 커피로 마셨네요.',
+          '카페인이 기준을 넘었네요, 커피였나요?',
         ),
         story,
       ),

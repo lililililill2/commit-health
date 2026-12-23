@@ -113,8 +113,7 @@ describe('Retrospectives', () => {
     db.caffeineRecord.findMany.mockResolvedValue([
       {
         recordDate: new Date(yesterday),
-        caffeineMg: new Prisma.Decimal(150),
-        consumedAt: new Date(`${yesterday}T16:30:00+09:00`),
+        caffeineMg: new Prisma.Decimal(250),
       },
     ]);
   });
@@ -136,7 +135,7 @@ describe('Retrospectives', () => {
     expect(body.lines).toEqual([
       '어제 하루를 돌아볼게요.',
       '7시간 30분 잤어요. 목표 7시간을 채웠어요.',
-      '오후 3시 이후에 카페인을 마셨어요. 오늘은 조금 더 일찍 마셔보는 건 어때요?',
+      '카페인이 기준 200mg을 넘었어요. 오늘은 카페인을 조금만 줄여보는 건 어때요?',
     ]);
     expect(db.sleepRecord.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ userId: me }) }),
@@ -149,8 +148,7 @@ describe('Retrospectives', () => {
           {
             date: yesterday,
             sleepMinutes: 450,
-            caffeineMg: 150,
-            lateCaffeine: true,
+            caffeineMg: 250,
             nextSleepMinutes: null,
           },
         ],
@@ -165,7 +163,7 @@ describe('Retrospectives', () => {
     const lines = [
       '어제 하루를 돌아볼게요!',
       '7시간 30분이나 잤네요. 목표 7시간을 채웠어요!',
-      '3시 이후에 카페인을 마셨네요. 괜찮아요.',
+      '카페인이 기준 200mg을 살짝 넘었네요. 괜찮아요.',
     ];
     const network = jest.spyOn(globalThis, 'fetch').mockImplementation(() => aiAnswer(lines));
     const { body } = (await get('day').expect(200)) as { body: { lines: string[] } };

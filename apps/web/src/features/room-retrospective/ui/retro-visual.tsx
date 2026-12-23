@@ -32,7 +32,6 @@ interface Bar {
   tone: string;
   /** The value written under the label, when there are few enough bars to fit it. */
   caption?: string;
-  marked?: boolean;
 }
 
 /** Upright rounded bars with grid lines and a dashed goal, like the graphs on My page. */
@@ -131,7 +130,6 @@ function Bars({
           >
             {bar.label}
             {bar.caption && <span className="text-sm font-bold text-[#1f2e3b]">{bar.caption}</span>}
-            {bar.marked && <span className="mt-1 size-1.5 rounded-full bg-[#d9604f]" />}
           </li>
         ))}
       </ul>
@@ -167,7 +165,6 @@ function content(kind: VisualKind, chart: RetroChart) {
   const weekBars = (
     value: (day: RetroChartDay) => number | null,
     tone: (amount: number) => string,
-    marked?: (day: RetroChartDay) => boolean,
   ): Bar[] =>
     days.map((item) => {
       const amount = value(item);
@@ -176,7 +173,6 @@ function content(kind: VisualKind, chart: RetroChart) {
         label: weekday(item.date),
         value: amount,
         tone: amount === null ? SOFT : tone(amount),
-        marked: marked?.(item),
       };
     });
   /** Yesterday beside the user's usual, when there is one. */
@@ -290,29 +286,15 @@ function content(kind: VisualKind, chart: RetroChart) {
       title: '카페인',
       headline: `${single ? '' : '평균 '}${format(value)}`,
       body: (
-        <>
-          <Bars
-            bars={
-              single
-                ? dayBars(value, tone(value), format)
-                : weekBars(
-                    (item) => item.caffeineMg,
-                    tone,
-                    (item) => item.lateCaffeine,
-                  )
-            }
-            max={roundUp(top, 100)}
-            tick={format}
-            format={format}
-            goal={{ value: goals.caffeineMg, label: `기준 ${goals.caffeineMg}mg`, over: true }}
-          />
-          {days.some((item) => item.lateCaffeine) && (
-            <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[#7a8b94]">
-              <span className="size-1.5 rounded-full bg-[#d9604f]" />
-              {single ? '오후 3시 이후에도 마셨어요' : '오후 3시 이후에 마신 날'}
-            </p>
-          )}
-        </>
+        <Bars
+          bars={
+            single ? dayBars(value, tone(value), format) : weekBars((item) => item.caffeineMg, tone)
+          }
+          max={roundUp(top, 100)}
+          tick={format}
+          format={format}
+          goal={{ value: goals.caffeineMg, label: `기준 ${goals.caffeineMg}mg`, over: true }}
+        />
       ),
     };
   }

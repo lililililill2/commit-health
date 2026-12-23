@@ -14,8 +14,6 @@ export interface DayRecord {
   condition: number | null;
   /** 0 on a day marked caffeine-free. */
   caffeineMg: number | null;
-  /** Caffeine drunk at or after 15:00 in Korea. */
-  lateCaffeine: boolean;
   /** Main meals (breakfast, lunch, dinner) with food in them. */
   meals: number;
   stretching: number;
@@ -32,13 +30,7 @@ export interface Goals {
 }
 
 type WatchKind =
-  | 'late-caffeine'
-  | 'caffeine-over'
-  | 'sleep-short'
-  | 'sleep-missing'
-  | 'condition-drop'
-  | 'meals'
-  | 'meals-missing';
+  'caffeine-over' | 'sleep-short' | 'sleep-missing' | 'condition-drop' | 'meals' | 'meals-missing';
 
 export interface Facts {
   period: Period;
@@ -54,9 +46,10 @@ export interface Facts {
   good: string[];
   /** Plain figures that are neither good nor bad, so the character has more to talk about. */
   notes: string[];
-  watch: { kind: WatchKind; text: string }[];
+  /** `told` marks a concern another sentence already covers. */
+  watch: { kind: WatchKind; text: string; told?: boolean }[];
   links: Link[];
-  /** Sleep and condition both better than before, said as one sentence. */
+  /** Sleep and condition both changed, whether together or against each other, in one sentence. */
   together: string | null;
   suggestion: string;
 }
@@ -67,6 +60,8 @@ export type LinkKind = 'sleep' | 'caffeine' | 'steps' | 'activity';
 export interface Link {
   kind: LinkKind;
   text: string;
+  /** Why it may be so, always as a guess. */
+  reason: string;
   /** The two kinds of days compared, for the room's chart. */
   labels: [string, string];
   yes: number;
@@ -74,7 +69,6 @@ export interface Link {
   unit: 'score' | 'minutes';
 }
 
-const LATE_HOUR = 15;
 /** Differences smaller than these are noise, not worth saying. */
 const SLEEP_GAP = 20;
 const CONDITION_GAP = 5;
@@ -111,10 +105,6 @@ export function formatMinutes(minutes: number) {
   return rest ? `${hours}시간 ${rest}분` : `${hours}시간`;
 }
 
-/** True when caffeine at this moment counts as late (15:00 or later in Korea). */
-export const isLateCaffeine = (consumedAt: Date) =>
-  new Date(consumedAt.getTime() + 9 * 3_600_000).getUTCHours() >= LATE_HOUR;
-
 /**
  * Splits days on a test and compares a value between the two sides; null when either side has
  * too few days to say anything.
@@ -137,88 +127,152 @@ function compare(
   return { yes: Math.round(mean(yes)!), no: Math.round(mean(no)!) };
 }
 
+type Side = (day: DayRecord) => boolean | null;
+type Value = (day: DayRecord) => number | null;
+type FoundLink = Link & { side: Side; value: Value };
+
 /**
- * How records went together over some days: more sleep or steps or stretching with a better
- * condition, and late or heavy caffeine with a shorter sleep the next night. Only differences big
- * enough to notice, in the direction that makes sense, are kept: with nothing clear to compare,
- * nothing is said.
+ * How records went together over some days: sleep, steps or stretching with condition, and
+ * caffeine with the next night's sleep. Only clear differences are kept; with nothing clear,
+ * nothing is said. One against common sense is told too, as the surprise it is.
  */
 function findLinks(
   days: DayRecord[],
   nextMorningSleep: Map<string, number>,
   goals: Goals,
   minDays: number,
-): (Link & { side: (day: DayRecord) => boolean | null })[] {
-  const found: (Link & { side: (day: DayRecord) => boolean | null })[] = [];
+): FoundLink[] {
+  const found: FoundLink[] = [];
+  const condition: Value = (day) => day.condition;
+  const nextSleep: Value = (day) => nextMorningSleep.get(day.date) ?? null;
+  const add = (
+    link: Pick<Link, 'kind' | 'labels' | 'unit'> & { side: Side; value: Value },
+    minGap: number,
+    tell: (gap: number, higher: boolean) => [text: string, reason: string],
+  ) => {
+    const result = compare(days, link.side, link.value, minDays);
+    if (!result || Math.abs(result.yes - result.no) < minGap) return;
+    const [text, reason] = tell(Math.abs(result.yes - result.no), result.yes > result.no);
+    found.push({ ...link, ...result, text, reason });
+  };
 
-  const slept = (day: DayRecord) =>
-    day.sleepMinutes === null ? null : day.sleepMinutes >= goals.sleepGoalMinutes;
-  const sleep = compare(days, slept, (day) => day.condition, minDays);
-  if (sleep && sleep.yes - sleep.no >= LINK_CONDITION_GAP)
-    found.push({
+  add(
+    {
       kind: 'sleep',
-      text: `목표만큼 잔 날은 덜 잔 날보다 컨디션이 평균 ${sleep.yes - sleep.no}점 높았어요.`,
       labels: ['목표만큼 잔 날', '덜 잔 날'],
       unit: 'score',
-      side: slept,
-      ...sleep,
-    });
+      side: (day) =>
+        day.sleepMinutes === null ? null : day.sleepMinutes >= goals.sleepGoalMinutes,
+      value: condition,
+    },
+    LINK_CONDITION_GAP,
+    (gap, higher) =>
+      higher
+        ? [
+            `목표만큼 잔 날은 덜 잔 날보다 컨디션이 평균 ${gap}점 높았어요.`,
+            '푹 자는 게 힘이 되나 봐요.',
+          ]
+        : [
+            `신기하게도 덜 잔 날은 목표만큼 잔 날보다 컨디션이 평균 ${gap}점 높았어요.`,
+            '오래 자는 것만이 답은 아닌가 봐요.',
+          ],
+  );
 
-  const caffeineSides: [(day: DayRecord) => boolean | null, string, [string, string]][] = [
-    [
-      (day) =>
-        day.caffeineMg === null ? null : day.lateCaffeine || day.caffeineMg > goals.caffeineLimitMg,
-      '카페인을 늦게 또는 많이 마신 다음 날은 잠이',
-      ['늦게·많이 마신 다음 날', '그 밖의 날'],
-    ],
-    [
-      (day) => (day.caffeineMg === null ? null : day.caffeineMg > 0),
-      '카페인을 마신 다음 날은 안 마신 날보다 잠이',
-      ['마신 다음 날', '안 마신 다음 날'],
-    ],
-  ];
-  for (const [side, lead, labels] of caffeineSides) {
-    const result = compare(days, side, (day) => nextMorningSleep.get(day.date) ?? null, minDays);
-    if (!result || result.no - result.yes < LINK_SLEEP_GAP) continue;
-    found.push({
+  const tellCaffeine =
+    (lead: string) =>
+    (gap: number, longer: boolean): [string, string] =>
+      longer
+        ? [
+            `신기하게도 ${lead} 오히려 잠이 평균 ${formatMinutes(gap)} 길었어요.`,
+            '카페인을 잘 견디는 편인가 봐요.',
+          ]
+        : [`${lead} 잠이 평균 ${formatMinutes(gap)} 짧았어요.`, '카페인이 잠에 영향을 주나 봐요.'];
+  add(
+    {
       kind: 'caffeine',
-      text: `${lead} 평균 ${formatMinutes(result.no - result.yes)} 짧았어요.`,
-      labels,
+      labels: ['많이 마신 다음 날', '그 밖의 날'],
       unit: 'minutes',
-      side,
-      ...result,
-    });
-    break;
-  }
+      side: (day) => (day.caffeineMg === null ? null : day.caffeineMg > goals.caffeineLimitMg),
+      value: nextSleep,
+    },
+    LINK_SLEEP_GAP,
+    tellCaffeine('카페인을 기준보다 많이 마신 다음 날은'),
+  );
+  if (!found.some((link) => link.kind === 'caffeine'))
+    add(
+      {
+        kind: 'caffeine',
+        labels: ['마신 다음 날', '안 마신 다음 날'],
+        unit: 'minutes',
+        side: (day) => (day.caffeineMg === null ? null : day.caffeineMg > 0),
+        value: nextSleep,
+      },
+      LINK_SLEEP_GAP,
+      tellCaffeine('카페인을 마신 다음 날은 안 마신 날보다'),
+    );
 
-  const walked = (day: DayRecord) => (day.steps === null ? null : day.steps >= goals.stepsGoal);
-  const steps = compare(days, walked, (day) => day.condition, minDays);
-  if (steps && steps.yes - steps.no >= LINK_CONDITION_GAP)
-    found.push({
+  add(
+    {
       kind: 'steps',
-      text: `걸음 목표를 채운 날은 컨디션이 평균 ${steps.yes - steps.no}점 높았어요.`,
       labels: ['걸음 목표 채운 날', '못 채운 날'],
       unit: 'score',
-      side: walked,
-      ...steps,
-    });
-
-  const moved = (day: DayRecord) => (recordedDay(day) ? day.stretching + day.meditation > 0 : null);
-  const activity = compare(days, moved, (day) => day.condition, minDays);
-  if (activity && activity.yes - activity.no >= LINK_CONDITION_GAP)
-    found.push({
+      side: (day) => (day.steps === null ? null : day.steps >= goals.stepsGoal),
+      value: condition,
+    },
+    LINK_CONDITION_GAP,
+    (gap, higher) =>
+      higher
+        ? [
+            `걸음 목표를 채운 날은 컨디션이 평균 ${gap}점 높았어요.`,
+            '많이 걸으면 몸이 가벼워지나 봐요.',
+          ]
+        : [
+            `신기하게도 걸음 목표를 채운 날은 컨디션이 평균 ${gap}점 낮았어요.`,
+            '많이 걸은 날은 조금 지쳤나 봐요.',
+          ],
+  );
+  add(
+    {
       kind: 'activity',
-      text: `스트레칭이나 명상을 한 날은 컨디션이 평균 ${activity.yes - activity.no}점 높았어요.`,
       labels: ['스트레칭·명상 한 날', '안 한 날'],
       unit: 'score',
-      side: moved,
-      ...activity,
-    });
+      side: (day) => (recordedDay(day) ? day.stretching + day.meditation > 0 : null),
+      value: condition,
+    },
+    LINK_CONDITION_GAP,
+    (gap, higher) =>
+      higher
+        ? [
+            `스트레칭이나 명상을 한 날은 컨디션이 평균 ${gap}점 높았어요.`,
+            '잠깐 몸과 마음을 푸는 게 도움이 되나 봐요.',
+          ]
+        : [
+            `신기하게도 스트레칭이나 명상을 한 날은 컨디션이 평균 ${gap}점 낮았어요.`,
+            '몸이 무거운 날에 더 챙겼나 봐요.',
+          ],
+  );
   return found;
 }
 
+/** Whether a day went the way a link says; null when unclear, or a record is missing. */
+function followed(link: FoundLink, day: DayRecord) {
+  const side = link.side(day);
+  const value = link.value(day);
+  if (side === null || value === null) return null;
+  const own = Math.abs(value - (side ? link.yes : link.no));
+  const other = Math.abs(value - (side ? link.no : link.yes));
+  // Clearly nearer one side; around the middle says nothing.
+  if (own * 2 <= other) return true;
+  return other * 2 <= own ? false : null;
+}
+
+/** Nights of long sleep in spite of the caffeine, when caffeine usually shortened it. */
+function sleptAnyway(link: FoundLink, days: DayRecord[]) {
+  if (link.kind !== 'caffeine' || link.yes >= link.no) return 0;
+  return days.filter((day) => link.side(day) && (link.value(day) ?? 0) >= link.no).length;
+}
+
 const SUGGESTIONS: Record<WatchKind, string> = {
-  'late-caffeine': '오늘은 조금 더 일찍 마셔보는 건 어때요?',
   'caffeine-over': '오늘은 카페인을 조금만 줄여보는 건 어때요?',
   'sleep-short': '오늘은 평소보다 30분 일찍 누워보는 건 어때요?',
   'sleep-missing': '오늘은 일어나면 잠 기록부터 남겨볼까요?',
@@ -320,41 +374,53 @@ export function buildFacts({
   if (!single && conditionDays.length >= LINK_MIN_DAYS) {
     const best = conditionDays.reduce((top, day) => (day.condition! > top.condition! ? day : top));
     const [, month, date] = best.date.split('-').map(Number);
-    notes.push(`컨디션이 가장 좋았던 날은 ${month}월 ${date}일(${best.condition}점)이에요.`);
+    // On a week of much the same scores no day stands out.
+    if (best.condition! - condition! >= CONDITION_GAP)
+      notes.push(`컨디션이 가장 좋았던 날은 ${month}월 ${date}일(${best.condition}점)이에요.`);
   }
   if (condition !== null && baseCondition !== null) {
     const gap = Math.round(condition - baseCondition);
     if (gap >= CONDITION_GAP) good.push(`컨디션이 ${before}보다 ${gap}점 좋았어요.`);
     else if (gap <= -CONDITION_GAP)
       watch.push({ kind: 'condition-drop', text: `컨디션이 ${before}보다 ${-gap}점 낮았어요.` });
-    // Both went up together: one sentence that ties them, instead of two readings.
-    const longer = sleep !== null && baseSleep !== null ? sleep - baseSleep : 0;
-    if (gap >= CONDITION_GAP && good.some((text) => text.startsWith('잠이'))) {
+    // Sleep and condition both moved: tie them in one sentence, also when they disagree.
+    const slept = sleep !== null && baseSleep !== null ? sleep - baseSleep : 0;
+    if (Math.abs(slept) >= SLEEP_GAP && Math.abs(gap) >= CONDITION_GAP) {
+      const change = formatMinutes(Math.abs(slept));
+      if (slept > 0)
+        together =
+          gap > 0
+            ? `잠이 ${before}보다 ${change} 늘었는데, 컨디션도 ${gap}점 올랐어요. 푹 잔 덕분인가 봐요.`
+            : `잠은 ${before}보다 ${change} 늘었는데, 컨디션은 오히려 ${-gap}점 낮았어요. 많이 잔다고 늘 개운한 건 아닌가 봐요.`;
+      else
+        together =
+          gap > 0
+            ? `잠은 ${before}보다 ${change} 줄었는데, 컨디션은 오히려 ${gap}점 올랐어요. 짧아도 잘 잤나 봐요.`
+            : `잠이 ${before}보다 ${change} 줄었고, 컨디션도 ${-gap}점 낮았어요. 잠이 모자랐나 봐요.`;
       const rest = good.filter((text) => !text.startsWith('잠이') && !text.startsWith('컨디션이'));
-      together = `잠이 ${before}보다 ${formatMinutes(longer)} 늘었는데, 컨디션도 ${gap}점 올랐어요. 푹 잔 덕분인가 봐요.`;
       good.splice(0, good.length, ...rest);
+      for (const item of watch)
+        if (item.kind === 'condition-drop' || item.text.startsWith('잠이')) item.told = true;
     }
   }
 
   // Caffeine
   const caffeineDays = current.filter((day) => day.caffeineMg !== null);
   const over = caffeineDays.filter((day) => day.caffeineMg! > goals.caffeineLimitMg).length;
-  const late = current.filter((day) => day.lateCaffeine).length;
-  if (late)
-    watch.push({
-      kind: 'late-caffeine',
-      text: single
-        ? '오후 3시 이후에 카페인을 마셨어요.'
-        : `오후 3시 이후에 카페인을 마신 날이 ${late}일 있어요.`,
-    });
+  // That night's sleep, known once this morning's is recorded.
+  const night = single ? nextMorningSleep.get(to) : undefined;
+  const overSingle =
+    night !== undefined && night >= goals.sleepGoalMinutes
+      ? `카페인이 기준 ${goals.caffeineLimitMg}mg을 넘었는데도, 그날 밤엔 ${formatMinutes(night)}이나 잤어요. 그래도 매일 그렇진 않을 수 있어요.`
+      : `카페인이 기준 ${goals.caffeineLimitMg}mg을 넘었어요.`;
   if (over)
     watch.push({
       kind: 'caffeine-over',
       text: single
-        ? `카페인이 기준 ${goals.caffeineLimitMg}mg을 넘었어요.`
+        ? overSingle
         : `카페인이 기준 ${goals.caffeineLimitMg}mg을 넘은 날이 ${over}일 있어요.`,
     });
-  if (caffeineDays.length && !over && !late)
+  if (caffeineDays.length && !over)
     good.push(`카페인은 기준 ${goals.caffeineLimitMg}mg 안으로 잘 지켰어요.`);
   const caffeine = mean(caffeineDays.map((day) => day.caffeineMg!));
   // Only caffeine-free days: "0mg on average" sounds odd, and the good point already says it.
@@ -408,17 +474,23 @@ export function buildFacts({
 
   // Links between records: the week's own first, then the last month's for what the week
   // cannot show (a single day never can). Only with enough days on both sides.
-  const strip = ({ kind, text, labels, yes, no, unit }: Link): Link => ({
+  const strip = ({ kind, text, reason, labels, yes, no, unit }: Link): Link => ({
     kind,
     text,
+    reason,
     labels,
     yes,
     no,
     unit,
   });
+  // Not every day follows the pattern, and saying so keeps it honest.
+  const withExceptions = (link: FoundLink, days: DayRecord[]): FoundLink => {
+    const count = sleptAnyway(link, days);
+    return count ? { ...link, reason: `그래도 그중 ${count}일은 푹 잤어요.` } : link;
+  };
   if (!single)
     for (const link of findLinks(current, nextMorningSleep, goals, LINK_MIN_DAYS))
-      links.push(strip(link));
+      links.push(strip(withExceptions(link, current)));
   const month = [...recent.filter((day) => day.date < from), ...current];
   // Caffeine last, so it leads into the concern and the next step, which are often about it.
   const caffeineLast = (a: Link, b: Link) =>
@@ -426,12 +498,16 @@ export function buildFacts({
   const monthLinks = findLinks(month, nextMorningSleep, goals, MONTH_LINK_MIN_DAYS);
   for (const link of monthLinks.sort(caffeineLast)) {
     if (links.some((item) => item.kind === link.kind)) continue;
-    // Said once: the month is named, and yesterday tied to it, only for the first of them.
+    // The month is named once.
     const first = !links.some((item) => item.text.startsWith('최근 한 달'));
-    const again = first && single && link.side(current[0]) ? ' 어제도 그런 날이었어요.' : '';
-    links.push(
-      strip({ ...link, text: `${first ? '최근 한 달을 보면' : '그리고'} ${link.text}${again}` }),
-    );
+    const lead = first ? '최근 한 달을 보면' : '그리고';
+    // Yesterday next to the pattern: one more such day (said once), or a day that went otherwise.
+    const fits = single ? followed(link, current[0]) : null;
+    const text = `${lead} ${link.text}`;
+    if (fits === false) links.push(strip({ ...link, text, reason: '그런데 어제는 달랐어요.' }));
+    else if (fits && first && link.side(current[0]))
+      links.push(strip({ ...link, text: `${text} 어제도 그런 날이었어요.` }));
+    else links.push(strip(single ? { ...link, text } : withExceptions({ ...link, text }, month)));
   }
   links.splice(MAX_LINKS);
 
@@ -446,8 +522,10 @@ export function buildFacts({
           '오늘 하나만 가볍게 남겨 볼까요? 천천히 같이 모아 봐요!',
         ]
       : null;
-  const suggestion = watch.length
-    ? SUGGESTIONS[watch[0].kind]
+  // For the concern said just before it, or one already told with something else.
+  const concern = watch.find((item) => !item.told) ?? watch[0];
+  const suggestion = concern
+    ? SUGGESTIONS[concern.kind]
     : stretching === 0
       ? '오늘은 스트레칭 한 번 해보는 건 어때요?'
       : '지금처럼만 이어가면 충분해요!';
@@ -466,14 +544,6 @@ export function buildFacts({
     suggestion,
   };
 }
-
-/** Why a discovery may be so, always as a guess. */
-const REASONS: Record<LinkKind, string> = {
-  sleep: '푹 자는 게 힘이 되나 봐요.',
-  caffeine: '카페인이 잠에 영향을 주나 봐요.',
-  steps: '많이 걸으면 몸이 가벼워지나 봐요.',
-  activity: '잠깐 몸과 마음을 푸는 게 도움이 되나 봐요.',
-};
 
 /**
  * The look back in order, one text per line: what went well, how records went together, then one
@@ -494,11 +564,8 @@ export function storyOf(facts: Facts): string[] {
   return [
     facts.summary,
     ...plain.slice(0, links.length ? 3 : 4),
-    // The good night's sleep was already given as the reason just before.
-    ...links.map((link) =>
-      say([link.text, link.kind === 'sleep' && together ? undefined : REASONS[link.kind]]),
-    ),
-    say([watch[0]?.text, facts.suggestion]),
+    ...links.map((link) => say([link.text, link.reason])),
+    say([watch.find((item) => !item.told)?.text, facts.suggestion]),
   ];
 }
 

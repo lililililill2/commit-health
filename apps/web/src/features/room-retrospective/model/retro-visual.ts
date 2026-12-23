@@ -4,7 +4,6 @@ export interface RetroChartDay {
   sleepMinutes: number | null;
   condition: number | null;
   caffeineMg: number | null;
-  lateCaffeine: boolean;
   meals: number;
   stretching: number;
   meditation: number;

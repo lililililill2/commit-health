@@ -8,7 +8,6 @@ import { addDays } from '../records/records-overview.js';
 import { RETROSPECTIVE_COINS } from '../shop/shop-catalog.js';
 import {
   buildFacts,
-  isLateCaffeine,
   neededDays,
   PERIOD_DAYS,
   PERIODS,
@@ -66,6 +65,8 @@ function prompt(period: Period, story: string[]) {
     '- 존댓말 "~요"체로 다정하게. 대사 하나는 한두 문장, 80자 이내.',
     '- 그 줄의 숫자와 단위(번, 일, 점, 시간 등)는 나온 순서대로 한 번씩 모두 써. 다른 숫자는 쓰지 마.',
     '- 그 줄에 없는 기록(잠, 컨디션, 카페인, 스트레칭, 명상, 걸음, 식사)은 그 대사에서 꺼내지 마.',
+    '- "신기하게도", "오히려", "그런데 어제는 달랐어요"가 있는 줄은 보통 예상과 반대인 이야기야. 재미있어하며 놀란 듯이 말하고, 그 뜻을 빼지 마.',
+    '- 카페인을 언제 마셨는지는 몰라. 시간이나 이르고 늦음을 말하지 마.',
     '- 비교하는 줄은 무엇이 높고 낮은지, 길고 짧은지를 바꾸지 마. 이유는 "~인가 봐요"처럼 짐작으로만 말해.',
     '- 카페인은 커피가 아닐 수도 있으니 꼭 "카페인"이라고 말해.',
     '- 아쉬운 내용은 혼내거나 요구하지 말고 부드럽게 말해. 기록이 없다고 굶었다거나 안 했다고 걱정하지 마.',
@@ -308,7 +309,7 @@ export class RetrospectiveService {
         db.conditionRecord.findMany({ where, select: { recordDate: true, score: true } }),
         db.caffeineRecord.findMany({
           where,
-          select: { recordDate: true, caffeineMg: true, consumedAt: true },
+          select: { recordDate: true, caffeineMg: true },
         }),
         db.caffeineFreeDay.findMany({ where, select: { recordDate: true } }),
         db.mealRecord.findMany({
@@ -333,7 +334,6 @@ export class RetrospectiveService {
         sleepMinutes: null,
         condition: null,
         caffeineMg: null,
-        lateCaffeine: false,
         meals: 0,
         stretching: 0,
         meditation: 0,
@@ -356,7 +356,6 @@ export class RetrospectiveService {
       const day = on(row.recordDate);
       if (!day) continue;
       day.caffeineMg = (day.caffeineMg ?? 0) + row.caffeineMg.toNumber();
-      if (isLateCaffeine(row.consumedAt)) day.lateCaffeine = true;
     }
     for (const row of meals) {
       const day = on(row.recordDate);
