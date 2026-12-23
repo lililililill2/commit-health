@@ -47,3 +47,15 @@ export function buildHeatmap(from: string, today: string, days: DayCount[]): Hea
   }
   return weeks;
 }
+
+/** Every day of today's month, and how many weekdays (Monday first) come before the 1st. */
+export function buildMonth(today: string, days: DayCount[]): { offset: number; cells: HeatCell[] } {
+  const counts = new Map(days.map((day) => [day.date, day.count]));
+  const first = `${today.slice(0, 8)}01`;
+  const cells: HeatCell[] = [];
+  for (let date = first; date.slice(0, 7) === today.slice(0, 7); date = addDays(date, 1)) {
+    const count = counts.get(date) ?? 0;
+    cells.push({ date, count, level: heatLevel(count), future: date > today });
+  }
+  return { offset: (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7, cells };
+}

@@ -79,6 +79,9 @@ function ProfileCard({ userId, profile }: { userId: string; profile: Profile }) 
 function HeatmapCard({ userId }: { userId: string }) {
   const overview = useRecordOverview(userId);
   const data = overview.data;
+  const monthDays = data?.days.filter(
+    (day) => day.date.slice(0, 7) === data.today.slice(0, 7),
+  ).length;
   return (
     <section aria-labelledby="heatmap-title" className={`${surface} p-5 sm:p-7`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -87,7 +90,9 @@ function HeatmapCard({ userId }: { userId: string }) {
             커밋 기록
           </h2>
           {data && (
-            <p className="text-[13px] text-[#55656f]">최근 1년 · {data.recordedDays}일 기록</p>
+            <p className="text-[13px] text-[#55656f]">
+              {Number(data.today.slice(5, 7))}월 · {monthDays}일 기록
+            </p>
           )}
         </div>
         {data && data.streak > 0 && (
@@ -98,12 +103,7 @@ function HeatmapCard({ userId }: { userId: string }) {
       </div>
       <div className="mt-5">
         {data ? (
-          <RecordHeatmap
-            from={data.from}
-            today={data.today}
-            days={data.days}
-            recordedDays={data.recordedDays}
-          />
+          <RecordHeatmap today={data.today} days={data.days} />
         ) : overview.isError ? (
           <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
             <p className="font-bold">기록을 불러오지 못했어요</p>
