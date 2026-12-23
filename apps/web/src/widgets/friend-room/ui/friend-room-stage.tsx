@@ -25,13 +25,6 @@ export function FriendRoomStage({ room }: { room: FriendRoom }) {
       aria-labelledby="friend-room-heading"
       className="fixed inset-0 z-10 overflow-hidden bg-[radial-gradient(ellipse_720px_450px_at_50%_48%,rgb(255_255_255/0.55),transparent),linear-gradient(180deg,#f8fbfa,#dcebee)] text-[#1f2d3a]"
     >
-      {design.sky && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url(${design.sky})` }}
-        />
-      )}
       <h1 id="friend-room-heading" className="sr-only">
         {room.nickname}님의 방
       </h1>
@@ -58,7 +51,7 @@ export function FriendRoomStage({ room }: { room: FriendRoom }) {
       </div>
 
       <p className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center text-[13px] text-[#55656f] sm:bottom-12">
-        <span className={cn(design.sky && 'inline-block rounded-full bg-white/85 px-4 py-1.5')}>
+        <span className={cn(design.world && 'inline-block rounded-full bg-white/85 px-4 py-1.5')}>
           드래그해서 방을 둘러보세요 · 체크 표시는 오늘 한 기록이에요
         </span>
       </p>

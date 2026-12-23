@@ -26,7 +26,7 @@ import {
   type RoomItemKey,
   type RoomItemStatus,
 } from '../model/room-config';
-import { paintRoom } from '../model/paint-room';
+import { loadPieces } from '../model/room-pieces';
 import {
   createRoomRuntime,
   isShown,
@@ -34,12 +34,13 @@ import {
   type RoomLayer,
   type RoomRuntime,
   type RoomShowcase,
+  type ViewShift,
 } from '../model/room-runtime';
 
 type Statuses = Partial<Record<RoomItemKey, RoomItemStatus>>;
 
 /** The room's own look. */
-const PLAIN: RoomDesign = { paint: {} };
+const PLAIN: RoomDesign = {};
 
 function RoomScene({
   runtime,
@@ -48,7 +49,8 @@ function RoomScene({
   statuses,
   avatar,
   showcase,
-  design,
+  design = PLAIN,
+  viewShift,
   onHoverChange,
   onSelect,
   onCharacterSelect,
@@ -62,6 +64,7 @@ function RoomScene({
   avatar?: Avatar;
   showcase: RoomShowcase | null;
   design?: RoomDesign;
+  viewShift: ViewShift | null;
   onHoverChange: (key: RoomItemKey | null) => void;
   onSelect: (key: RoomItemKey) => void;
   onCharacterSelect?: () => void;
@@ -70,6 +73,7 @@ function RoomScene({
 }) {
   const { scene } = useGLTF(ROOM_MODEL_URL);
   const gl = useThree((state) => state.gl);
+  const stage = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
   const size = useThree((state) => state.size);
   const controls = useThree((state) => state.controls) as unknown as {
@@ -85,11 +89,22 @@ function RoomScene({
     runtime.attachRoom(scene);
     onReady();
   }, [runtime, scene, onReady]);
-  // After attachRoom, which gives the parts the materials that are painted here.
   useEffect(() => {
-    const wallpaper = paintRoom(scene, design ?? PLAIN);
-    return () => wallpaper?.dispose();
-  }, [scene, design]);
+    let active = true;
+    // The look before stays until every model of the new one is ready.
+    loadPieces(design).then((pieces) => {
+      if (active) runtime.dress(scene, stage, pieces, reducedMotion);
+    });
+    return () => {
+      active = false;
+    };
+  }, [runtime, scene, stage, design, reducedMotion]);
+  // The loaded room is shared between my room and a friend's, so it is left undressed.
+  useEffect(
+    () => () => runtime.dress(scene, stage, {}, reducedMotion),
+    [runtime, scene, stage, reducedMotion],
+  );
+  useEffect(() => runtime.shiftView(viewShift), [runtime, viewShift]);
   useEffect(() => runtime.setRenderer(gl), [runtime, gl]);
   useEffect(() => runtime.setControls(controls), [runtime, controls]);
   useEffect(() => runtime.focus(focused, camera as PerspectiveCamera), [runtime, focused, camera]);
@@ -225,6 +240,7 @@ export function RoomViewer({
   avatar,
   showcase = null,
   design,
+  viewShift = null,
   onSelect,
   onRotate,
   onCharacterSelect,
@@ -243,8 +259,10 @@ export function RoomViewer({
   avatar?: Avatar;
   /** Shop preview: which parts stay clear, and whether to face the character up close. */
   showcase?: RoomShowcase | null;
-  /** Shop designs the room wears; memoize it, since a new object repaints the room. */
+  /** Shop designs the room wears; memoize it, since a new object dresses the room again. */
   design?: RoomDesign;
+  /** How far a panel beside the room pushes the view aside; keep the function stable. */
+  viewShift?: ViewShift | null;
   /** Omitted for a friend's room: objects only show whether they are done and cannot be opened. */
   onSelect?: (key: RoomItemKey) => void;
   /** Pressing the character; omitted where it cannot be talked to. */
@@ -304,7 +322,8 @@ export function RoomViewer({
           flat
           // Capped: on high-DPI screens every extra pixel costs fill rate.
           dpr={[1, 1.5]}
-          gl={{ alpha: true, antialias: true }}
+          // The stencil keeps overlapping ground shadows from darkening twice.
+          gl={{ alpha: true, antialias: true, stencil: true }}
           camera={{
             fov: ROOM_CAMERA.fov,
             near: 0.5,
@@ -322,6 +341,7 @@ export function RoomViewer({
               avatar={avatar}
               showcase={showcase}
               design={design}
+              viewShift={viewShift}
               onHoverChange={setHovered}
               onSelect={onSelect ?? ignoreSelect}
               onCharacterSelect={onCharacterSelect}

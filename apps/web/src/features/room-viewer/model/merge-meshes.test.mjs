@@ -53,23 +53,25 @@ test('merging never changes a geometry another object still uses', () => {
   assert.deepEqual(Array.from(kept.geometry.attributes.position.array), before);
 });
 
-test('meshes of different layers stay apart and merged meshes keep their layer', () => {
+test('meshes of different layers or slots stay apart and merged meshes keep their tags', () => {
   const room = new Group();
   const wood = new MeshStandardMaterial({ color: 0x9a6b44 });
-  const tagged = (layer, x) => {
+  const tagged = (layer, x, slot) => {
     const mesh = new Mesh(new BoxGeometry(), wood);
     mesh.position.x = x;
-    mesh.userData.layer = layer;
+    Object.assign(mesh.userData, { layer, slot });
     room.add(mesh);
   };
   tagged('furniture', 0);
   tagged('furniture', 2);
   tagged('walls', 4);
+  tagged('furniture', 6, 'desk');
+  tagged('furniture', 8, 'desk');
 
   mergeMeshes(room);
 
-  const layers = meshes(room)
-    .map((mesh) => mesh.userData.layer)
+  const tags = meshes(room)
+    .map(({ userData }) => `${userData.layer} ${userData.slot ?? '-'}`)
     .sort();
-  assert.deepEqual(layers, ['furniture', 'walls']);
+  assert.deepEqual(tags, ['furniture -', 'furniture desk', 'walls -']);
 });

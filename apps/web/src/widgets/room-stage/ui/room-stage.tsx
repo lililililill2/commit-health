@@ -32,6 +32,7 @@ import {
   type RoomItemKey,
   type RoomItemStatus,
   type RoomShowcase,
+  type ViewShift,
 } from '@/features/room-viewer';
 import { CoinChip, GiftInbox, ShopPanel, useShopSelection, useWallet } from '@/features/shop';
 import { cn } from '@/shared/lib';
@@ -69,6 +70,9 @@ const POINT_ORDER: RoomItemKey[] = [
 
 /** While the shop is open objects are not pressed, and every part of the room stays clear. */
 const BROWSING: RoomShowcase = { clear: ['character', 'furniture', 'walls'], closeUp: false };
+/** Centres the room in what the shop leaves free: above it on phones, left of it otherwise. */
+const BESIDE_SHOP: ViewShift = (width, height) =>
+  width < 640 ? [0, height * 0.28] : [(Math.min(520, width - 48) + 24) / 2, 0];
 
 /** Main screen: the 3D room with today's progress and the text menu beside it. */
 export function RoomStage({ userId, profile }: { userId: string; profile: Profile }) {
@@ -191,22 +195,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       <h1 id="room-heading" className="sr-only">
         {profile.nickname}님의 방
       </h1>
-      <div
-        aria-hidden="true"
-        className={cn(
-          'pointer-events-none absolute inset-0 bg-cover bg-center transition-opacity duration-300 motion-reduce:transition-none',
-          design.sky ? 'opacity-100' : 'opacity-0',
-        )}
-        style={design.sky ? { backgroundImage: `url(${design.sky})` } : undefined}
-      />
-      <div
-        className={cn(
-          'absolute inset-0 transition-[translate] duration-500 ease-[cubic-bezier(0.33,1,0.68,1)] motion-reduce:transition-none',
-          // Centres the room in what the shop leaves free: above it on phones, left of it otherwise.
-          browsing &&
-            '-translate-y-[28dvh] sm:translate-y-0 sm:-translate-x-[calc((min(520px,100vw_-_3rem)_+_1.5rem)/2)]',
-        )}
-      >
+      <div className="absolute inset-0">
         <RoomViewer
           focused={meditating ? 'meditate' : (openRecord ?? step?.focus ?? null)}
           sitting={sitting}
@@ -215,6 +204,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           avatar={profile.avatar}
           showcase={browsing ? BROWSING : null}
           design={design}
+          viewShift={browsing ? BESIDE_SHOP : null}
           onCharacterSelect={startTalk}
           characterTag={
             canTalk && !talking && wallet.data && retroStatus.data
@@ -344,7 +334,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center sm:bottom-12 text-[13px] text-[#55656f]"
       >
         {/* A pill keeps the hint readable on any bought background. */}
-        <span className={cn(design.sky && 'inline-block rounded-full bg-white/85 px-4 py-1.5')}>
+        <span className={cn(design.world && 'inline-block rounded-full bg-white/85 px-4 py-1.5')}>
           드래그해서 방을 돌려 보세요 · 이름표가 붙은 물건을 누르면 기록해요
         </span>
       </p>
