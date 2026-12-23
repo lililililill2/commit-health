@@ -165,12 +165,14 @@ describe('Retrospectives', () => {
     config.set('GEMINI_API_KEY', 'test-key');
     const lines = [
       '어제 하루를 돌아볼게요!',
-      '7시간 30분이나 잤네요.',
-      '오늘은 3시 이후 커피는 쉬어요.',
+      '7시간 30분이나 잤네요. 목표 7시간을 채웠어요!',
+      '3시 이후에 카페인을 마셨네요. 괜찮아요.',
     ];
+    // The next step is said as written, never reworded.
+    const said = [...lines, '오늘은 오후 3시 이후 커피를 참아보는 건 어때요?'];
     const network = jest.spyOn(globalThis, 'fetch').mockImplementation(() => aiAnswer(lines));
     const { body } = (await get('day').expect(200)) as { body: { lines: string[] } };
-    expect(body.lines).toEqual(lines);
+    expect(body.lines).toEqual(said);
     expect(network).toHaveBeenCalledTimes(1);
     // Rewording known facts: the AI is asked to think as little as it can, which costs least.
     const sent = JSON.parse(network.mock.calls[0][1]?.body as string) as {
@@ -178,11 +180,11 @@ describe('Retrospectives', () => {
     };
     expect(sent.generationConfig.thinkingConfig.thinkingLevel).toBe('minimal');
     expect(db.retrospective.createMany).toHaveBeenCalledWith({
-      data: [{ userId: me, period: 'day', endDate: new Date(yesterday), lines }],
+      data: [{ userId: me, period: 'day', endDate: new Date(yesterday), lines: said }],
       skipDuplicates: true,
     });
 
-    db.retrospective.findUnique.mockResolvedValue({ lines });
+    db.retrospective.findUnique.mockResolvedValue({ lines: said });
     await get('day').expect(200);
     expect(network).toHaveBeenCalledTimes(1);
   });
@@ -246,11 +248,11 @@ describe('Retrospectives', () => {
     });
   });
 
-  it('falls back to plain lines when the AI invents a number or fails', async () => {
+  it('falls back to plain lines when the AI skips a line or fails', async () => {
     config.set('GEMINI_API_KEY', 'test-key');
     jest
       .spyOn(globalThis, 'fetch')
-      .mockImplementationOnce(() => aiAnswer(['어제요', '9시간 잤어요', '좋아요']))
+      .mockImplementationOnce(() => aiAnswer(['어제요', '9시간 잤어요']))
       .mockImplementationOnce(() => Promise.reject(new Error('network down')));
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const { body } = (await get('day').expect(200)) as { body: { lines: string[] } };

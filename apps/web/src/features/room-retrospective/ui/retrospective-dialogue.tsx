@@ -200,7 +200,8 @@ export function RetrospectiveDialogue({
         <RetroVisual
           kind={kinds[index]}
           chart={chart}
-          className="absolute right-3 bottom-full mb-3 w-[min(340px,calc(100%-8.5rem))] sm:right-6 sm:w-[min(380px,calc(100%-12rem))]"
+          // Above the box on small screens; on wide ones out at the right edge of the room.
+          className="absolute right-0 bottom-full mb-4 w-[min(340px,calc(100%-8rem))] sm:w-[min(400px,calc(100%-12rem))] lg:right-[calc((min(760px,100vw-1.5rem)-100vw)/2+2rem)]"
         />
       )}
       <AvatarPortrait

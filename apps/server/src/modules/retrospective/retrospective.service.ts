@@ -13,10 +13,12 @@ import {
   PERIOD_DAYS,
   PERIODS,
   recordedDay,
+  storyOf,
   templateLines,
   type DayRecord,
   type Facts,
   type Period,
+  type StoryLine,
 } from './retrospective-facts.js';
 
 /** A quiet site-wide cap on AI wording per Korean day; past it the plain lines are shown. */
@@ -27,50 +29,55 @@ const MAX_LINE = 90;
 
 const dateOf = (day: string) => new Date(`${day}T00:00:00.000Z`);
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
-const numbers = (text: string) => text.replace(/(\d),(\d)/g, '$1$2').match(/\d+/g) ?? [];
+/** Each number with its unit, in order, so "7번" cannot turn into "7일". */
+const figures = (text: string) =>
+  (
+    text
+      .replace(/(\d),(\d)/g, '$1$2')
+      .match(/\d+(?:\.\d+)?\s*(?:시간|분|시|점|mg|보|번|일|월|끼|%)?/g) ?? []
+  )
+    .map((figure) => figure.replace(/\s/g, ''))
+    .join(' ');
+const TOPICS = [
+  /잠(?!깐|시)|잤|수면|주무/,
+  /컨디션/,
+  /카페인|커피/,
+  /스트레칭/,
+  /명상/,
+  /걸음|걸었|걸어|걸으|\d보/,
+  /식사|끼니|\d끼/,
+];
+const topics = (text: string) => TOPICS.map((topic) => topic.test(text)).join();
 
 const SPANS: Record<Period, string> = {
   day: '어제 하루',
   week: '지난 일주일',
 };
 
-function prompt(facts: Facts) {
-  const list = (items: string[]) => (items.length ? items.join(' / ') : '없음');
+function prompt(period: Period, lines: string[]) {
   return [
     '너는 사용자의 방에 같이 사는 다정한 캐릭터야.',
-    `아래 사실만 가지고 ${SPANS[facts.period]} 회고를 6~9개의 대사로 이야기해 줘.`,
+    `${SPANS[period]}를 돌아보는 아래 문장 ${lines.length}개를 하나씩 네 말투로 바꿔 줘.`,
     '규칙:',
+    `- 문장 하나를 대사 하나로. 순서를 지키고, 합치거나 나누거나 빼지 말고 정확히 ${lines.length}개로 답해.`,
     '- 존댓말 "~요"체로, 친한 친구처럼 다정하고 말랑말랑하게. 대사 하나는 한두 문장, 60자 이내.',
-    '- 혼내거나 몰아붙이는 말투는 절대 쓰지 마. "~해 주세요", "너무 적어요" 같은 요구나 지적 대신 "~해 볼까요?"처럼 가볍게 제안해.',
-    `- 첫 대사는 ${SPANS[facts.period]}를 같이 돌아보자는 말로 시작해.`,
-    '- 사실에 있는 숫자만 그대로 쓰고, 새 숫자나 새 사실을 만들지 마.',
-    '- 사실에 없는 행동이나 기분(열심히 보냈다, 맛있게 먹었다 등)을 지어내지 마. 응원과 공감은 해도 돼.',
-    '- 기록을 하나씩 따로 읽어 주지 마. 잠과 컨디션, 카페인과 잠처럼 서로 이어서 "~해서 ~했나 봐요" 하고 흐름으로 이야기해.',
-    '- 잘한 점은 숫자를 들어 구체적으로 칭찬하고, 왜 좋은지 한마디 덧붙여.',
-    '- "참고"는 이야기를 잇는 데 필요한 것만 골라 써.',
-    '- 아쉬운 점은 한 줄로만, 탓하지 말고 "다음엔 이렇게 해 보면 좋겠어요"처럼 부드럽게.',
-    '- "발견"은 가장 재미있는 이야기야. 하나도 빼지 말고 하나당 한 대사로, "잠을 충분히 잔 날은 컨디션도 좋았어요. 잠이 힘이 되나 봐요"처럼 이유를 짐작하듯 신기하게 이어 줘. 숫자는 확실하게 말하고, 이유만 "~인가 봐요"로 짐작해.',
-    '- 발견에 나오지 않은 연결은 지어내지 마.',
-    '- 마지막 대사는 "다음에 해볼 것"을 작고 구체적인 행동으로 권해.',
-    '- 사용자 이름이나 호칭은 부르지 마.',
+    '- 숫자와 단위(번, 일, 점, 시간 등)는 나온 순서 그대로 모두 써. 새 숫자를 만들지 마.',
+    '- 그 문장에 없는 기록 이야기나 행동, 기분, 이유를 지어내지 마. 짧은 칭찬이나 공감은 해도 돼.',
+    '- 첫 대사는 같이 돌아보자는 말로 시작해.',
+    '- 아쉬운 내용은 혼내거나 요구하지 말고 괜찮다는 듯이 부드럽게 말해.',
     '- 기록이 없거나 적은 것은 기록을 안 했다는 뜻이야. 굶었다거나 안 했다고 걱정하지 마.',
-    '- 병명, 진단, 약, 치료 같은 의학적인 말과 이모지는 쓰지 마.',
+    '- 사용자 이름이나 호칭, 이모지, 병명·진단·약·치료 같은 의학적인 말은 쓰지 마.',
     '- 다른 말 없이 JSON 한 줄로만 답해: {"lines":["대사1","대사2"]}',
-    '사실:',
-    `- 요약: ${facts.summary}`,
-    `- 잘한 점: ${list(facts.good)}`,
-    `- 참고: ${list(facts.notes)}`,
-    `- 아쉬운 점: ${list(facts.watch.map((item) => item.text))}`,
-    `- 발견: ${list(facts.links.map((link) => link.text))}`,
-    `- 다음에 해볼 것: ${facts.suggestion}`,
+    '문장:',
+    ...lines.map((line, index) => `${index + 1}. ${line}`),
   ].join('\n');
 }
 
 /**
- * Reads the AI's lines, or null if they are malformed or use a number the facts do not have, so
- * a made-up figure never reaches the user.
+ * Puts the AI's wording into the story, or null when the answer is malformed. A line that changes
+ * a figure or its unit, or drops or adds a kind of record, is said as originally written instead.
  */
-export function parseLines(text: string, facts: Facts): string[] | null {
+export function wordStory(text: string, story: StoryLine[]): string[] | null {
   const json = /\{[\s\S]*\}/.exec(text)?.[0];
   if (!json) return null;
   let value: unknown;
@@ -79,23 +86,19 @@ export function parseLines(text: string, facts: Facts): string[] | null {
   } catch {
     return null;
   }
-  if (!Array.isArray(value) || value.length < 3 || value.length > 10) return null;
-  const lines = value.map((line) => (typeof line === 'string' ? line.trim() : ''));
-  if (lines.some((line) => !line || line.length > MAX_LINE)) return null;
-  const known = new Set(
-    numbers(
-      [
-        facts.summary,
-        ...facts.good,
-        ...facts.notes,
-        ...facts.watch.map((item) => item.text),
-        ...facts.links.map((link) => link.text),
-        facts.suggestion,
-      ].join(' '),
-    ),
-  );
-  if (lines.some((line) => numbers(line).some((number) => !known.has(number)))) return null;
-  return lines;
+  if (!Array.isArray(value) || value.length !== story.filter((line) => !line.fixed).length)
+    return null;
+  const worded = value.map((line) => (typeof line === 'string' ? line.trim() : ''));
+  return story.map((line) => {
+    if (line.fixed) return line.text;
+    const said = worded.shift()!;
+    const faithful =
+      said.length > 0 &&
+      said.length <= MAX_LINE &&
+      figures(said) === figures(line.text) &&
+      topics(said) === topics(line.text);
+    return faithful ? said : line.text;
+  });
 }
 
 const validLines = (value: unknown): value is string[] =>
@@ -207,14 +210,16 @@ export class RetrospectiveService {
     // Nothing or too little to look back on: a friendly ask to keep recording, no AI needed.
     if (!facts.sparse && geminiKey(this.config) && this.allowAi(today)) {
       try {
-        const lines = parseLines(
-          await generateText(this.config, prompt(facts), {
+        const story = storyOf(facts);
+        const reworded = story.filter((line) => !line.fixed).map((line) => line.text);
+        const lines = wordStory(
+          await generateText(this.config, prompt(period, reworded), {
             timeoutMs: 15_000,
             temperature: 0.7,
             // Only rewording facts already worked out: about a sixth of the cost of "low".
             thinking: 'minimal',
           }),
-          facts,
+          story,
         );
         if (lines) {
           await db.retrospective.createMany({

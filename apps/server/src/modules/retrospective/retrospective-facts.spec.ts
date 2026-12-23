@@ -8,7 +8,7 @@ import {
   type DayRecord,
   type Goals,
 } from './retrospective-facts.js';
-import { parseLines } from './retrospective.service.js';
+import { wordStory } from './retrospective.service.js';
 
 const goals: Goals = {
   sleepGoalMinutes: 420,
@@ -77,12 +77,11 @@ describe('retrospective facts', () => {
       nextMorningSleep: new Map(),
       goals,
     });
-    expect(facts.good).toEqual([
-      '7시간 30분 잤어요. 목표 7시간을 채웠어요.',
-      '잠이 평소보다 1시간 10분 늘었어요.',
-      '컨디션이 평소보다 20점 좋았어요.',
-      '스트레칭도 했어요.',
-    ]);
+    expect(facts.good).toEqual(['7시간 30분 잤어요. 목표 7시간을 채웠어요.', '스트레칭도 했어요.']);
+    // Both rose, so they are told as one story.
+    expect(facts.together).toBe(
+      '잠이 평소보다 1시간 10분 늘었는데, 컨디션도 20점 올랐어요. 푹 잔 덕분인가 봐요.',
+    );
     expect(facts.watch.map((item) => item.kind)).toEqual(['late-caffeine']);
     expect(facts.suggestion).toBe('오늘은 오후 3시 이후 커피를 참아보는 건 어때요?');
   });
@@ -135,44 +134,29 @@ describe('retrospective facts', () => {
   });
 
   it('looks over the last month for links a day or a week cannot show', () => {
-    // A month where stretching days and days of 8,000+ steps felt better; goals are never met.
+    // A month where days that met the step goal, with some stretching, felt better.
     const month = days(30, 1, (index) =>
       index % 2
         ? { condition: 50, steps: 3000, meals: 2 }
         : { condition: 75, steps: 8000, stretching: 1, meals: 2 },
     );
-    const yesterday = month.at(-1)!;
-    const facts = buildFacts({
-      period: 'day',
-      current: [yesterday],
-      previous: [],
-      recent: month.slice(0, -1),
-      nextMorningSleep: new Map(),
-      goals: { ...goals, stepsGoal: 20000 },
-    });
-    expect(facts.links.map((link) => link.text)).toEqual([
-      '최근 한 달을 보면 8,000보 이상 걸은 날은 컨디션이 평균 25점 높았어요.',
+    const lookBack = (last: number, stepsGoal: number) =>
+      buildFacts({
+        period: 'day',
+        current: [month[last]],
+        previous: [],
+        recent: month.slice(0, last),
+        nextMorningSleep: new Map(),
+        goals: { ...goals, stepsGoal },
+      });
+    expect(lookBack(29, 6000).links.map((link) => link.text)).toEqual([
+      '최근 한 달을 보면 걸음 목표를 채운 날은 컨디션이 평균 25점 높았어요.',
       '최근 한 달을 보면 스트레칭이나 명상을 한 날은 컨디션이 평균 25점 높았어요.',
     ]);
-    expect(facts.links[0].labels).toEqual(['8,000보 이상 걸은 날', '덜 걸은 날']);
-
     // Yesterday on the better side makes it the user's own story.
-    const good = buildFacts({
-      period: 'day',
-      current: [month[28]],
-      previous: [],
-      recent: month.slice(0, 28),
-      nextMorningSleep: new Map(),
-      goals: { ...goals, stepsGoal: 20000 },
-    });
-    expect(good.links[0].text).toContain('어제도 그런 날이었어요.');
-    // Every number in a discovery is one the AI may repeat.
-    expect(
-      parseLines(
-        JSON.stringify({ lines: ['어제를 돌아볼게요.', good.links[0].text, '좋아요!'] }),
-        good,
-      ),
-    ).not.toBeNull();
+    expect(lookBack(28, 6000).links[0].text).toContain('어제도 그런 날이었어요.');
+    // A goal met on no day leaves nothing to compare, so nothing is said about steps.
+    expect(lookBack(28, 20000).links.map((link) => link.kind)).toEqual(['activity']);
   });
 
   it('treats meals without records as not written down, not as skipped', () => {
@@ -248,13 +232,6 @@ describe('retrospective facts', () => {
       '스트레칭 1번 했어요.',
       '하루 평균 5,000보 걸었어요.',
     ]);
-    // Numbers from the notes may be used by the AI.
-    expect(
-      parseLines(
-        JSON.stringify({ lines: ['돌아볼게요.', '17일엔 90점이었어요!', '오늘도 힘내요.'] }),
-        facts,
-      ),
-    ).not.toBeNull();
   });
 
   it('keeps the plain lines to six with the suggestion last', () => {
@@ -272,27 +249,38 @@ describe('retrospective facts', () => {
     expect(lines.at(-1)).toBe('지금처럼만 이어가면 충분해요!');
   });
 
-  it('accepts AI lines only when they are well formed and use known numbers', () => {
-    const facts = buildFacts({
-      period: 'day',
-      current: days(1, 21, () => ({ sleepMinutes: 450, meals: 3 })),
-      previous: [],
-      recent: [],
-      nextMorningSleep: new Map(),
-      goals,
-    });
-    const answer = (lines: unknown) => `답: ${JSON.stringify({ lines })}`;
+  it('keeps AI wording only for lines that stay true to their fact', () => {
+    const story = [
+      { text: '지난 일주일 중 7일을 기록했어요.', fixed: false },
+      { text: '스트레칭 7번 했어요.', fixed: false },
+      { text: '하루 평균 4,469보 걸었어요.', fixed: false },
+      { text: '목표만큼 잔 날은 컨디션이 24점 높았어요.', fixed: true },
+    ];
+    const answer = (...lines: unknown[]) => `답: ${JSON.stringify({ lines })}`;
     expect(
-      parseLines(
-        answer(['어제를 돌아볼게요.', '7시간 30분이나 잤네요!', '오늘도 화이팅해요.']),
-        facts,
+      wordStory(
+        answer('7일이나 기록했네요!', '스트레칭을 7번이나 했네요!', '평균 4469보를 걸었네요!'),
+        story,
       ),
-    ).toEqual(['어제를 돌아볼게요.', '7시간 30분이나 잤네요!', '오늘도 화이팅해요.']);
-    // 9 hours was never in the facts.
+    ).toEqual([
+      '7일이나 기록했네요!',
+      '스트레칭을 7번이나 했네요!',
+      '평균 4469보를 걸었네요!',
+      story[3].text,
+    ]);
+    // "7번" told as "7일", a number that was never there, and an added record all go back.
     expect(
-      parseLines(answer(['어제를 돌아볼게요.', '9시간 잤어요.', '좋아요.']), facts),
-    ).toBeNull();
-    expect(parseLines(answer(['하나', '둘']), facts)).toBeNull();
-    expect(parseLines('JSON이 아니에요', facts)).toBeNull();
+      wordStory(
+        answer(
+          '7일을 돌아봐요. 잠도 푹 잤네요!',
+          '스트레칭을 7일 모두 했네요!',
+          '9000보를 걸었네요!',
+        ),
+        story,
+      ),
+    ).toEqual(story.map((line) => line.text));
+    // A merged or missing line would shift the rest, so the whole answer is refused.
+    expect(wordStory(answer('하나', '둘'), story)).toBeNull();
+    expect(wordStory('JSON이 아니에요', story)).toBeNull();
   });
 });

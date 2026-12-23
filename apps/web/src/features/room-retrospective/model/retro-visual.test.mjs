@@ -37,7 +37,9 @@ test('a discovery chart shows the sides the server worked out', () => {
     days: [],
     goals: { sleepMinutes: 420, caffeineMg: 200, steps: 6000 },
     usual: { sleepMinutes: null, condition: null },
-    links: [{ kind: 'sleep', labels: ['목표만큼 잔 날', '덜 잔 날'], yes: 80, no: 50, unit: 'score' }],
+    links: [
+      { kind: 'sleep', labels: ['목표만큼 잔 날', '덜 잔 날'], yes: 80, no: 50, unit: 'score' },
+    ],
   };
   assert.equal(linkFor('link-sleep', chart)?.yes, 80);
   // No such discovery, or not a discovery at all: the card falls back to the record itself.

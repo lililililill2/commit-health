@@ -24,70 +24,114 @@ const average = (values: (number | null)[]) => {
   return known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : null;
 };
 
-/** Seven bars, one a day, growing in one after another; a dashed line marks the goal. */
-function WeekBars({
-  days,
-  value,
+interface Bar {
+  key: string;
+  label: string;
+  /** null shows a small dot: nothing was recorded. */
+  value: number | null;
+  tone: string;
+  /** The value written under the label, when there are few enough bars to fit it. */
+  caption?: string;
+  marked?: boolean;
+}
+
+/** Upright rounded bars with grid lines and a dashed goal, like the graphs on My page. */
+function Bars({
+  bars,
   max,
+  tick,
+  format,
   goal,
-  tone,
-  marker,
 }: {
-  days: RetroChartDay[];
-  value: (day: RetroChartDay) => number | null;
+  bars: Bar[];
   max: number;
-  goal?: { value: number; label: string };
-  tone: (value: number) => string;
-  marker?: (day: RetroChartDay) => boolean;
+  /** Text for the grid lines at 0, half and the top. */
+  tick: (value: number) => string;
+  format: (value: number) => string;
+  goal?: { value: number; label: string; over?: boolean };
 }) {
   const percent = (amount: number) => `${Math.min(100, (amount / max) * 100)}%`;
+  const lines = [0, max / 2, max];
   return (
-    <div className="mt-2">
-      {goal && (
-        // The goal's name sits above the chart so the bars never hide it.
-        <p className="mb-1.5 flex items-center justify-end gap-1.5 text-[10px] font-bold text-[#2f6c92]">
-          <span className="w-4 border-t border-dashed border-[#3a7fab]" />
-          {goal.label}
-        </p>
-      )}
-      <div className="relative h-24">
-        <ul className="absolute inset-0 flex items-end gap-1.5">
-          {days.map((day, index) => {
-            const amount = value(day);
-            return (
-              <li key={day.date} className="relative flex h-full flex-1 items-end justify-center">
-                {amount === null ? (
-                  <span className="mb-0.5 size-1.5 rounded-full bg-[#cfdadf]" />
-                ) : (
-                  <span
-                    className={cn(
-                      'w-full max-w-6 origin-bottom rounded-t-md motion-safe:animate-bar-grow',
-                      tone(amount),
-                    )}
-                    style={{
-                      height: percent(Math.max(amount, max * 0.03)),
-                      animationDelay: `${index * 60}ms`,
-                    }}
-                  />
-                )}
-                {marker?.(day) && (
-                  <span className="absolute -bottom-0.5 size-1.5 translate-y-full rounded-full bg-[#d9604f]" />
-                )}
-              </li>
-            );
-          })}
+    <div className={cn('grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-2.5', goal ? 'mt-10' : 'mt-5')}>
+      <div aria-hidden="true" className="relative">
+        {/* Invisible copies give the column the width of its widest label. */}
+        {lines.map((value) => (
+          <span key={value} className="invisible block h-0 text-[11px]">
+            {tick(value)}
+          </span>
+        ))}
+        {lines.map((value) => (
+          <span
+            key={value}
+            className="absolute right-0 translate-y-1/2 text-[11px] whitespace-nowrap text-[#55656f]"
+            style={{ bottom: percent(value) }}
+          >
+            {tick(value)}
+          </span>
+        ))}
+      </div>
+      <div className="relative h-28 sm:h-40">
+        {lines.map((value) => (
+          <span
+            key={value}
+            aria-hidden="true"
+            className="absolute inset-x-0 h-px bg-[#e8eef0]"
+            style={{ bottom: percent(value) }}
+          />
+        ))}
+        <ul className="absolute inset-0 flex">
+          {bars.map((bar, index) => (
+            <li key={bar.key} className="relative flex flex-1 items-end justify-center">
+              {bar.value === null ? (
+                <span className="mb-1 size-1.5 rounded-full bg-[#cfdadf]" />
+              ) : (
+                <span
+                  className={cn(
+                    'min-h-3 w-[60%] max-w-9 origin-bottom rounded-full motion-safe:animate-bar-grow',
+                    bar.tone,
+                  )}
+                  style={{ height: percent(bar.value), animationDelay: `${150 + index * 60}ms` }}
+                />
+              )}
+              <span className="sr-only">
+                {bar.label} {bar.value === null ? '기록 없음' : format(bar.value)}
+              </span>
+            </li>
+          ))}
         </ul>
         {goal && (
-          <div
-            className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#3a7fab]/70"
-            style={{ bottom: percent(goal.value) }}
-          />
+          <>
+            <div
+              className={cn(
+                'pointer-events-none absolute inset-x-0 border-t-2 border-dashed motion-safe:animate-fade-in motion-safe:[animation-delay:500ms]',
+                goal.over ? 'border-[#e2675a]' : 'border-[#8fbfd6]',
+              )}
+              style={{ bottom: percent(goal.value) }}
+            />
+            {/* Named above the plot: on the line it would hide the narrow bars. */}
+            <span
+              className={cn(
+                'absolute right-0 bottom-full mb-2 flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap',
+                goal.over ? 'bg-[#fde7e3] text-[#c2493b]' : 'bg-[#e3f1f6] text-[#2f6c92]',
+              )}
+            >
+              <span className="w-3.5 border-t-2 border-dashed border-current" />
+              {goal.label}
+            </span>
+          </>
         )}
       </div>
-      <ul className="mt-2 flex gap-1.5">
-        {days.map((day) => (
-          <li key={day.date} className="flex-1 text-center text-[11px] text-[#7a8b94]">
-            {weekday(day.date)}
+      <span />
+      <ul aria-hidden="true" className="flex">
+        {bars.map((bar) => (
+          <li
+            key={bar.key}
+            className="flex flex-1 flex-col items-center text-center text-xs break-keep text-[#55656f]"
+          >
+            {bar.label}
+            {bar.caption && <span className="text-sm font-bold text-[#1f2e3b]">{bar.caption}</span>}
+            {bar.marked && <span className="mt-1 size-1.5 rounded-full bg-[#d9604f]" />}
           </li>
         ))}
       </ul>
@@ -95,101 +139,9 @@ function WeekBars({
   );
 }
 
-/** One day's value as a filled track against a goal and the usual. */
-function DayTrack({
-  value,
-  max,
-  over = false,
-  goal,
-  usual,
-}: {
-  value: number;
-  max: number;
-  over?: boolean;
-  goal?: { value: number; label: string };
-  usual?: { value: number; label: string } | null;
-}) {
-  const percent = (amount: number) => `${Math.min(100, (amount / max) * 100)}%`;
-  return (
-    <div className="mt-6 mb-5">
-      <div className="relative h-3 rounded-full bg-[#eef4f7]">
-        <span
-          className={cn(
-            'absolute inset-y-0 left-0 origin-left rounded-full motion-safe:animate-bar-grow-x',
-            over ? OVER : STRONG,
-          )}
-          style={{ width: percent(value) }}
-        />
-        {/* The goal is named above the track and the usual below, so close marks never overlap. */}
-        {(
-          [
-            [goal, 'bottom-full mb-1 font-bold text-[#2f6c92]'],
-            [usual, 'top-full mt-1 font-medium text-[#55656f]'],
-          ] as const
-        ).map(
-          ([mark, place]) =>
-            mark && (
-              <span
-                key={mark.label}
-                className="absolute -top-1 -bottom-1 w-0.5 rounded-full bg-[#1f2e3b]/60"
-                style={{ left: percent(mark.value) }}
-              >
-                <span
-                  className={cn(
-                    'absolute left-1/2 -translate-x-1/2 text-[10px] whitespace-nowrap',
-                    place,
-                  )}
-                >
-                  {mark.label}
-                </span>
-              </span>
-            ),
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** Two horizontal bars side by side: the two kinds of days a discovery compares. */
-function Compare({
-  labels,
-  yes,
-  no,
-  format,
-}: {
-  labels: readonly [string, string];
-  yes: number;
-  no: number;
-  format: (value: number) => string;
-}) {
-  const max = Math.max(yes, no) * 1.1 || 1;
-  return (
-    <ul className="mt-3 flex flex-col gap-2.5">
-      {(
-        [
-          [labels[0], yes, STRONG],
-          [labels[1], no, SOFT],
-        ] as const
-      ).map(([label, value, tone], index) => (
-        <li key={label}>
-          <div className="flex justify-between text-xs text-[#55656f]">
-            <span>{label}</span>
-            <span className="font-bold text-[#1f2e3b]">{format(value)}</span>
-          </div>
-          <div className="mt-1 h-3 rounded-full bg-[#eef4f7]">
-            <span
-              className={cn(
-                'block h-full origin-left rounded-full motion-safe:animate-bar-grow-x',
-                tone,
-              )}
-              style={{ width: `${(value / max) * 100}%`, animationDelay: `${index * 120}ms` }}
-            />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
+const hours = (minutes: number) => `${Math.round((minutes / 60) * 10) / 10}h`;
+const points = (value: number) => `${Math.round(value)}점`;
+const roundUp = (value: number, step: number) => Math.ceil(value / step) * step;
 
 function Chip({ done, children }: { done: boolean; children: ReactNode }) {
   return (
@@ -212,14 +164,64 @@ function content(kind: VisualKind, chart: RetroChart) {
   const sum = (pick: (day: RetroChartDay) => number) =>
     days.reduce((total, item) => total + pick(item), 0);
 
+  const weekBars = (
+    value: (day: RetroChartDay) => number | null,
+    tone: (amount: number) => string,
+    marked?: (day: RetroChartDay) => boolean,
+  ): Bar[] =>
+    days.map((item) => {
+      const amount = value(item);
+      return {
+        key: item.date,
+        label: weekday(item.date),
+        value: amount,
+        tone: amount === null ? SOFT : tone(amount),
+        marked: marked?.(item),
+      };
+    });
+  /** Yesterday beside the user's usual, when there is one. */
+  const dayBars = (
+    value: number,
+    tone: string,
+    format: (value: number) => string,
+    usually: number | null = null,
+  ): Bar[] => [
+    { key: 'day', label: '어제', value, tone, caption: format(value) },
+    ...(usually === null
+      ? []
+      : [{ key: 'usual', label: '평소', value: usually, tone: SOFT, caption: format(usually) }]),
+  ];
+
   const link = linkFor(kind, chart);
   if (link) {
-    const format = link.unit === 'minutes' ? formatMinutes : (value: number) => `${value}점`;
-    const gap = Math.abs(link.yes - link.no);
+    const minutes = link.unit === 'minutes';
+    const format = minutes ? formatMinutes : points;
     return {
       title: '발견',
-      headline: `${link.unit === 'minutes' ? '잠' : '컨디션'} ${link.unit === 'minutes' ? formatMinutes(gap) : `${gap}점`} 차이`,
-      body: <Compare labels={link.labels} yes={link.yes} no={link.no} format={format} />,
+      headline: `${minutes ? '잠' : '컨디션'} ${format(Math.abs(link.yes - link.no))} 차이`,
+      body: (
+        <Bars
+          bars={[
+            {
+              key: 'yes',
+              label: link.labels[0],
+              value: link.yes,
+              tone: STRONG,
+              caption: format(link.yes),
+            },
+            {
+              key: 'no',
+              label: link.labels[1],
+              value: link.no,
+              tone: SOFT,
+              caption: format(link.no),
+            },
+          ]}
+          max={minutes ? Math.max(600, roundUp(Math.max(link.yes, link.no), 120)) : 100}
+          tick={minutes ? hours : points}
+          format={format}
+        />
+      ),
     };
   }
   // A discovery without both sides here falls back to its main record.
@@ -229,25 +231,22 @@ function content(kind: VisualKind, chart: RetroChart) {
   if (base === 'sleep') {
     const value = average(days.map((item) => item.sleepMinutes));
     if (value === null) return null;
-    const max = Math.max(goals.sleepMinutes, ...days.map((item) => item.sleepMinutes ?? 0)) * 1.12;
-    const goal = { value: goals.sleepMinutes, label: `목표 ${formatMinutes(goals.sleepMinutes)}` };
+    const top = Math.max(goals.sleepMinutes, ...days.map((item) => item.sleepMinutes ?? 0));
+    const tone = (amount: number) => (amount >= goals.sleepMinutes ? STRONG : SOFT);
     return {
       title: single ? '어젯밤 잠' : '수면',
       headline: single ? formatMinutes(value) : `평균 ${formatMinutes(value)}`,
-      body: single ? (
-        <DayTrack
-          value={value}
-          max={max}
-          goal={goal}
-          usual={usual.sleepMinutes === null ? null : { value: usual.sleepMinutes, label: '평소' }}
-        />
-      ) : (
-        <WeekBars
-          days={days}
-          value={(item) => item.sleepMinutes}
-          max={max}
-          goal={goal}
-          tone={(amount) => (amount >= goals.sleepMinutes ? STRONG : SOFT)}
+      body: (
+        <Bars
+          bars={
+            single
+              ? dayBars(value, STRONG, formatMinutes, usual.sleepMinutes)
+              : weekBars((item) => item.sleepMinutes, tone)
+          }
+          max={Math.max(600, roundUp(Math.max(top, usual.sleepMinutes ?? 0), 120))}
+          tick={hours}
+          format={formatMinutes}
+          goal={{ value: goals.sleepMinutes, label: `목표 ${formatMinutes(goals.sleepMinutes)}` }}
         />
       ),
     };
@@ -258,20 +257,25 @@ function content(kind: VisualKind, chart: RetroChart) {
     const previous = usual.condition;
     return {
       title: '컨디션',
-      headline: `${single ? '' : '평균 '}${Math.round(value)}점`,
-      body: single ? (
-        <DayTrack
-          value={value}
+      headline: `${single ? '' : '평균 '}${points(value)}`,
+      body: (
+        <Bars
+          bars={
+            single
+              ? dayBars(value, STRONG, points, previous)
+              : weekBars(
+                  (item) => item.condition,
+                  () => STRONG,
+                )
+          }
           max={100}
-          usual={previous === null ? null : { value: previous, label: `평소 ${previous}점` }}
-        />
-      ) : (
-        <WeekBars
-          days={days}
-          value={(item) => item.condition}
-          max={100}
-          goal={previous === null ? undefined : { value: previous, label: `지난주 ${previous}점` }}
-          tone={() => STRONG}
+          tick={points}
+          format={points}
+          goal={
+            single || previous === null
+              ? undefined
+              : { value: previous, label: `지난주 ${previous}점` }
+          }
         />
       ),
     };
@@ -279,30 +283,35 @@ function content(kind: VisualKind, chart: RetroChart) {
   if (base === 'caffeine') {
     const value = average(days.map((item) => item.caffeineMg));
     if (value === null) return null;
-    const max = Math.max(goals.caffeineMg * 1.5, ...days.map((item) => item.caffeineMg ?? 0));
-    const goal = { value: goals.caffeineMg, label: `기준 ${goals.caffeineMg}mg` };
+    const top = Math.max(goals.caffeineMg * 1.5, ...days.map((item) => item.caffeineMg ?? 0));
+    const tone = (amount: number) => (amount > goals.caffeineMg ? OVER : STRONG);
+    const format = (amount: number) => `${Math.round(amount)}mg`;
     return {
       title: '카페인',
-      headline: `${single ? '' : '평균 '}${Math.round(value)}mg`,
-      body: single ? (
+      headline: `${single ? '' : '평균 '}${format(value)}`,
+      body: (
         <>
-          <DayTrack value={value} max={max} over={value > goals.caffeineMg} goal={goal} />
-          {day.lateCaffeine && <Chip done={false}>오후 3시 이후에도 마셨어요</Chip>}
-        </>
-      ) : (
-        <>
-          <WeekBars
-            days={days}
-            value={(item) => item.caffeineMg}
-            max={max}
-            goal={goal}
-            tone={(amount) => (amount > goals.caffeineMg ? OVER : STRONG)}
-            marker={(item) => item.lateCaffeine}
+          <Bars
+            bars={
+              single
+                ? dayBars(value, tone(value), format)
+                : weekBars(
+                    (item) => item.caffeineMg,
+                    tone,
+                    (item) => item.lateCaffeine,
+                  )
+            }
+            max={roundUp(top, 100)}
+            tick={format}
+            format={format}
+            goal={{ value: goals.caffeineMg, label: `기준 ${goals.caffeineMg}mg`, over: true }}
           />
-          <p className="mt-3 flex items-center gap-1 text-[11px] text-[#7a8b94]">
-            <span className="size-1.5 rounded-full bg-[#d9604f]" />
-            오후 3시 이후에 마신 날
-          </p>
+          {days.some((item) => item.lateCaffeine) && (
+            <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[#7a8b94]">
+              <span className="size-1.5 rounded-full bg-[#d9604f]" />
+              {single ? '오후 3시 이후에도 마셨어요' : '오후 3시 이후에 마신 날'}
+            </p>
+          )}
         </>
       ),
     };
@@ -310,20 +319,19 @@ function content(kind: VisualKind, chart: RetroChart) {
   if (base === 'steps') {
     const value = average(days.map((item) => item.steps));
     if (value === null) return null;
-    const max = Math.max(goals.steps, ...days.map((item) => item.steps ?? 0)) * 1.12;
-    const goal = { value: goals.steps, label: `목표 ${number.format(goals.steps)}보` };
+    const top = Math.max(goals.steps, ...days.map((item) => item.steps ?? 0));
+    const tone = (amount: number) => (amount >= goals.steps ? STRONG : SOFT);
+    const format = (amount: number) => `${number.format(Math.round(amount))}보`;
     return {
       title: '걸음',
-      headline: `${single ? '' : '평균 '}${number.format(Math.round(value))}보`,
-      body: single ? (
-        <DayTrack value={value} max={max} goal={goal} />
-      ) : (
-        <WeekBars
-          days={days}
-          value={(item) => item.steps}
-          max={max}
-          goal={goal}
-          tone={(amount) => (amount >= goals.steps ? STRONG : SOFT)}
+      headline: `${single ? '' : '평균 '}${format(value)}`,
+      body: (
+        <Bars
+          bars={single ? dayBars(value, tone(value), format) : weekBars((item) => item.steps, tone)}
+          max={roundUp(top * 1.1, 2000)}
+          tick={(amount) => number.format(amount)}
+          format={format}
+          goal={{ value: goals.steps, label: `목표 ${number.format(goals.steps)}보` }}
         />
       ),
     };
@@ -383,7 +391,15 @@ function content(kind: VisualKind, chart: RetroChart) {
           ))}
         </div>
       ) : (
-        <WeekBars days={days} value={(item) => item.meals} max={3.3} tone={() => STRONG} />
+        <Bars
+          bars={weekBars(
+            (item) => item.meals || null,
+            () => STRONG,
+          )}
+          max={4}
+          tick={(amount) => `${amount}끼`}
+          format={(amount) => `${amount}끼`}
+        />
       ),
     };
   }
@@ -441,7 +457,10 @@ function content(kind: VisualKind, chart: RetroChart) {
   };
 }
 
-/** The small chart card shown above the dialogue for the line being said. */
+/**
+ * The chart panel beside the dialogue. It slides in from the right once and stays; only its
+ * chart changes with the line being said.
+ */
 export function RetroVisual({
   kind,
   chart,
@@ -454,17 +473,18 @@ export function RetroVisual({
   const shown = content(kind, chart);
   if (!shown) return null;
   return (
-    <div
-      // A new card pops in whenever the chart changes, not on every line.
-      key={kind}
+    <aside
+      aria-label="기록 그래프"
       className={cn(
-        'rounded-[20px] border border-[#e3ebed] bg-white/96 px-4 pt-3.5 pb-3 shadow-[0_16px_40px_rgb(31_51_71/0.16)] backdrop-blur motion-safe:animate-cell-pop',
+        'rounded-[24px] border border-[#e3ebed] bg-white/96 p-4 shadow-[0_16px_40px_rgb(31_51_71/0.16)] backdrop-blur motion-safe:animate-side-slide sm:p-6',
         className,
       )}
     >
-      <p className="text-xs font-bold text-[#7a8b94]">{shown.title}</p>
-      <p className="mt-0.5 text-lg font-bold text-[#1f2e3b]">{shown.headline}</p>
-      {shown.body}
-    </div>
+      <div key={kind} className="motion-safe:animate-fade-in">
+        <p className="text-[13px] font-medium text-[#55656f]">{shown.title}</p>
+        <p className="mt-0.5 text-lg font-bold text-[#1f2e3b] sm:text-2xl">{shown.headline}</p>
+        {shown.body}
+      </div>
+    </aside>
   );
 }

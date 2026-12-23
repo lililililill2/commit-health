@@ -56,6 +56,8 @@ export interface Facts {
   notes: string[];
   watch: { kind: WatchKind; text: string }[];
   links: Link[];
+  /** Sleep and condition both better than before, said as one sentence. */
+  together: string | null;
   suggestion: string;
 }
 
@@ -76,8 +78,8 @@ const LATE_HOUR = 15;
 /** Differences smaller than these are noise, not worth saying. */
 const SLEEP_GAP = 20;
 const CONDITION_GAP = 5;
-const LINK_SLEEP_GAP = 20;
-const LINK_CONDITION_GAP = 5;
+const LINK_SLEEP_GAP = 30;
+const LINK_CONDITION_GAP = 8;
 /** A link needs at least this many days on each side: within a week, and within the last month. */
 const LINK_MIN_DAYS = 3;
 const MONTH_LINK_MIN_DAYS = 5;
@@ -135,19 +137,11 @@ function compare(
   return { yes: Math.round(mean(yes)!), no: Math.round(mean(no)!) };
 }
 
-const median = (values: number[]) =>
-  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
-const roundTo = (value: number, step: number) => Math.round(value / step) * step;
-/** The goal first, then the user's own middle value, so someone always over or under the goal still gets a split. */
-const cuts = (goal: number, values: number[], step: number) => {
-  const middle = values.length ? roundTo(median(values), step) : 0;
-  return middle > 0 && middle !== goal ? [goal, middle] : [goal];
-};
-
 /**
  * How records went together over some days: more sleep or steps or stretching with a better
  * condition, and late or heavy caffeine with a shorter sleep the next night. Only differences big
- * enough to notice, in the direction that makes sense, are kept.
+ * enough to notice, in the direction that makes sense, are kept: with nothing clear to compare,
+ * nothing is said.
  */
 function findLinks(
   days: DayRecord[],
@@ -157,26 +151,18 @@ function findLinks(
 ): (Link & { side: (day: DayRecord) => boolean | null })[] {
   const found: (Link & { side: (day: DayRecord) => boolean | null })[] = [];
 
-  for (const cut of cuts(
-    goals.sleepGoalMinutes,
-    present(days.map((day) => day.sleepMinutes)),
-    30,
-  )) {
-    const side = (day: DayRecord) => (day.sleepMinutes === null ? null : day.sleepMinutes >= cut);
-    const result = compare(days, side, (day) => day.condition, minDays);
-    if (!result || result.yes - result.no < LINK_CONDITION_GAP) continue;
-    const atGoal = cut === goals.sleepGoalMinutes;
-    const more = atGoal ? '목표만큼 잔 날' : `${formatMinutes(cut)} 이상 잔 날`;
+  const slept = (day: DayRecord) =>
+    day.sleepMinutes === null ? null : day.sleepMinutes >= goals.sleepGoalMinutes;
+  const sleep = compare(days, slept, (day) => day.condition, minDays);
+  if (sleep && sleep.yes - sleep.no >= LINK_CONDITION_GAP)
     found.push({
       kind: 'sleep',
-      text: `${more}은 덜 잔 날보다 컨디션이 평균 ${result.yes - result.no}점 높았어요.`,
-      labels: [more, '덜 잔 날'],
+      text: `목표만큼 잔 날은 덜 잔 날보다 컨디션이 평균 ${sleep.yes - sleep.no}점 높았어요.`,
+      labels: ['목표만큼 잔 날', '덜 잔 날'],
       unit: 'score',
-      side,
-      ...result,
+      side: slept,
+      ...sleep,
     });
-    break;
-  }
 
   const caffeineSides: [(day: DayRecord) => boolean | null, string, [string, string]][] = [
     [
@@ -205,25 +191,17 @@ function findLinks(
     break;
   }
 
-  const stepValues = present(days.map((day) => day.steps));
-  for (const cut of cuts(goals.stepsGoal, stepValues, 1000)) {
-    const side = (day: DayRecord) => (day.steps === null ? null : day.steps >= cut);
-    const result = compare(days, side, (day) => day.condition, minDays);
-    if (!result || result.yes - result.no < LINK_CONDITION_GAP) continue;
-    const more =
-      cut === goals.stepsGoal
-        ? '걸음 목표를 채운 날'
-        : `${cut.toLocaleString('ko-KR')}보 이상 걸은 날`;
+  const walked = (day: DayRecord) => (day.steps === null ? null : day.steps >= goals.stepsGoal);
+  const steps = compare(days, walked, (day) => day.condition, minDays);
+  if (steps && steps.yes - steps.no >= LINK_CONDITION_GAP)
     found.push({
       kind: 'steps',
-      text: `${more}은 컨디션이 평균 ${result.yes - result.no}점 높았어요.`,
-      labels: [cut === goals.stepsGoal ? '걸음 목표 채운 날' : more, '덜 걸은 날'],
+      text: `걸음 목표를 채운 날은 컨디션이 평균 ${steps.yes - steps.no}점 높았어요.`,
+      labels: ['걸음 목표 채운 날', '못 채운 날'],
       unit: 'score',
-      side,
-      ...result,
+      side: walked,
+      ...steps,
     });
-    break;
-  }
 
   const moved = (day: DayRecord) => (recordedDay(day) ? day.stretching + day.meditation > 0 : null);
   const activity = compare(days, moved, (day) => day.condition, minDays);
@@ -277,6 +255,7 @@ export function buildFacts({
   const notes: string[] = [];
   const watch: Facts['watch'] = [];
   const links: Link[] = [];
+  let together: string | null = null;
   const single = period === 'day';
   const span = single ? '어제' : '지난 일주일';
   const before = single ? '평소' : '그 전';
@@ -298,6 +277,7 @@ export function buildFacts({
       notes: [],
       watch: [{ kind: 'sleep-missing', text: '기록이 하나도 없어요.' }],
       links,
+      together,
       suggestion: SUGGESTIONS['sleep-missing'],
     };
   }
@@ -347,6 +327,13 @@ export function buildFacts({
     if (gap >= CONDITION_GAP) good.push(`컨디션이 ${before}보다 ${gap}점 좋았어요.`);
     else if (gap <= -CONDITION_GAP)
       watch.push({ kind: 'condition-drop', text: `컨디션이 ${before}보다 ${-gap}점 낮았어요.` });
+    // Both went up together: one sentence that ties them, instead of two readings.
+    const longer = sleep !== null && baseSleep !== null ? sleep - baseSleep : 0;
+    if (gap >= CONDITION_GAP && good.some((text) => text.startsWith('잠이'))) {
+      const rest = good.filter((text) => !text.startsWith('잠이') && !text.startsWith('컨디션이'));
+      together = `잠이 ${before}보다 ${formatMinutes(longer)} 늘었는데, 컨디션도 ${gap}점 올랐어요. 푹 잔 덕분인가 봐요.`;
+      good.splice(0, good.length, ...rest);
+    }
   }
 
   // Caffeine
@@ -457,19 +444,66 @@ export function buildFacts({
     : stretching === 0
       ? '오늘은 스트레칭 한 번 해보는 건 어때요?'
       : '지금처럼만 이어가면 충분해요!';
-  return { period, from, to, recordedDays, summary, sparse, good, notes, watch, links, suggestion };
+  return {
+    period,
+    from,
+    to,
+    recordedDays,
+    summary,
+    sparse,
+    good,
+    notes,
+    watch,
+    links,
+    together,
+    suggestion,
+  };
 }
 
-/** The lines shown when the AI is unavailable: the facts as they are, 3 to 6 lines. */
-export function templateLines(facts: Facts) {
-  if (facts.sparse) return facts.sparse;
-  const lines = [facts.summary];
-  if (facts.recordedDays) {
-    if (facts.good[0]) lines.push(facts.good[0]);
-    if (facts.good[1]) lines.push(facts.good[1]);
-    if (facts.watch[0]) lines.push(facts.watch[0].text);
-    if (facts.links[0]) lines.push(facts.links[0].text);
-  }
-  lines.push(facts.suggestion);
-  return lines.slice(0, 6);
+/** One thing the character says. Fixed ones are said as written; the AI only rewords the rest. */
+export interface StoryLine {
+  text: string;
+  fixed: boolean;
 }
+
+/** Why a discovery may be so, always as a guess. */
+const REASONS: Record<LinkKind, string> = {
+  sleep: '푹 자는 게 힘이 되나 봐요.',
+  caffeine: '카페인이 잠에 영향을 주나 봐요.',
+  steps: '많이 걸으면 몸이 가벼워지나 봐요.',
+  activity: '잠깐 몸과 마음을 푸는 게 도움이 되나 봐요.',
+};
+
+/**
+ * The look back in order: what went well, how records went together, one concern, one next step.
+ * Sentences comparing records are fixed, because a small slip in wording makes them wrong.
+ */
+export function storyOf(facts: Facts): StoryLine[] {
+  const say = (texts: (string | undefined)[], fixed = false): StoryLine[] => {
+    const text = texts.filter(Boolean).join(' ');
+    return text ? [{ text, fixed }] : [];
+  };
+  const { good, notes, links, together, watch } = facts;
+  const starts = (items: string[], word: string) => items.find((text) => text.startsWith(word));
+  const better = starts(good, '컨디션이');
+  const plain = [
+    ...say([good.find((text) => text.includes('잤어요')), starts(good, '잠이')]),
+    ...(together
+      ? say([together], true)
+      : say([starts(notes, '컨디션은'), better ?? starts(notes, '컨디션이')])),
+    ...say([...good, ...notes].filter((text) => /^(스트레칭|명상)/.test(text))),
+    ...say([[...good, ...notes].find((text) => /걸음|걸었/.test(text))]),
+    ...say([starts(good, '카페인')]),
+  ];
+  return [
+    ...say([facts.summary]),
+    ...plain.slice(0, links.length ? 3 : 4),
+    ...links.flatMap((link) => say([link.text, REASONS[link.kind]], true)),
+    ...say([watch[0]?.text]),
+    ...say([facts.suggestion], true),
+  ];
+}
+
+/** The lines shown when the AI is unavailable: the story as it is. */
+export const templateLines = (facts: Facts) =>
+  facts.sparse ?? storyOf(facts).map((line) => line.text);
