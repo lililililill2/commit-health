@@ -30,7 +30,12 @@ const CARD_VALUE: Record<DailyRecordKind, (summary: Summary, profile: Profile) =
     sleep.averageMinutes === null ? null : `평균 ${formatSleepDuration(sleep.averageMinutes)}`,
   condition: ({ condition }) =>
     condition.averageScore === null ? null : `평균 ${condition.averageScore}점`,
-  meal: ({ meal }) => (meal.mealsPerDay === null ? null : `하루 ${meal.mealsPerDay}끼`),
+  meal: ({ meal }) =>
+    meal.kcalPerDay != null
+      ? `하루 ${meal.kcalPerDay.toLocaleString('ko-KR')}kcal`
+      : meal.mealsPerDay === null
+        ? null
+        : `하루 ${meal.mealsPerDay}끼`,
   caffeine: ({ caffeine }) => (caffeine.averageMg === null ? null : `평균 ${caffeine.averageMg}mg`),
   stretching: ({ stretching }, profile) =>
     `이번 주 ${stretching.thisWeek}/${profile.goals.stretchingPerWeek}회`,

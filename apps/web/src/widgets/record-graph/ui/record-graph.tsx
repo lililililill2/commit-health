@@ -28,7 +28,7 @@ const ICON_PATHS: Record<InsightIcon, string> = {
 const EMPTY_HINT: Record<DailyRecordKind, string> = {
   sleep: '오늘 밤 방의 침대를 눌러 첫 기록을 남겨 보세요.',
   condition: '방의 거울을 눌러 오늘 컨디션을 남겨 보세요.',
-  meal: '방의 식탁을 눌러 오늘 먹은 끼니를 남겨 보세요.',
+  meal: '방의 식탁에서 음식의 칼로리까지 남기면 여기에 쌓여요.',
   caffeine: '방의 커피를 눌러 마신 음료를 남겨 보세요.',
   stretching: '방의 매트를 눌러 스트레칭을 시작해 보세요.',
   meditation: '방의 방석을 눌러 명상을 시작해 보세요.',
@@ -44,7 +44,9 @@ function EmptyState({ kind }: { kind: DailyRecordKind }) {
       <span className="grid size-16 place-items-center rounded-full bg-[#e3f1f6]">
         <Image src={meta.icon} alt="" width={28} height={28} />
       </span>
-      <p className="mt-2 text-lg font-bold">아직 {meta.title} 기록이 없어요</p>
+      <p className="mt-2 text-lg font-bold">
+        아직 {kind === 'meal' ? '칼로리' : meta.title} 기록이 없어요
+      </p>
       <p className="text-sm text-[#55656f]">{EMPTY_HINT[kind]}</p>
       <Link
         href="/"
@@ -125,20 +127,23 @@ export function RecordGraph({
       );
       break;
     }
-    case 'meal':
+    case 'meal': {
+      const max = Math.max(2000, roundUp(top, 1000));
+      const kcal = (value: number) => `${value.toLocaleString('ko-KR')}kcal`;
       chart = (
         <BarChart
           dates={dates}
           today={today}
           days={days}
-          max={3}
-          ticks={[0, 1, 2, 3].map((count) => ({ at: count / 3, label: `${count}끼` }))}
-          tone={(value) => (value >= 3 ? 'strong' : 'soft')}
-          format={(value) => `${value}끼`}
+          max={max}
+          ticks={[0, 0.5, 1].map((at) => ({ at, label: (max * at).toLocaleString('ko-KR') }))}
+          tone={() => 'strong'}
+          format={kcal}
           overlay={overlay}
         />
       );
       break;
+    }
     case 'caffeine': {
       const max = Math.max(roundUp(goals.caffeineLimitMg * 1.2, 30), roundUp(top, 30), 30);
       chart = (

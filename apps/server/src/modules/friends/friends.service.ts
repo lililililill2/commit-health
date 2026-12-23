@@ -175,7 +175,7 @@ export class FriendsService {
     if (!friendship) throw new NotFoundException('친구를 찾지 못했어요.');
     const friendId =
       friendship.requesterId === userId ? friendship.addresseeId : friendship.requesterId;
-    const [profile, done, steps, overview] = await Promise.all([
+    const [profile, done, steps, overview, designs] = await Promise.all([
       db.userProfile.findUnique({
         where: { userId: friendId },
         select: { nickname: true, avatar: true, dailyRecordTarget: true },
@@ -183,6 +183,7 @@ export class FriendsService {
       this.todayRecords([friendId]),
       this.stepsToday([friendId]),
       this.records.overview(friendId),
+      db.roomDesign.findMany({ where: { userId: friendId }, select: { itemId: true } }),
     ]);
     if (!profile) throw new NotFoundException('친구를 찾지 못했어요.');
     const from = addDays(mondayOf(overview.today), -7 * (FRIEND_HEATMAP_WEEKS - 1));
@@ -192,6 +193,8 @@ export class FriendsService {
       dailyRecordTarget: profile.dailyRecordTarget,
       doneToday: done.get(friendId)?.size ?? 0,
       done: doneFlags(done.get(friendId), steps.has(friendId)),
+      /** Shop designs the friend put on the room. */
+      designs: designs.map((row) => row.itemId),
       // Only how many records each day, never the summaries the overview also computes.
       heatmap: {
         from,

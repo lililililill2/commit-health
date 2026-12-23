@@ -103,6 +103,17 @@ describe('Records overview', () => {
     await request(app.getHttpServer()).get('/api/records/daily/sleep').expect(401);
   });
 
+  it('adds up meal calories per day, counting a school lunch once', async () => {
+    db.mealRecord.findMany.mockResolvedValue([
+      { recordDate: day(0), items: [{ energyKcal: 450.5 }, { energyKcal: 200 }, {}] },
+      { recordDate: day(0), items: [{ schoolMealKcal: 800 }, { schoolMealKcal: 800 }] },
+      // Nothing known about this day's food, so it is not a 0kcal day.
+      { recordDate: day(-1), items: [{ name: '밥' }, { energyKcal: null }] },
+    ]);
+    const { body } = (await daily('meal').expect(200)) as { body: { days: unknown[] } };
+    expect(body.days).toEqual([{ date: today, value: 1451 }]);
+  });
+
   it('requires a session', async () => {
     await request(app.getHttpServer()).get('/api/records/overview').expect(401);
     expect(db.sleepRecord.findMany).not.toHaveBeenCalled();
@@ -128,8 +139,10 @@ describe('Records overview', () => {
     ]);
     // An empty main meal does not count.
     db.mealRecord.findMany.mockResolvedValue([
-      { recordDate: day(0), items: [{ name: '밥' }] },
-      { recordDate: day(0), items: [{ name: '국' }] },
+      { recordDate: day(0), kind: 'LUNCH', items: [{ name: '밥', energyKcal: 300 }] },
+      { recordDate: day(0), kind: 'DINNER', items: [{ name: '국' }] },
+      // A snack adds calories but is not a meal.
+      { recordDate: day(0), kind: 'SNACK', items: [{ name: '빵', energyKcal: 250 }] },
       { recordDate: day(-1), items: [] },
     ]);
     db.conditionRecord.findMany.mockResolvedValue([{ recordDate: day(-2), score: 70 }]);
@@ -155,7 +168,7 @@ describe('Records overview', () => {
       expect.objectContaining({
         sleep: { averageMinutes: 450 },
         condition: { averageScore: 70 },
-        meal: { mealsPerDay: 2 },
+        meal: { mealsPerDay: 2, kcalPerDay: 550 },
         // 210mg today and a caffeine-free day yesterday.
         caffeine: { averageMg: 105 },
         stretching: { thisWeek: 4 },

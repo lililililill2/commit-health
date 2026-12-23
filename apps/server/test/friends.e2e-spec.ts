@@ -43,6 +43,7 @@ const db = {
   mealRecord: { findMany: none() },
   dailyAppMetric: { findMany: jest.fn<Fn>() },
   coinGift: { findMany: jest.fn<Fn>() },
+  roomDesign: { findMany: jest.fn<Fn>(() => Promise.resolve([{ itemId: 'bed-cozy' }])) },
 };
 const records = { overview: jest.fn<Fn>() };
 
@@ -320,6 +321,7 @@ describe('Friends', () => {
         meditate: true,
         steps: true,
       },
+      designs: ['bed-cozy'],
       // Twelve Monday-first weeks ending this week; summaries never leave the server.
       heatmap: {
         from: '2026-10-05',

@@ -13,6 +13,7 @@ import {
   average,
   dailyCounts,
   heatmapStart,
+  mealKcal,
   mondayOf,
   monthStart,
   previousMonthStart,
@@ -56,8 +57,8 @@ export class RecordsService {
       }),
       db.caffeineFreeDay.findMany({ where: since(from), select: { recordDate: true } }),
       db.mealRecord.findMany({
-        where: { ...since(from), kind: { not: 'SNACK' } },
-        select: { recordDate: true, items: true },
+        where: since(from),
+        select: { recordDate: true, kind: true, items: true },
       }),
       db.conditionRecord.findMany({
         where: since(from),
@@ -78,7 +79,9 @@ export class RecordsService {
     ]);
 
     // A main meal counts once it has food in it, as in the room.
-    const mainMeals = meals.filter(({ items }) => Array.isArray(items) && items.length > 0);
+    const mainMeals = meals.filter(
+      ({ kind, items }) => kind !== 'SNACK' && Array.isArray(items) && items.length > 0,
+    );
     const stretching = sessions.filter(({ kind }) => isStretching(kind));
     const meditation = sessions.filter(({ kind }) => kind === 'MEDITATION');
     const days = dailyCounts({
@@ -100,6 +103,12 @@ export class RecordsService {
     const mealsByDay = new Map<string, number>();
     for (const { recordDate } of mainMeals)
       if (isRecent(recordDate)) addTo(mealsByDay, dayOf(recordDate), 1);
+    // Calories add snacks too, on days with at least one food whose calories are known.
+    const kcalByDay = new Map<string, number>();
+    for (const { recordDate, items } of meals) {
+      const kcal = mealKcal(items);
+      if (kcal !== null && isRecent(recordDate)) addTo(kcalByDay, dayOf(recordDate), kcal);
+    }
     const week = mondayOf(today);
     const month = monthStart(today);
 
@@ -122,7 +131,10 @@ export class RecordsService {
             conditions.filter(({ recordDate }) => isRecent(recordDate)).map((row) => row.score),
           ),
         },
-        meal: { mealsPerDay: average([...mealsByDay.values()], 1) },
+        meal: {
+          mealsPerDay: average([...mealsByDay.values()], 1),
+          kcalPerDay: average([...kcalByDay.values()]),
+        },
         caffeine: { averageMg: average([...caffeineByDay.values()]) },
         stretching: {
           thisWeek: stretching.filter(({ recordDate }) => dayOf(recordDate) >= week).length,
@@ -221,12 +233,14 @@ export class RecordsService {
           add(row.recordDate, row.score);
         break;
       case 'meal':
-        // Main meals with food in them, as in the room; snacks are left out.
+        // Calories of the whole day, snacks included; food without a known value adds nothing.
         for (const row of await db.mealRecord.findMany({
-          where: { ...where, kind: { not: 'SNACK' } },
+          where,
           select: { recordDate: true, items: true },
-        }))
-          if (Array.isArray(row.items) && row.items.length > 0) add(row.recordDate, 1);
+        })) {
+          const kcal = mealKcal(row.items);
+          if (kcal !== null) add(row.recordDate, kcal);
+        }
         break;
       case 'caffeine': {
         const [records, freeDays] = await Promise.all([

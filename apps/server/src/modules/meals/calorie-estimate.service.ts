@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+import { generateText, geminiKey } from '../../common/gemini.js';
 import { koreanDay } from '../../common/korean-day.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
@@ -72,8 +73,8 @@ export class CalorieEstimateService {
     const foodName = name.trim();
     const stored = await db.findUnique({ where: { key: foodKey(foodName) } });
     if (stored) return { name: foodName, kcal: stored.kcal, serving: stored.serving };
-    const key = this.config.get<string>('GEMINI_API_KEY')?.trim();
-    if (!key) throw new ServiceUnavailableException('칼로리 찾기가 아직 설정되지 않았어요.');
+    if (!geminiKey(this.config))
+      throw new ServiceUnavailableException('칼로리 찾기가 아직 설정되지 않았어요.');
     this.limit(userId);
     const day = koreanDay(new Date()).recordDate;
     if (this.daily.day !== day) this.daily = { day, count: 0, users: new Map() };
@@ -88,30 +89,9 @@ export class CalorieEstimateService {
     this.daily.count += 1;
     this.daily.users.set(userId, used + 1);
 
-    const model = this.config.get<string>('GEMINI_MODEL')?.trim() || 'gemini-3.5-flash';
     let text = '';
     try {
-      const response = await fetch(
-        `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent`,
-        {
-          method: 'POST',
-          signal: AbortSignal.timeout(20_000),
-          redirect: 'error',
-          headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt(foodName) }] }],
-            tools: [{ googleSearch: {} }],
-            generationConfig: { temperature: 0, thinkingConfig: { thinkingLevel: 'low' } },
-          }),
-        },
-      );
-      if (!response.ok) throw new Error('Gemini request failed');
-      const body = (await response.json()) as {
-        candidates?: { content?: { parts?: { text?: unknown }[] } }[];
-      };
-      text = (body.candidates?.[0]?.content?.parts ?? [])
-        .map((part) => (typeof part.text === 'string' ? part.text : ''))
-        .join('');
+      text = await generateText(this.config, prompt(foodName), { search: true });
     } catch {
       throw new ServiceUnavailableException('칼로리를 찾지 못했어요. 잠시 뒤 다시 시도해 주세요.');
     }
