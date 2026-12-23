@@ -18,6 +18,7 @@ import { formatSleepDuration } from '@/entities/sleep';
 import { CharacterButton, GoalChip, NicknameButton } from '@/features/edit-profile';
 import { cn } from '@/shared/lib';
 import { RECORD_META, RecordGraph } from '@/widgets/record-graph';
+import { PageSheet } from '@/shared/ui';
 
 const surface = 'rounded-[28px] bg-white shadow-[0_8px_24px_rgb(31_51_71/0.06)]';
 const ease = 'ease-[cubic-bezier(0.22,1,0.36,1)]';
@@ -247,7 +248,8 @@ export function MyPage() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-[1120px] pb-10">
+    <main className="relative isolate mx-auto w-full max-w-[1120px] pb-10">
+      <PageSheet />
       {selected ? (
         <button
           type="button"
