@@ -35,7 +35,6 @@ import {
   type ViewShift,
 } from '@/features/room-viewer';
 import { CoinChip, GiftInbox, ShopPanel, useShopSelection, useWallet } from '@/features/shop';
-import { cn } from '@/shared/lib';
 
 import { RecordPanel } from './record-panel';
 
@@ -329,15 +328,6 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           onClosed={removeShop}
         />
       )}
-      <p
-        hidden={step !== undefined || shop !== null || meditating || talking}
-        className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center sm:bottom-12 text-[13px] text-[#55656f]"
-      >
-        {/* A pill keeps the hint readable on any bought background. */}
-        <span className={cn(design.world && 'inline-block rounded-full bg-white/85 px-4 py-1.5')}>
-          드래그해서 방을 돌려 보세요 · 이름표가 붙은 물건을 누르면 기록해요
-        </span>
-      </p>
       {step && !panel && !shop && !meditating && (
         <TutorialDialogue
           name={profile.nickname}
