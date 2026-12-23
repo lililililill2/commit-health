@@ -73,8 +73,15 @@ export function BagPanel({
       )}
     >
       <div className="flex items-center gap-5 border-b border-[#dfe8ea]">
-        <h2 id="bag-title" ref={heading} tabIndex={-1} className="text-lg font-bold outline-none">
-          배낭
+        <h2
+          id="bag-title"
+          ref={heading}
+          tabIndex={-1}
+          className="text-2xl leading-none outline-none"
+        >
+          <span role="img" aria-label="배낭">
+            🎒
+          </span>
         </h2>
         <div role="tablist" aria-label="물건 종류" onKeyDown={moveTab} className="flex gap-1">
           {SHOP_TABS.map((entry, index) => (
@@ -102,7 +109,7 @@ export function BagPanel({
           ))}
         </div>
         <p role="status" className="min-w-0 flex-1 truncate text-right text-xs text-[#55656f]">
-          {equip.isError ? purchaseError(equip.error) : '누르면 바로 적용되고, 다시 누르면 빠져요.'}
+          {equip.isError && purchaseError(equip.error)}
         </p>
         <button
           type="button"

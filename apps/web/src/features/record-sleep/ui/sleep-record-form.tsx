@@ -103,7 +103,7 @@ export function SleepRecordForm({ goalMinutes }: { goalMinutes?: number }) {
       <section aria-labelledby="sleep-done-heading" className="space-y-4 panel-card p-5">
         <div className="flex items-center justify-between gap-3">
           <h3 id="sleep-done-heading" className="text-[13px] text-[#55656f]">
-            {record.recordDate} 기상 기준
+            {record.recordDate} 기록
           </h3>
           <span className="rounded-full bg-[#eaf6ef] px-3 py-1 text-[12px] font-bold text-[#2f7d57]">
             ✓ 확정됨
@@ -138,9 +138,7 @@ export function SleepRecordForm({ goalMinutes }: { goalMinutes?: number }) {
       <form onSubmit={review} className="space-y-4">
         <div aria-live="polite" className="space-y-4 panel-card p-5">
           <div>
-            <p className="text-[13px] text-[#55656f]">
-              대략 잔 시간 · {today.data.recordDate} 기상
-            </p>
+            <p className="text-[13px] text-[#55656f]">수면 시간</p>
             <p className="mt-1 text-[32px] leading-none font-bold text-[#397ea9]">
               {duration === null ? (
                 <span className="text-lg text-[#55656f]">시간을 골라 주세요</span>
@@ -191,13 +189,11 @@ export function SleepRecordForm({ goalMinutes }: { goalMinutes?: number }) {
             />
           ))}
         </div>
-        <p className="text-[12px] leading-5 text-[#55656f]">
-          {goalMinutes
-            ? '목표 수면 시간에 맞춰 미리 채워 두었어요. 실제 시간에 맞게 조금만 움직여 주세요. '
-            : ''}
-          15분 단위로 골라 주세요. 자정을 넘겨 잤더라도 수면 시간은 일어난 날에 기록돼요. 예: 어제
-          23:00에 잠들어 오늘 07:00에 일어나면 오늘 기록에 8시간이 저장돼요.
-        </p>
+        {goalMinutes ? (
+          <p className="text-[12px] leading-5 text-[#55656f]">
+            목표 시간으로 채워 뒀어요. 실제 잔 시간으로 바꿔 주세요.
+          </p>
+        ) : null}
         <button
           type="submit"
           disabled={duration === null || save.isPending}
@@ -222,7 +218,7 @@ export function SleepRecordForm({ goalMinutes }: { goalMinutes?: number }) {
           </h2>
           {confirmation && confirmationDuration !== null && (
             <div className="mt-5 space-y-2 text-sm">
-              <p>기록 날짜 {confirmation.recordDate} · 한국 시간</p>
+              <p>기록 날짜 {confirmation.recordDate}</p>
               <p>
                 잠든 시간{' '}
                 {bedtimeDate(confirmation.recordDate, confirmation.bedtime, confirmation.wakeTime)}{' '}
@@ -232,20 +228,20 @@ export function SleepRecordForm({ goalMinutes }: { goalMinutes?: number }) {
                 일어난 시간 {confirmation.recordDate} {confirmation.wakeTime}
               </p>
               <div className="rounded-lg bg-[#f2f6f5] p-3">
-                <p className="text-[#4a5f69]">대략 잔 시간</p>
+                <p className="text-[#4a5f69]">수면 시간</p>
                 <p className="mt-1 text-xl font-medium">
                   {formatSleepDuration(confirmationDuration)}
                 </p>
               </div>
               {confirmationDuration >= LONG_SLEEP_MINUTES && (
                 <p className="text-[#8a5a00]">
-                  잔 시간이 길게 계산됐어요. 잠든 날짜와 두 시각을 다시 확인해 주세요.
+                  수면 시간이 너무 길어요. 시간을 다시 확인해 주세요.
                 </p>
               )}
             </div>
           )}
           <p id="sleep-confirm-warning" className="mt-5 text-sm leading-6 text-[#8a5a00]">
-            확정하면 오늘의 수면 기록은 다시 수정할 수 없어요. 날짜와 시간을 확인해 주세요.
+            확정하면 수정할 수 없어요.
           </p>
           {save.isError && (
             <p role="alert" className="mt-4 text-sm text-[#9a3324]">

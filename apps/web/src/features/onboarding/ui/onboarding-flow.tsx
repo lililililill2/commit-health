@@ -167,7 +167,7 @@ export function OnboardingFlow({ userId }: { userId: string }) {
       <OnboardingFrame
         step={0}
         title="반가워요!"
-        description="몇 가지만 알려 주면 나만의 캐릭터와 방이 생겨요. 1분이면 끝나요."
+        description="캐릭터와 방을 만들어요. 1분이면 끝나요."
         footer={
           <button type="button" className={primaryButtonClass} onClick={next}>
             시작하기
@@ -294,7 +294,7 @@ export function OnboardingFlow({ userId }: { userId: string }) {
         step={4}
         onBack={back}
         title="목표를 정해 볼까요?"
-        description="많이 쓰는 값으로 미리 채워 뒀어요. 그대로 넘어가도 돼요."
+        description="그대로 넘어가도 돼요."
         footer={
           <button type="button" className={primaryButtonClass} onClick={next}>
             {nextLabel}
@@ -350,7 +350,7 @@ export function OnboardingFlow({ userId }: { userId: string }) {
         wide
         onBack={back}
         title="나만의 캐릭터를 만들어요"
-        description="마음에 드는 모습으로 꾸며 보세요. 나중에 마이페이지에서 다시 바꿀 수 있어요."
+        description="나중에 마이페이지에서 바꿀 수 있어요."
         footer={
           <button type="button" className={primaryButtonClass} onClick={next}>
             {nextLabel}

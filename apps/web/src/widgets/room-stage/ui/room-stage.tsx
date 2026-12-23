@@ -407,19 +407,9 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         style={drift(2)}
         className={`absolute right-8 bottom-8 grid size-14 cursor-pointer place-items-center rounded-full text-[#1f2e3b] hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] ${chipClass} ${DRIFT}`}
       >
-        <svg
-          width="26"
-          height="26"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M9 6V5a3 3 0 0 1 6 0v1M5 20V11a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1ZM8.5 21v-5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5M9.5 10.5h5" />
-        </svg>
+        <span aria-hidden="true" className="text-[28px] leading-none">
+          🎒
+        </span>
       </button>
       {bag && (
         <BagPanel

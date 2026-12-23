@@ -104,7 +104,7 @@ function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | u
     <form onSubmit={submit} className="space-y-4">
       <div className="panel-card p-5">
         <label htmlFor="condition-score" className="block text-[13px] text-[#55656f]">
-          오늘 하루의 전체적인 컨디션
+          오늘 컨디션
         </label>
         <div className="mt-1 flex items-end justify-between gap-3">
           <output
@@ -151,13 +151,13 @@ function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | u
             save.reset();
           }}
           disabled={save.isPending}
-          placeholder="오늘 컨디션을 한마디로 남겨주세요 (선택)"
+          placeholder="한마디 (선택)"
           className="mt-5 min-h-11 w-full rounded-lg border border-[#c9d6da] bg-white px-3 py-2 text-sm text-[#1b2a31] placeholder:text-[#8a9aa2] focus-visible:border-[#397ea9] focus-visible:outline-2 focus-visible:outline-[#397ea9] disabled:bg-[#f2f6f5]"
         />
       </div>
       {save.isSuccess && (
         <p role="status" className="text-sm text-[#2f7d57]">
-          ✓ 오늘의 기록에 저장했어요.
+          ✓ 저장했어요.
         </p>
       )}
       {save.isError && (
@@ -166,11 +166,9 @@ function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | u
         </p>
       )}
       <button type="submit" disabled={save.isPending} className={primaryButton}>
-        {save.isPending ? '저장 중…' : day.condition ? '수정사항 저장하기' : '저장하기'}
+        {save.isPending ? '저장 중…' : day.condition ? '수정하기' : '저장하기'}
       </button>
-      <p className="text-[12px] leading-5 text-[#55656f]">
-        오늘은 언제든 수정할 수 있어요. 자정이 지나면 이전 날짜의 기록은 수정할 수 없어요.
-      </p>
+      <p className="text-[12px] leading-5 text-[#55656f]">오늘까지만 수정할 수 있어요.</p>
     </form>
   );
 }

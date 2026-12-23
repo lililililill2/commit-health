@@ -86,9 +86,7 @@ function HeatmapCard({ userId }: { userId: string }) {
           <h2 id="heatmap-title" className="text-lg font-bold">
             커밋 기록
           </h2>
-          {data && (
-            <p className="text-[13px] text-[#55656f]">최근 1년 · {data.recordedDays}일 기록</p>
-          )}
+          {data && <p className="text-[13px] text-[#55656f]">{data.recordedDays}일 기록</p>}
         </div>
         {data && data.streak > 0 && (
           <p className="rounded-full bg-[#e3f1f6] px-3 py-1 text-[13px] font-bold text-[#2f6c92]">

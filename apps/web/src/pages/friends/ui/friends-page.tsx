@@ -122,9 +122,7 @@ export function FriendsPage() {
               </span>
               <p className="text-lg font-bold">아직 친구가 없어요</p>
               <p className="text-sm leading-[1.4] text-[#6b7c85]">
-                친구 이름을 넣어 요청을 보내 보세요.
-                <br />
-                친구가 되면 서로의 오늘 기록과 잔디를 볼 수 있어요.
+                친구가 되면 서로의 방과 기록을 볼 수 있어요.
               </p>
               <button
                 type="button"
