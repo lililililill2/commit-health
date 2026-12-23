@@ -27,6 +27,7 @@ import {
   type RoomItemStatus,
 } from '../model/room-config';
 import { loadPieces } from '../model/room-pieces';
+import { CLEAR_AIR } from '../model/room-world';
 import {
   createRoomRuntime,
   isShown,
@@ -92,13 +93,14 @@ function RoomScene({
   useEffect(() => {
     let active = true;
     // The look before stays until every model of the new one is ready.
-    loadPieces(design).then((pieces) => {
+    loadPieces(design).then(async (pieces) => {
+      if (active) await runtime.warm(stage, camera, pieces, reducedMotion).catch(() => undefined);
       if (active) runtime.dress(scene, stage, pieces, reducedMotion);
     });
     return () => {
       active = false;
     };
-  }, [runtime, scene, stage, design, reducedMotion]);
+  }, [runtime, scene, stage, camera, design, reducedMotion]);
   // The loaded room is shared between my room and a friend's, so it is left undressed.
   useEffect(
     () => () => runtime.dress(scene, stage, {}, reducedMotion),
@@ -158,6 +160,7 @@ function RoomScene({
 
   return (
     <>
+      <fog attach="fog" args={[...CLEAR_AIR]} />
       <hemisphereLight args={[0xfffaf3, 0xe2d8ca, 1.9]} />
       <directionalLight color={0xf3f7ff} intensity={0.7} position={[-8, 10, -9]} />
       <directionalLight

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useEffect } from 'react';
 
+import { changeDesigns } from '@/entities/room-design';
 import { csrfHeaders, useSession } from '@/entities/session';
 import { apiClient, onSaved } from '@/shared/api';
 
@@ -81,8 +82,22 @@ export function useEquip() {
     mutationFn: async (input: { itemId: string; on: boolean }) =>
       (await apiClient.put<Wallet>('shop/room', input, { headers: await csrfHeaders(userId) }))
         .data,
+    // The room changes at once instead of after the server's answer.
+    onMutate: async ({ itemId, on }) => {
+      await queryClient.cancelQueries({ queryKey: walletKey(userId) });
+      const before = queryClient.getQueryData<Wallet>(walletKey(userId));
+      if (before)
+        queryClient.setQueryData<Wallet>(walletKey(userId), {
+          ...before,
+          equipped: changeDesigns(before.equipped ?? [], itemId, on),
+        });
+      return before;
+    },
     onSuccess: (wallet) => queryClient.setQueryData(walletKey(userId), wallet),
-    onError: () => queryClient.invalidateQueries({ queryKey: walletKey(userId) }),
+    onError: (_error, _input, before) => {
+      queryClient.setQueryData(walletKey(userId), before);
+      return queryClient.invalidateQueries({ queryKey: walletKey(userId) });
+    },
   });
 }
 

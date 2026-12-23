@@ -33,10 +33,13 @@ interface WorldSettings {
 }
 
 export interface RoomWorld {
+  object: Object3D;
+  enter: (scene: Scene) => void;
   /** Fits the haze to the camera's distance, so the room itself always stays clear. */
   setDistance: (distance: number) => void;
   frame: (delta: number) => void;
-  remove: () => void;
+  /** Takes the world away and puts the plain backdrop back. */
+  leave: () => void;
 }
 
 /** The ground lies just under the room's slab. */
@@ -50,6 +53,21 @@ const FALL_AREA = 22;
 const FALL_TOP = 13;
 /** Nothing falls into the room, which has no roof. */
 const ROOM_HALF = 6;
+
+/**
+ * Haze too far away to see. The scene always has haze: adding or removing it would make every
+ * material of the room compile its shader again, which freezes the screen for a moment.
+ */
+export const CLEAR_AIR = [0xffffff, 1e5, 1e6] as const;
+
+const worlds = new WeakMap<Object3D, RoomWorld>();
+
+/** The world of a loaded model, built once per page so that coming back to it is instant. */
+export function worldOf(piece: Object3D, still: boolean) {
+  let world = worlds.get(piece);
+  if (!world) worlds.set(piece, (world = buildWorld(piece, still)));
+  return world;
+}
 
 /** Draws every copy of the same model at once; a world has hundreds of trees. */
 function instances(piece: Object3D) {
@@ -88,7 +106,7 @@ function flatShadows(models: InstancedMesh[], height: number) {
     stencilFunc: NotEqualStencilFunc,
     stencilZPass: ReplaceStencilOp,
   });
-  const shadows = models.flatMap((model) => {
+  return models.flatMap((model) => {
     model.computeBoundingBox();
     // Paths, ponds and streets lie flat on the ground.
     if (model.boundingBox!.max.y < height + 0.02) return [];
@@ -100,7 +118,6 @@ function flatShadows(models: InstancedMesh[], height: number) {
     }
     return [shadow];
   });
-  return { shadows, material };
 }
 
 function starField(count: number) {
@@ -150,15 +167,14 @@ function falling({ color, size, count, speed }: NonNullable<WorldSettings['fall'
   return { mesh, move };
 }
 
-/** Builds a world around the room in the scene; `remove` puts the plain backdrop back. */
-export function buildWorld(piece: Object3D, scene: Scene, still: boolean): RoomWorld {
+/** Builds a world to stand around the room. */
+export function buildWorld(piece: Object3D, still: boolean): RoomWorld {
   const settings = piece.userData as WorldSettings;
   const group = new Group();
   const models = instances(piece);
   group.add(...models);
-  const disposables: { dispose: () => void }[] = [...models];
   const backdrop = new Color(settings.ground ?? settings.sky ?? 0xffffff);
-  let fog: Fog | null = null;
+  let air: Fog | null = null;
   if (settings.ground) {
     backdrop.multiplyScalar(GROUND_LIGHT);
     backdrop.setRGB(Math.min(1, backdrop.r), Math.min(1, backdrop.g), Math.min(1, backdrop.b));
@@ -168,36 +184,33 @@ export function buildWorld(piece: Object3D, scene: Scene, still: boolean): RoomW
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = GROUND_Y;
-    const { shadows, material } = flatShadows(models, GROUND_Y + (settings.shadowY ?? 0.045));
+    const shadows = flatShadows(models, GROUND_Y + (settings.shadowY ?? 0.045));
     group.add(ground, ...shadows);
-    disposables.push(ground.geometry, ground.material, material, ...shadows);
-    fog = new Fog(backdrop);
   }
-  if (settings.stars) {
-    const stars = starField(settings.stars);
-    group.add(stars);
-    disposables.push(stars.geometry, stars.material);
-  }
+  if (settings.stars) group.add(starField(settings.stars));
   const fall = settings.fall && !still ? falling(settings.fall) : null;
-  if (fall) {
-    group.add(fall.mesh);
-    disposables.push(fall.mesh, fall.mesh.geometry, fall.mesh.material as Material);
-  }
-  scene.add(group);
-  scene.background = backdrop;
-  scene.fog = fog;
+  if (fall) group.add(fall.mesh);
   return {
+    object: group,
+    enter(scene) {
+      scene.add(group);
+      scene.background = backdrop;
+      if (!settings.ground) return;
+      air = (scene.fog ??= new Fog(...CLEAR_AIR)) as Fog;
+      air.color.copy(backdrop);
+    },
     setDistance(distance) {
-      if (!fog) return;
-      fog.near = distance + 7;
-      fog.far = distance + 47;
+      if (!air) return;
+      air.near = distance + 7;
+      air.far = distance + 47;
     },
     frame: (delta) => fall?.move(delta),
-    remove() {
-      scene.remove(group);
-      scene.background = null;
-      scene.fog = null;
-      for (const item of disposables) item.dispose();
+    leave() {
+      const scene = group.parent as Scene | null;
+      group.removeFromParent();
+      if (scene) scene.background = null;
+      if (air) [, air.near, air.far] = CLEAR_AIR;
+      air = null;
     },
   };
 }

@@ -297,6 +297,13 @@ export const designModel = (id: string) => `/models/shop/${id}.glb`;
 /** Picture of an item for the shop's cards. */
 export const thumbnailOf = (item: DesignItem) => `/shop/${item.id}.webp`;
 
+/** The designs a room wears after an item is put on or taken off. Matches the server's equip. */
+export function changeDesigns(equipped: readonly string[], id: string, on: boolean): string[] {
+  if (on) return Object.values(roomDesignOf([...equipped, id]));
+  const gives = designItem(id)?.includes ?? [id];
+  return equipped.filter((worn) => !gives.includes(worn));
+}
+
 /** The look of a room wearing these items; a later one replaces an earlier one on its part. */
 export function roomDesignOf(ids: readonly string[]): RoomDesign {
   const worn: Partial<Record<RoomSlot, string>> = {};

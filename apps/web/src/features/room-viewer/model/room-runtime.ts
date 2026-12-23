@@ -26,7 +26,7 @@ import {
 import { blockArea, createFloorGrid, planWalk, type FloorGrid } from './floor-grid';
 import { mergeMeshes } from './merge-meshes';
 import { triangleBoxes, type RoomPieces } from './room-pieces';
-import { buildWorld, type RoomWorld } from './room-world';
+import { worldOf, type RoomWorld } from './room-world';
 
 /** Parts of the room the shop can keep clear or fade while previewing goods. */
 export type RoomLayer = 'character' | 'furniture' | 'walls';
@@ -499,6 +499,23 @@ export function createRoomRuntime() {
       remapFloor();
     },
 
+    /** Compiles the shaders of new designs in the background, so `dress` does not freeze. */
+    async warm(scene: Scene, camera: Camera, pieces: RoomPieces, reducedMotion: boolean) {
+      const gl = renderer;
+      if (!gl) return;
+      await Promise.all(
+        Object.entries(pieces)
+          .filter(([slot, piece]) => worn.get(slot as RoomSlot)?.piece !== piece)
+          .map(([slot, piece]) =>
+            gl.compileAsync(
+              slot === 'world' ? worldOf(piece, reducedMotion).object : piece,
+              camera,
+              scene,
+            ),
+          ),
+      );
+    },
+
     /** Puts these designs on the room, and the room's own look back on every other part. */
     dress(room: Object3D, scene: Scene, pieces: RoomPieces, reducedMotion: boolean) {
       for (const [slot, { piece, takeOff }] of worn) {
@@ -511,11 +528,12 @@ export function createRoomRuntime() {
         if (worn.has(slot)) continue;
         let takeOff: () => void;
         if (slot === 'world') {
-          const built = buildWorld(piece, scene, reducedMotion);
+          const built = worldOf(piece, reducedMotion);
+          built.enter(scene);
           built.setDistance(distance);
           world = built;
           takeOff = () => {
-            built.remove();
+            built.leave();
             world = null;
           };
         } else takeOff = slot === 'wall' ? coverWalls(piece) : placePiece(slot, piece, room);

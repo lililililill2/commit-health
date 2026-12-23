@@ -2,6 +2,7 @@ export {
   DESIGN_ITEMS,
   ROOM_SLOTS,
   designItem,
+  changeDesigns,
   designModel,
   roomDesignOf,
   thumbnailOf,

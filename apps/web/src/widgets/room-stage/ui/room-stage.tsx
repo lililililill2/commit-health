@@ -29,6 +29,7 @@ import {
 import {
   ROOM_ITEMS,
   RoomViewer,
+  preloadDesign,
   type RoomItemKey,
   type RoomItemStatus,
   type RoomShowcase,
@@ -384,6 +385,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           closing={shop.closing}
           onClose={closeShop}
           onClosed={removeShop}
+          onPeek={preloadDesign}
         />
       )}
       {step && !panel && !shop && !meditating && (

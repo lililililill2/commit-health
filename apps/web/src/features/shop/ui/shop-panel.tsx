@@ -25,12 +25,15 @@ export function ShopPanel({
   closing,
   onClose,
   onClosed,
+  onPeek,
 }: {
   selection: ShopSelection;
   /** True while the panel slides out; `onClosed` fires when it is gone. */
   closing: boolean;
   onClose: () => void;
   onClosed: () => void;
+  /** The pointer or focus is on an item, so it may be tried on next. */
+  onPeek: (id: string) => void;
 }) {
   const { tab, setTab, item, pick, clear } = selection;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -57,17 +60,17 @@ export function ShopPanel({
       purchase.mutate(chosen.id, {
         onSuccess: () => setNotice(`${chosen.name} 구매 완료! 방에 바로 적용했어요.`),
       });
-    else
+    else {
       equip.mutate(
         { itemId: chosen.id, on: !worn },
         {
-          onSuccess: () => {
-            setNotice(worn ? `${chosen.name}, 방에서 뺐어요.` : `${chosen.name}, 방에 적용했어요.`);
-            // Still trying it on would hide that it is gone.
-            if (worn) clear();
-          },
+          onSuccess: () =>
+            setNotice(worn ? `${chosen.name}, 방에서 뺐어요.` : `${chosen.name}, 방에 적용했어요.`),
         },
       );
+      // Still trying it on would hide that it is gone.
+      if (worn) clear();
+    }
   }
 
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
@@ -193,6 +196,8 @@ export function ShopPanel({
                     type="button"
                     aria-pressed={good.id === item?.id}
                     disabled={pending}
+                    onPointerEnter={() => onPeek(good.id)}
+                    onFocus={() => onPeek(good.id)}
                     onClick={() => choose(() => pick(good.id))}
                     className={cn(
                       'flex h-full w-full cursor-pointer flex-col gap-2 rounded-xl border bg-white p-2.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]',

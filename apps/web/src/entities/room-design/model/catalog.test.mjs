@@ -5,6 +5,7 @@ import test from 'node:test';
 import {
   DESIGN_ITEMS,
   ROOM_SLOTS,
+  changeDesigns,
   designItem,
   designModel,
   roomDesignOf,
@@ -59,4 +60,14 @@ test('each item changes only its own part, and a later one wins', () => {
   assert.equal(mixed.bed, 'bed-tent');
   assert.equal(mixed.world, 'world-space');
   assert.equal(mixed.wall, 'wall-crypt');
+});
+
+test('putting an item on replaces its part, and taking a set off keeps the other designs', () => {
+  assert.deepEqual(changeDesigns(['bed-boat', 'world-city'], 'bed-tent', true).sort(), [
+    'bed-tent',
+    'world-city',
+  ]);
+  const worn = changeDesigns(['bed-boat'], 'pumpkin-set', true);
+  assert.deepEqual(worn.sort(), [...designItem('pumpkin-set').includes].sort());
+  assert.deepEqual(changeDesigns([...worn, 'other'], 'pumpkin-set', false), ['other']);
 });

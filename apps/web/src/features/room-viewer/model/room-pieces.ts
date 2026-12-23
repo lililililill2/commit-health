@@ -1,7 +1,7 @@
 import { Box3, Vector3, type Mesh, type Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-import { designModel, type RoomDesign, type RoomSlot } from '@/entities/room-design';
+import { designModel, roomDesignOf, type RoomDesign, type RoomSlot } from '@/entities/room-design';
 
 /** Loaded 3D models of the designs a room wears, already placed in room coordinates. */
 export type RoomPieces = Partial<Record<RoomSlot, Object3D>>;
@@ -37,6 +37,9 @@ export async function loadPieces(design: RoomDesign): Promise<RoomPieces> {
   );
   return Object.fromEntries(loaded.filter(([, piece]) => piece));
 }
+
+/** Fetches an item's models ahead of time, before it is tried on. */
+export const preloadDesign = (id: string) => void loadPieces(roomDesignOf([id]));
 
 /**
  * Boxes around each triangle of a model, in world space. A design merges things that stand far
