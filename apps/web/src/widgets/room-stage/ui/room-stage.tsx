@@ -8,7 +8,7 @@ import { useTodayActivity } from '@/entities/activity';
 import { useAppDevice, useTodayAppMetrics } from '@/entities/app-device';
 import { useTodayCaffeine } from '@/entities/caffeine';
 import { useTodayMealProgress } from '@/entities/meal';
-import type { Profile } from '@/entities/profile';
+import { AvatarFace, type Profile } from '@/entities/profile';
 import { roomDesignOf } from '@/entities/room-design';
 import { useTodaySleep } from '@/entities/sleep';
 import { MeditationOverlay, useMeditation } from '@/features/record-activity';
@@ -300,7 +300,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
             href="/records"
             className={`${chipClass} pointer-events-auto flex items-center gap-3 rounded-full py-2.5 pr-4.5 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
           >
-            <span aria-hidden="true" className="size-11 rounded-full bg-[#d4e8ed]" />
+            <AvatarFace avatar={profile.avatar} className="size-11" />
             <span className="text-[15px] font-bold">{profile.nickname}</span>
             <span className="flex gap-1 border-l border-[#e3ebed] pl-3 text-[13px]">
               <span className="text-[#55656f]">오늘</span>
