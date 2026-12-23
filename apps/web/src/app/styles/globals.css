@@ -32,6 +32,7 @@
   /* The look back tag's check: pops in, waits, then falls and fades with an ease-out. */
   --animate-tag-drop: tag-drop 1.8s both;
   --animate-tag-fade: tag-fade 1.8s both;
+  --animate-quiet-hint: quiet-hint 5s 1.2s both;
 
   @keyframes tag-drop {
     0% {
@@ -48,6 +49,16 @@
     100% {
       opacity: 0;
       transform: translateY(96px);
+    }
+  }
+  @keyframes quiet-hint {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    20%,
+    70% {
+      opacity: 1;
     }
   }
   @keyframes tag-fade {

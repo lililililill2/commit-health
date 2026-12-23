@@ -1,28 +1,203 @@
 /**
- * Prices the server charges. The web shop lists the same ids with names and art
- * (apps/web/src/features/shop/model/shop-catalog.ts); keep the two in step.
+ * Prices the server charges. A design changes one part of the room and is named after it
+ * (`bed-tent`); sets sell several designs together. The web lists the same ids with names
+ * (apps/web/src/entities/room-design/model/catalog.ts), and a web test compares the two.
  */
-export const SHOP_CATALOG: Readonly<Record<string, { price: number; includes?: string[] }>> = {
-  'round-glasses': { price: 120 },
-  'star-pin': { price: 90 },
-  'knit-beanie': { price: 150 },
-  'check-scarf': { price: 140 },
-  'wood-desk': { price: 300 },
-  'desk-lamp': { price: 180 },
-  monstera: { price: 120 },
-  'round-rug': { price: 220 },
-  'mint-stripe': { price: 200 },
-  'cloud-sky': { price: 220 },
-  'wood-panel': { price: 260 },
-  'sunset-campus': { price: 250 },
-  'starry-night': { price: 280 },
-  'cherry-field': { price: 300 },
-  'new-semester': {
-    price: 700,
-    includes: ['knit-beanie', 'wood-desk', 'desk-lamp', 'mint-stripe'],
+const DESIGNS: Readonly<Record<string, { price: number; names: readonly string[] }>> = {
+  world: {
+    price: 200,
+    names: [
+      'camp',
+      'cherry',
+      'autumn',
+      'snow',
+      'beach',
+      'city',
+      'mars',
+      'pumpkin',
+      'space',
+      'cloud',
+      'desert',
+      'farm',
+    ],
   },
-  'all-nighter': { price: 480, includes: ['round-glasses', 'desk-lamp', 'starry-night'] },
+  wall: {
+    price: 130,
+    names: [
+      'log',
+      'birch',
+      'brick',
+      'whitebrick',
+      'castle',
+      'crypt',
+      'cream',
+      'pink',
+      'green',
+      'ship',
+      'sea',
+      'diner',
+      'panel',
+      'heart',
+      'star',
+      'cloud',
+      'honey',
+    ],
+  },
+  floor: {
+    price: 100,
+    names: [
+      'walnut',
+      'white',
+      'pink',
+      'dark',
+      'herring',
+      'checker',
+      'mint',
+      'stone',
+      'metal',
+      'grass',
+      'sand',
+      'tatami',
+    ],
+  },
+  bed: {
+    price: 150,
+    names: ['cozy', 'princess', 'bunk', 'tent', 'boat', 'sled', 'coffin', 'capsule'],
+  },
+  desk: { price: 130, names: ['study', 'gaming', 'white', 'cockpit', 'retro', 'treasure'] },
+  shelf: { price: 110, names: ['wood', 'books', 'tv', 'treasure', 'presents', 'crypt', 'science'] },
+  table: { price: 120, names: ['round', 'burger', 'mint', 'low', 'picnic', 'campfire'] },
+  coffee: { price: 120, names: ['fridge', 'stove', 'bar', 'barrel', 'diner'] },
+  living: {
+    price: 120,
+    names: ['sofa', 'reading', 'music', 'bath', 'xmas', 'train', 'snowman', 'pumpkin', 'rocket'],
+  },
+  rug: { price: 80, names: ['ocean', 'sunny', 'rose', 'lime', 'violet', 'red', 'sand', 'grass'] },
+  plant: {
+    price: 70,
+    names: ['cactus', 'desert', 'palm', 'xmas', 'mushroom', 'lantern', 'flower'],
+  },
 };
+
+const SETS: Readonly<Record<string, { price: number; includes: string[] }>> = {
+  'cozy-set': {
+    price: 900,
+    includes: [
+      'world-autumn',
+      'wall-green',
+      'floor-herring',
+      'bed-cozy',
+      'desk-study',
+      'shelf-wood',
+      'table-round',
+      'living-sofa',
+      'rug-sunny',
+    ],
+  },
+  'camp-set': {
+    price: 780,
+    includes: [
+      'world-camp',
+      'wall-log',
+      'floor-grass',
+      'bed-tent',
+      'table-campfire',
+      'coffee-barrel',
+      'rug-grass',
+      'plant-mushroom',
+    ],
+  },
+  'snow-set': {
+    price: 760,
+    includes: [
+      'world-snow',
+      'wall-birch',
+      'floor-walnut',
+      'bed-sled',
+      'shelf-presents',
+      'living-train',
+      'rug-red',
+      'plant-xmas',
+    ],
+  },
+  'pirate-set': {
+    price: 830,
+    includes: [
+      'world-beach',
+      'wall-ship',
+      'floor-sand',
+      'bed-boat',
+      'desk-treasure',
+      'shelf-treasure',
+      'coffee-barrel',
+      'rug-sand',
+      'plant-palm',
+    ],
+  },
+  'mars-set': {
+    price: 750,
+    includes: [
+      'world-mars',
+      'wall-panel',
+      'floor-metal',
+      'bed-capsule',
+      'desk-cockpit',
+      'shelf-science',
+      'living-rocket',
+    ],
+  },
+  'pumpkin-set': {
+    price: 700,
+    includes: [
+      'world-pumpkin',
+      'wall-crypt',
+      'floor-dark',
+      'bed-coffin',
+      'shelf-crypt',
+      'living-pumpkin',
+      'plant-lantern',
+    ],
+  },
+  'diner-set': {
+    price: 730,
+    includes: [
+      'world-city',
+      'wall-diner',
+      'floor-checker',
+      'desk-retro',
+      'shelf-tv',
+      'table-burger',
+      'coffee-diner',
+    ],
+  },
+  'cherry-set': {
+    price: 690,
+    includes: [
+      'world-cherry',
+      'wall-pink',
+      'floor-pink',
+      'bed-princess',
+      'desk-white',
+      'rug-rose',
+      'plant-flower',
+    ],
+  },
+};
+
+interface CatalogItem {
+  price: number;
+  /** Part of the room it changes; a set has none of its own. */
+  slot?: string;
+  includes?: string[];
+}
+
+const ENTRIES: [string, CatalogItem][] = [
+  ...Object.entries(SETS),
+  ...Object.entries(DESIGNS).flatMap(([slot, { price, names }]) =>
+    names.map((name): [string, CatalogItem] => [`${slot}-${name}`, { price, slot }]),
+  ),
+];
+export const SHOP_CATALOG: Readonly<Record<string, CatalogItem>> = Object.fromEntries(ENTRIES);
 
 /** Coins for each of the six daily records saved on a day. */
 export const COINS_PER_RECORD = 10;
@@ -70,3 +245,10 @@ export function alreadyOwned(id: string, owned: ReadonlySet<string>) {
   const includes = shopItem(id)?.includes;
   return includes?.length ? includes.every((content) => owned.has(content)) : owned.has(id);
 }
+
+/** The single designs an item puts on the room: itself, or everything in a set. */
+export const designsOf = (id: string) =>
+  (shopItem(id)?.includes ?? [id]).flatMap((itemId) => {
+    const slot = shopItem(itemId)?.slot;
+    return slot ? [{ slot, itemId }] : [];
+  });

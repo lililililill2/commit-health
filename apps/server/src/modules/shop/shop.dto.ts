@@ -1,10 +1,16 @@
 import { Transform } from 'class-transformer';
-import { IsString, IsUUID, Length, Matches } from 'class-validator';
+import { IsBoolean, IsString, IsUUID, Length, Matches } from 'class-validator';
 
 export class PurchaseDto {
   @IsString()
   @Matches(/^[a-z0-9-]{1,40}$/)
   itemId!: string;
+}
+
+export class EquipDto extends PurchaseDto {
+  /** True puts it on the room, false takes it off. */
+  @IsBoolean()
+  on!: boolean;
 }
 
 export class GiftDto {

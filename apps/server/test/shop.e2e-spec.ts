@@ -26,6 +26,11 @@ type Fn = (args: unknown) => Promise<unknown>;
 const db = {
   userProfile: { findUnique: jest.fn<Fn>() },
   shopPurchase: { findMany: jest.fn<Fn>(), create: jest.fn<Fn>() },
+  roomDesign: {
+    findMany: jest.fn<Fn>(),
+    deleteMany: jest.fn<Fn>(),
+    createMany: jest.fn<Fn>(),
+  },
   dailyAppMetric: { findMany: jest.fn<Fn>() },
   coinSettlement: { findUnique: jest.fn<Fn>(), upsert: jest.fn<Fn>() },
   retrospectiveReward: { findMany: jest.fn<Fn>() },
@@ -42,6 +47,16 @@ const db = {
 };
 const records = { overview: jest.fn<Fn>() };
 const today = koreanDay(new Date()).recordDate;
+const campParts = [
+  'world-camp',
+  'wall-log',
+  'floor-grass',
+  'bed-tent',
+  'table-campfire',
+  'coffee-barrel',
+  'rug-grass',
+  'plant-mushroom',
+];
 
 describe('Shop', () => {
   let app: INestApplication<Server>;
@@ -75,6 +90,9 @@ describe('Shop', () => {
     db.userProfile.findUnique.mockResolvedValue({ dailyRecordTarget: 4 });
     db.shopPurchase.findMany.mockResolvedValue([]);
     db.shopPurchase.create.mockResolvedValue({});
+    db.roomDesign.findMany.mockResolvedValue([]);
+    db.roomDesign.deleteMany.mockResolvedValue({ count: 0 });
+    db.roomDesign.createMany.mockResolvedValue({ count: 1 });
     db.$queryRaw.mockResolvedValue([]);
     db.dailyAppMetric.findMany.mockResolvedValue([]);
     db.coinSettlement.findUnique.mockResolvedValue(null);
@@ -101,7 +119,7 @@ describe('Shop', () => {
 
   it('requires a session for the wallet and CSRF for purchases', async () => {
     await http().get('/api/shop/wallet').expect(401);
-    await session(http().post('/api/shop/purchases')).send({ itemId: 'star-pin' }).expect(403);
+    await session(http().post('/api/shop/purchases')).send({ itemId: 'bed-cozy' }).expect(403);
     expect(db.shopPurchase.create).not.toHaveBeenCalled();
   });
 
@@ -120,36 +138,74 @@ describe('Shop', () => {
   });
 
   it('subtracts what was spent and opens packages into their contents', async () => {
-    db.shopPurchase.findMany.mockResolvedValue([{ itemId: 'all-nighter', price: 100 }]);
+    db.shopPurchase.findMany.mockResolvedValue([{ itemId: 'camp-set', price: 100 }]);
     const { body } = (await session(http().get('/api/shop/wallet')).expect(200)) as {
       body: { balance: number; owned: string[] };
     };
     expect(body.balance).toBe(60);
-    expect(body.owned.sort()).toEqual(
-      ['all-nighter', 'desk-lamp', 'round-glasses', 'starry-night'].sort(),
-    );
+    expect(body.owned.sort()).toEqual([...campParts, 'camp-set'].sort());
   });
 
   it('buys at the server price under a per-user lock', async () => {
-    await buy('star-pin').expect(200);
+    await buy('bed-cozy').expect(200);
     expect(db.$queryRaw).toHaveBeenCalled();
     expect(db.shopPurchase.create).toHaveBeenCalledWith({
-      data: { userId: me, itemId: 'star-pin', price: 90 },
+      data: { userId: me, itemId: 'bed-cozy', price: 150 },
     });
+  });
+
+  it('gives back the coins of goods no longer sold', async () => {
+    db.shopPurchase.findMany.mockResolvedValue([{ itemId: 'round-glasses', price: 120 }]);
+    const { body } = (await session(http().get('/api/shop/wallet')).expect(200)) as {
+      body: Record<string, unknown>;
+    };
+    expect(body).toMatchObject({ spent: 0, balance: 160, owned: [] });
+  });
+
+  it('puts a design on the room when bought, replacing what that part wore', async () => {
+    await buy('bed-cozy').expect(200);
+    expect(db.roomDesign.deleteMany).toHaveBeenCalledWith({
+      where: { userId: me, slot: { in: ['bed'] } },
+    });
+    expect(db.roomDesign.createMany).toHaveBeenCalledWith({
+      data: [{ userId: me, slot: 'bed', itemId: 'bed-cozy' }],
+    });
+  });
+
+  it('puts on and takes off only owned designs, a set as all its parts', async () => {
+    const equip = (itemId: string, on: unknown) =>
+      session(http().put('/api/shop/room')).set('X-CSRF-Token', csrfToken).send({ itemId, on });
+    await session(http().put('/api/shop/room')).send({ itemId: 'bed-cozy', on: true }).expect(403);
+    await equip('bed-cozy', 'yes').expect(400);
+    await equip('free-money', true).expect(404);
+    await equip('bed-cozy', true).expect(403);
+    expect(db.roomDesign.createMany).not.toHaveBeenCalled();
+
+    db.shopPurchase.findMany.mockResolvedValue([{ itemId: 'camp-set', price: 0 }]);
+    await equip('camp-set', true).expect(200);
+    expect(db.roomDesign.createMany).toHaveBeenCalledWith({
+      data: campParts.map((itemId) => ({ userId: me, slot: itemId.split('-')[0], itemId })),
+    });
+    db.roomDesign.findMany.mockResolvedValue([{ itemId: 'world-camp' }]);
+    const { body } = (await equip('bed-tent', false).expect(200)) as {
+      body: { equipped: string[] };
+    };
+    expect(db.roomDesign.deleteMany).toHaveBeenLastCalledWith({
+      where: { userId: me, itemId: { in: ['bed-tent'] } },
+    });
+    expect(body.equipped).toEqual(['world-camp']);
   });
 
   it('refuses unknown items, owned items and too few coins', async () => {
     await buy('free-money').expect(404);
     await buy('constructor').expect(404);
     await buy('BAD id!').expect(400);
-    db.shopPurchase.findMany.mockResolvedValue([{ itemId: 'star-pin', price: 90 }]);
-    await buy('star-pin').expect(409);
-    await buy('cherry-field').expect(400);
+    db.shopPurchase.findMany.mockResolvedValue([{ itemId: 'bed-cozy', price: 150 }]);
+    await buy('bed-cozy').expect(409);
+    await buy('bed-tent').expect(400);
     // A package whose contents were all bought one by one would give nothing.
-    db.shopPurchase.findMany.mockResolvedValue(
-      ['round-glasses', 'desk-lamp', 'starry-night'].map((itemId) => ({ itemId, price: 0 })),
-    );
-    await buy('all-nighter').expect(409);
+    db.shopPurchase.findMany.mockResolvedValue(campParts.map((itemId) => ({ itemId, price: 0 })));
+    await buy('camp-set').expect(409);
     expect(db.shopPurchase.create).not.toHaveBeenCalled();
   });
 

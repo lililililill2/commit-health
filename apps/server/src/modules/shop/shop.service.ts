@@ -21,6 +21,7 @@ import {
   alreadyOwned,
   coinsForDay,
   coinsForSteps,
+  designsOf,
   goalBonus,
   ownedItems,
   shopItem,
@@ -66,7 +67,7 @@ export class ShopService {
     if (!profile) throw new ForbiddenException('프로필을 먼저 만들어 주세요.');
     const { days, from } = await this.records.overview(userId);
     const today = koreanDay(new Date()).recordDate;
-    const [purchases, metrics, gifts, settlement, retroRewards] = await Promise.all([
+    const [bought, metrics, gifts, settlement, retroRewards, designs] = await Promise.all([
       db.shopPurchase.findMany({ where: { userId }, select: { itemId: true, price: true } }),
       // Steps count over the same span as records, even before the first hand-entered record.
       db.dailyAppMetric.findMany({
@@ -82,7 +83,10 @@ export class ShopService {
         where: { userId },
         select: { recordDate: true, coins: true },
       }),
+      db.roomDesign.findMany({ where: { userId }, select: { itemId: true } }),
     ]);
+    // Goods no longer sold are neither owned nor paid for, so their coins come back.
+    const purchases = bought.filter((row) => shopItem(row.itemId));
     const target = profile.dailyRecordTarget;
     const cutoff = addDays(today, -SETTLE_AFTER_DAYS);
     const settledThrough = settlement && dayOf(settlement.settledThrough);
@@ -135,6 +139,8 @@ export class ShopService {
         retrospective: RETROSPECTIVE_COINS,
       },
       owned: [...ownedItems(purchases.map((row) => row.itemId))],
+      /** Designs now on the room, one per part. */
+      equipped: designs.map((row) => row.itemId),
     };
   }
 
@@ -225,11 +231,42 @@ export class ShopService {
           throw new ConflictException('이미 가진 상품이에요.');
         if (wallet.balance < item.price) throw new BadRequestException('코인이 부족해요.');
         await tx.shopPurchase.create({ data: { userId, itemId, price: item.price } });
+        await this.putOn(userId, itemId, tx);
       });
     } catch (error) {
       if (isUniqueConflict(error)) throw new ConflictException('이미 가진 상품이에요.');
       throw error;
     }
     return this.wallet(userId);
+  }
+
+  /** Puts an owned design (or every part of an owned set) on the room, or takes it off. */
+  async equip(userId: string, itemId: string, on: boolean) {
+    if (!shopItem(itemId)) throw new NotFoundException('없는 상품이에요.');
+    return this.prisma.client.$transaction(async (tx) => {
+      // The wallet takes the user's shop lock, which this then holds until it is saved.
+      const wallet = await this.wallet(userId, tx);
+      if (!alreadyOwned(itemId, new Set(wallet.owned)))
+        throw new ForbiddenException('아직 사지 않은 상품이에요.');
+      if (on) await this.putOn(userId, itemId, tx);
+      else
+        await tx.roomDesign.deleteMany({
+          where: { userId, itemId: { in: designsOf(itemId).map((design) => design.itemId) } },
+        });
+      const designs = await tx.roomDesign.findMany({
+        where: { userId },
+        select: { itemId: true },
+      });
+      return { ...wallet, equipped: designs.map((row) => row.itemId) };
+    });
+  }
+
+  /** Replaces whatever the parts wore before. */
+  private async putOn(userId: string, itemId: string, tx: Prisma.TransactionClient) {
+    const designs = designsOf(itemId);
+    await tx.roomDesign.deleteMany({
+      where: { userId, slot: { in: designs.map((design) => design.slot) } },
+    });
+    await tx.roomDesign.createMany({ data: designs.map((design) => ({ userId, ...design })) });
   }
 }

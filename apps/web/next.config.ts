@@ -32,6 +32,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: '/models/shop/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }],
+      },
+      {
         source: '/api/auth/:path*',
         headers: [
           { key: 'Cache-Control', value: 'no-store' },
