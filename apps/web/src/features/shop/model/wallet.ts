@@ -18,12 +18,15 @@ export interface Wallet {
     bonus: boolean;
     steps: number;
     stepCoins: number;
+    /** Coins for hearing the character's look back were already given today. */
+    retrospective: boolean;
   };
   rule: {
     perRecord: number;
     goalBonus: number;
     steps: readonly { steps: number; coins: number }[];
     gift: number;
+    retrospective: number;
   };
   /** Item ids owned, packages already opened into their contents. */
   owned: string[];

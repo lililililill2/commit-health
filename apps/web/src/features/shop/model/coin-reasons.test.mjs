@@ -3,12 +3,19 @@ import test from 'node:test';
 
 import { coinReasons } from './coin-reasons.ts';
 
-const wallet = ({ earned = 100, records = 1, bonus = false, steps = 0, stepCoins = 0 } = {}) => ({
+const wallet = ({
+  earned = 100,
+  records = 1,
+  bonus = false,
+  steps = 0,
+  stepCoins = 0,
+  retrospective = false,
+} = {}) => ({
   balance: earned,
   earned,
   spent: 0,
-  today: { records, target: 2, coins: 0, bonus, steps, stepCoins },
-  rule: { perRecord: 10, goalBonus: 10, steps: [], gift: 10 },
+  today: { records, target: 2, coins: 0, bonus, steps, stepCoins, retrospective },
+  rule: { perRecord: 10, goalBonus: 10, steps: [], gift: 10, retrospective: 10 },
   owned: [],
 });
 
@@ -25,6 +32,12 @@ test('step tiers and opened gifts are told apart', () => {
   ]);
   assert.deepEqual(coinReasons(wallet(), wallet({ earned: 110 })), [
     { label: '친구 선물', coins: 10 },
+  ]);
+});
+
+test('coins for hearing the look back are not mistaken for a gift', () => {
+  assert.deepEqual(coinReasons(wallet(), wallet({ earned: 110, retrospective: true })), [
+    { label: '회고 듣기', coins: 10 },
   ]);
 });
 

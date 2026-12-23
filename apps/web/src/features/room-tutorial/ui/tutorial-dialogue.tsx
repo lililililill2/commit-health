@@ -1,50 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-
 import { AvatarPortrait, type Avatar } from '@/entities/profile';
-import { cn } from '@/shared/lib';
+import { cn, useTypewriter } from '@/shared/lib';
 
 import type { TutorialStep } from '../model/tutorial';
-
-const LETTER_MS = 32;
 
 const HINT: Record<'rotate' | 'select', string> = {
   rotate: '방을 드래그해 보세요',
   select: '이름표가 붙은 물건을 눌러 보세요',
 };
-
-/** Shows [text] one letter at a time, like a game's dialogue; skipped with reduced motion. */
-function useTypewriter(text: string) {
-  const [shown, setShown] = useState(0);
-  // Reset synchronously when the line changes so the old line never flashes in full.
-  const [current, setCurrent] = useState(text);
-  if (current !== text) {
-    setCurrent(text);
-    setShown(0);
-  }
-  const [instant] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  );
-  useEffect(() => {
-    if (instant) return;
-    const timer = window.setInterval(() => {
-      setShown((count) => {
-        if (count + 1 >= text.length) window.clearInterval(timer);
-        return Math.min(count + 1, text.length);
-      });
-    }, LETTER_MS);
-    return () => window.clearInterval(timer);
-  }, [text, instant]);
-  const count = instant ? text.length : shown;
-  return {
-    visible: text.slice(0, count),
-    done: count >= text.length,
-    finish: () => setShown(text.length),
-  };
-}
 
 /**
  * The user's own character explaining the room: portrait, name plate and a line that types

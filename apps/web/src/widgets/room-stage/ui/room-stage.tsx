@@ -12,6 +12,11 @@ import type { Profile } from '@/entities/profile';
 import { useTodaySleep } from '@/entities/sleep';
 import { MeditationOverlay, useMeditation } from '@/features/record-activity';
 import {
+  LOCK_RULE,
+  RetrospectiveDialogue,
+  useRetrospectiveStatus,
+} from '@/features/room-retrospective';
+import {
   hasSeenTutorial,
   markTutorialSeen,
   ROTATE_GOAL,
@@ -32,6 +37,7 @@ import {
   GiftInbox,
   ShopPanel,
   useShopSelection,
+  useWallet,
   type PreviewLayer,
 } from '@/features/shop';
 import { cn } from '@/shared/lib';
@@ -123,6 +129,16 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
     markTutorialSeen(window.localStorage, userId);
     setTutorialDone(true);
   }, [userId]);
+  // Pressing the character looks back over past records. Once today's look back was heard to the
+  // end (the server's coin for it), its name tag turns into a check that drops away for the day.
+  const [talking, setTalking] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const hideCheck = useCallback(() => setChecking(false), []);
+  const wallet = useWallet();
+  // Locked (grey, "opens tomorrow") until some period has enough records, as on the first day.
+  const retroStatus = useRetrospectiveStatus(userId);
+  const retroOpen = retroStatus.data?.periods.some((item) => item.open);
+  const closeTalk = useCallback(() => setTalking(false), []);
   const sleep = useTodaySleep(userId);
   const caffeine = useTodayCaffeine(userId);
   const meals = useTodayMealProgress(userId);
@@ -154,6 +170,15 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
   });
   const tutorialStep = Math.min(movedStep ?? savedStep, lines.length - 1);
   const step = tutorialActive ? lines[tutorialStep] : undefined;
+  const canTalk = !tutorialActive && !panel && !shop && !meditating;
+  // Locked until some period has enough records: hovering explains why, pressing does nothing.
+  const retroLocked = Boolean(retroStatus.data) && !retroOpen;
+  const startTalk = () => {
+    if (!canTalk || retroLocked) return;
+    setTalking(true);
+    // Only the look back that earns today's check shows it, not later ones.
+    setChecking(wallet.data?.today.retrospective === false);
+  };
   const nextStep = () => {
     turned.current = 0;
     if (tutorialStep + 1 >= lines.length) return finishTutorial();
@@ -191,6 +216,29 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           statuses={statuses}
           avatar={profile.avatar}
           showcase={showcase}
+          onCharacterSelect={startTalk}
+          characterTag={
+            canTalk && !talking && wallet.data && retroStatus.data
+              ? wallet.data.today.retrospective
+                ? checking
+                  ? { title: '회고', done: true }
+                  : null
+                : retroLocked
+                  ? { title: '회고 · 잠김', done: false, locked: true }
+                  : { title: '회고', done: false }
+              : null
+          }
+          onCharacterTagGone={hideCheck}
+          characterHint={
+            retroLocked
+              ? {
+                  title: '회고가 아직 잠겨 있어요',
+                  text: retroStatus.data?.firstDay
+                    ? `${LOCK_RULE} 오늘 기록을 남기면 내일 열려요.`
+                    : `${LOCK_RULE} 어제 기록이 없어서, 오늘 기록하면 내일 열려요.`,
+                }
+              : { title: '기록 돌아보기', text: '눌러서 지난 기록 이야기 듣기' }
+          }
           onRotate={(radians) => {
             // A real drag, not a click: the room has to turn a fair way before moving on.
             if (step?.waitFor !== 'rotate') return;
@@ -199,6 +247,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           }}
           onSelect={(key) => {
             if (meditating) return;
+            setTalking(false);
             // Until the character asks for it, objects stay shut: opening one while the camera
             // is held on another object would leave the panel unable to close.
             if (step && step.waitFor !== 'select') return;
@@ -254,7 +303,10 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           type="button"
           aria-label="상점 열기"
           aria-haspopup="dialog"
-          onClick={() => setShop({ closing: false })}
+          onClick={() => {
+            setTalking(false);
+            setShop({ closing: false });
+          }}
           className={`${chipClass} pointer-events-auto grid size-11 cursor-pointer place-items-center rounded-full text-[#1f2e3b] transition-colors hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
         >
           <svg
@@ -289,7 +341,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         />
       )}
       <p
-        hidden={step !== undefined || shop !== null || meditating}
+        hidden={step !== undefined || shop !== null || meditating || talking}
         className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center sm:bottom-12 text-[13px] text-[#55656f]"
       >
         드래그해서 방을 돌려 보세요 · 이름표가 붙은 물건을 누르면 기록해요
@@ -303,6 +355,14 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           total={lines.length}
           onNext={nextStep}
           onSkip={finishTutorial}
+        />
+      )}
+      {talking && canTalk && (
+        <RetrospectiveDialogue
+          userId={userId}
+          name={profile.nickname}
+          avatar={profile.avatar}
+          onClose={closeTalk}
         />
       )}
       {panel && (

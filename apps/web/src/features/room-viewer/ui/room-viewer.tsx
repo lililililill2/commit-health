@@ -45,6 +45,8 @@ function RoomScene({
   showcase,
   onHoverChange,
   onSelect,
+  onCharacterSelect,
+  onCharacterHover,
   onReady,
 }: {
   runtime: RoomRuntime;
@@ -55,6 +57,8 @@ function RoomScene({
   showcase: RoomShowcase | null;
   onHoverChange: (key: RoomItemKey | null) => void;
   onSelect: (key: RoomItemKey) => void;
+  onCharacterSelect?: () => void;
+  onCharacterHover: (hovered: boolean) => void;
   onReady: () => void;
 }) {
   const { scene } = useGLTF(ROOM_MODEL_URL);
@@ -161,7 +165,24 @@ function RoomScene({
           if (key) onSelect(key);
         }}
       />
-      {character && <primitive object={character.object} />}
+      {character && (
+        <primitive
+          object={character.object}
+          onPointerMove={(event: ThreeEvent<PointerEvent>) => {
+            if (!onCharacterSelect || runtime.browsing) return;
+            // The character stands in front of the room: hovering it is not hovering an object.
+            event.stopPropagation();
+            if (runtime.hover(null)) onHoverChange(null);
+            onCharacterHover(true);
+          }}
+          onPointerOut={() => onCharacterHover(false)}
+          onClick={(event: ThreeEvent<MouseEvent>) => {
+            if (!onCharacterSelect || event.delta > 6 || runtime.browsing) return;
+            event.stopPropagation();
+            onCharacterSelect();
+          }}
+        />
+      )}
     </>
   );
 }
@@ -193,6 +214,10 @@ export function RoomViewer({
   showcase = null,
   onSelect,
   onRotate,
+  onCharacterSelect,
+  characterTag = null,
+  onCharacterTagGone,
+  characterHint,
   label = '내 방. 드래그해서 돌리고, 이름표가 붙은 물건을 누르면 기록해요.',
 }: {
   /** Record object the camera zooms toward while its panel is open. */
@@ -207,6 +232,14 @@ export function RoomViewer({
   showcase?: RoomShowcase | null;
   /** Omitted for a friend's room: objects only show whether they are done and cannot be opened. */
   onSelect?: (key: RoomItemKey) => void;
+  /** Pressing the character; omitted where it cannot be talked to. */
+  onCharacterSelect?: () => void;
+  /** Name tag above the character's head, like the record objects'; a check once done today. */
+  characterTag?: { title: string; done: boolean; locked?: boolean } | null;
+  /** Called once a done tag's check has dropped away. */
+  onCharacterTagGone?: () => void;
+  /** Tooltip while hovering the character: what pressing it does. */
+  characterHint?: { title: string; text: string };
   /** Accessible name of the canvas. */
   label?: string;
   /** While the user drags the room around: how far it just turned, in radians (always positive). */
@@ -214,6 +247,7 @@ export function RoomViewer({
 }) {
   const [runtime] = useState(createRoomRuntime);
   const [hovered, setHovered] = useState<RoomItemKey | null>(null);
+  const [characterHovered, setCharacterHovered] = useState(false);
   const [ready, setReady] = useState(false);
   const tooltip = useRef<HTMLDivElement>(null);
   const markReady = useMemo(() => () => setReady(true), []);
@@ -230,7 +264,9 @@ export function RoomViewer({
     <div
       className={cn(
         'relative size-full',
-        hovered && onSelect ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing',
+        (hovered && onSelect) || (characterHovered && onCharacterSelect && !characterTag?.locked)
+          ? 'cursor-pointer'
+          : 'cursor-grab active:cursor-grabbing',
       )}
       onPointerMove={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
@@ -272,6 +308,8 @@ export function RoomViewer({
               showcase={showcase}
               onHoverChange={setHovered}
               onSelect={onSelect ?? ignoreSelect}
+              onCharacterSelect={onCharacterSelect}
+              onCharacterHover={setCharacterHovered}
               onReady={markReady}
             />
           </Suspense>
@@ -327,14 +365,51 @@ export function RoomViewer({
           )}
         </div>
       ))}
+      {characterTag && onCharacterSelect && (
+        <div
+          ref={(element) => {
+            runtime.setCharacterLabel(element);
+            return () => runtime.setCharacterLabel(null);
+          }}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-0 opacity-0 transition-opacity duration-200"
+        >
+          {characterTag.done ? (
+            // The check shows for a moment, then falls and fades so nothing stays on the head.
+            <Image
+              src="/room/check.svg"
+              alt=""
+              width={48}
+              height={48}
+              onAnimationEnd={onCharacterTagGone}
+              className="animate-tag-drop motion-reduce:animate-tag-fade"
+            />
+          ) : (
+            <span
+              className={cn(
+                'rounded-full px-2.5 py-0.75 text-xs font-bold whitespace-nowrap shadow-[0_2px_8px_rgb(31_51_71/0.12)]',
+                characterTag.locked ? 'bg-white/80 text-[#8a99a2]' : 'bg-white/94 text-[#397ea9]',
+              )}
+            >
+              {characterTag.title}
+            </span>
+          )}
+        </div>
+      )}
       <div
         ref={tooltip}
         role="tooltip"
         className={cn(
-          'pointer-events-none absolute top-0 left-0 rounded-xl bg-[#1b2a31] px-3 py-2 text-white shadow-lg transition-opacity duration-150',
-          hovered ? 'opacity-100' : 'opacity-0',
+          'pointer-events-none absolute top-0 left-0 max-w-64 rounded-xl bg-[#1b2a31] px-3 py-2 text-white shadow-lg transition-opacity duration-150',
+          hovered || (characterHovered && characterHint) ? 'opacity-100' : 'opacity-0',
         )}
       >
+        {!hovered && characterHovered && characterHint && (
+          <>
+            <p className="text-[13px] font-bold">{characterHint.title}</p>
+            <p className="text-xs text-white/80">{characterHint.text}</p>
+          </>
+        )}
         {hovered && (
           <>
             <p className="text-[13px] font-bold">{ROOM_ITEMS[hovered].title}</p>

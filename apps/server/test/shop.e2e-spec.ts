@@ -28,6 +28,7 @@ const db = {
   shopPurchase: { findMany: jest.fn<Fn>(), create: jest.fn<Fn>() },
   dailyAppMetric: { findMany: jest.fn<Fn>() },
   coinSettlement: { findUnique: jest.fn<Fn>(), upsert: jest.fn<Fn>() },
+  retrospectiveReward: { findMany: jest.fn<Fn>() },
   friendship: { findFirst: jest.fn<Fn>() },
   coinGift: {
     aggregate: jest.fn<Fn>(),
@@ -78,6 +79,7 @@ describe('Shop', () => {
     db.dailyAppMetric.findMany.mockResolvedValue([]);
     db.coinSettlement.findUnique.mockResolvedValue(null);
     db.coinSettlement.upsert.mockResolvedValue({});
+    db.retrospectiveReward.findMany.mockResolvedValue([]);
     db.friendship.findFirst.mockResolvedValue({ requesterId: me, addresseeId: friend });
     db.coinGift.aggregate.mockResolvedValue({ _sum: { coins: null } });
     db.coinGift.findMany.mockResolvedValue([]);
@@ -159,14 +161,25 @@ describe('Shop', () => {
       { recordDate: new Date(today), steps: 12_000 },
     ]);
     db.coinGift.aggregate.mockResolvedValue({ _sum: { coins: 20 } });
+    db.retrospectiveReward.findMany.mockResolvedValue([
+      { recordDate: new Date('2026-12-02'), coins: 10 },
+      { recordDate: new Date(today), coins: 10 },
+    ]);
     const { body } = (await session(http().get('/api/shop/wallet')).expect(200)) as {
       body: Record<string, unknown>;
     };
-    // records (60+10)+(20+10)+(40+10) = 150, steps 0+15+30 = 45, gifts 20
+    // records (60+10)+(20+10)+(40+10) = 150, steps 0+15+30 = 45, gifts 20, look backs 20
     expect(body).toMatchObject({
-      earned: 215,
-      today: { records: 4, target: 2, coins: 50, steps: 12_000, stepCoins: 30 },
-      rule: { goalBonus: 10, gift: 10 },
+      earned: 235,
+      today: {
+        records: 4,
+        target: 2,
+        coins: 50,
+        steps: 12_000,
+        stepCoins: 30,
+        retrospective: true,
+      },
+      rule: { goalBonus: 10, gift: 10, retrospective: 10 },
     });
   });
 

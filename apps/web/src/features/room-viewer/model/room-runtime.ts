@@ -71,6 +71,8 @@ interface Wall {
 }
 
 const AVATAR_SCALE = 3.2;
+/** Space between the top of the character's head and its name tag (world units). */
+const TAG_GAP = 0.35;
 const AVATAR_POSITION = new Vector3(0.6, 0, 1.6);
 const TARGET = new Vector3(...ROOM_CAMERA.target);
 /** Walking speed in room units per second. */
@@ -164,6 +166,12 @@ export function createRoomRuntime() {
   const items = new Map<RoomItemKey, { object: Object3D; top: Vector3; seat: Vector3 }>();
   const labels: Partial<Record<RoomItemKey, HTMLElement | null>> = {};
   let character: AvatarInstance | null = null;
+  // The name tag above the character's head: it follows the head bone, plus how far the top of
+  // the head (or hair) sits above that bone.
+  let characterLabel: HTMLElement | null = null;
+  let headBone: Object3D | null = null;
+  let headTop = 0;
+  const head = new Vector3();
   let floor: FloorGrid | null = null;
   // Turning points still to walk through; empty while the character stands still.
   const route: Vector3[] = [];
@@ -226,6 +234,9 @@ export function createRoomRuntime() {
     },
     setLabel(key: RoomItemKey, element: HTMLElement | null) {
       labels[key] = element;
+    },
+    setCharacterLabel(element: HTMLElement | null) {
+      characterLabel = element;
     },
     setControls(next: OrbitTarget | null) {
       controls = next;
@@ -376,6 +387,7 @@ export function createRoomRuntime() {
 
     setCharacter(next: AvatarInstance | null) {
       character = next;
+      headBone = null;
       seated = null;
       if (renderer) renderer.shadowMap.needsUpdate = true;
       for (const material of layerMaterials.character) material.dispose();
@@ -397,6 +409,18 @@ export function createRoomRuntime() {
       next.object.traverse((object) => {
         object.castShadow = true;
       });
+      // Measured in the bind pose from the geometry itself: Box3 on a skinned mesh comes out
+      // several times too tall here.
+      next.object.updateWorldMatrix(true, true);
+      headBone = next.object.getObjectByName('head') ?? null;
+      const top = new Box3();
+      next.object.traverse((object) => {
+        const mesh = object as Mesh;
+        if (!mesh.isMesh || !mesh.visible) return;
+        mesh.geometry.computeBoundingBox();
+        top.union(mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld));
+      });
+      headTop = headBone ? top.max.y - headBone.getWorldPosition(head).y : 0;
     },
 
     frame(
@@ -504,6 +528,17 @@ export function createRoomRuntime() {
           (focused === null || focused === key);
         label.style.transform = `translate(${((screen.x + 1) / 2) * width}px, ${((1 - screen.y) / 2) * height}px) translate(-50%, -100%)`;
         label.style.opacity = visible ? '1' : '0';
+      }
+      if (characterLabel) {
+        const visible = Boolean(headBone) && !browsing && focused === null && !seated;
+        if (headBone) {
+          headBone.getWorldPosition(head);
+          // A little above the hair, so the tag does not sit on the head.
+          head.y += headTop + TAG_GAP;
+          screen.copy(head).project(camera);
+          characterLabel.style.transform = `translate(${((screen.x + 1) / 2) * width}px, ${((1 - screen.y) / 2) * height}px) translate(-50%, -100%)`;
+        }
+        characterLabel.style.opacity = visible ? '1' : '0';
       }
       if (walls.length) firstFrame = false;
       frameCount += 1;

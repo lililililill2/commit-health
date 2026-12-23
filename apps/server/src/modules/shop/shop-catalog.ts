@@ -36,6 +36,8 @@ export const STEP_TIERS = [
 ] as const;
 /** Coins the system gives a friend for each reminder; the sender loses nothing. */
 export const GIFT_COINS = 10;
+/** Coins for hearing the room character's look back to the end, once a day. */
+export const RETROSPECTIVE_COINS = 10;
 /** Reminders one person can send a day, one per friend. */
 export const GIFTS_PER_DAY = 3;
 
