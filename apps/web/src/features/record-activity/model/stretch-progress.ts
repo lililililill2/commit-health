@@ -3,27 +3,29 @@ export const DIRECTION_MS = 10_000;
 export const STABLE_MS = 200;
 export const MAX_FRAME_GAP_MS = 500;
 
-export type StretchDirection = 'left' | 'right';
-type PoseLabel = StretchDirection | 'neutral' | 'other';
+export type StretchPose = 'left' | 'right' | 'overhead' | 'forward';
+type PoseLabel = StretchPose | 'neutral' | 'other';
 
 export interface PoseObservation {
   label: PoseLabel;
-  confidence: Record<StretchDirection, number>;
+  confidence: Partial<Record<StretchPose, number>>;
 }
 
 export interface StretchProgress {
-  direction: StretchDirection;
+  direction: StretchPose;
   leftMs: number;
   rightMs: number;
+  overheadMs: number;
+  forwardMs: number;
   complete: boolean;
   confidence: number;
   signal: 'switch' | 'no-person' | 'adjust' | 'counting' | 'stabilizing' | 'paused';
 }
 
-export function createStretchProgress() {
-  let direction: StretchDirection = 'left';
-  let leftMs = 0;
-  let rightMs = 0;
+/** Times each pose in order; the next one starts only after the current one is held in full. */
+export function createStretchProgress(poses: readonly StretchPose[] = ['left', 'right']) {
+  let direction = poses[0];
+  const heldMs: Record<StretchPose, number> = { left: 0, right: 0, overhead: 0, forward: 0 };
   let previousAt: number | undefined;
   let stableSince: number | undefined;
 
@@ -36,7 +38,7 @@ export function createStretchProgress() {
     pause,
     sample(at: number, observation: PoseObservation | null): StretchProgress {
       const observedDirection = direction;
-      const complete = () => rightMs === DIRECTION_MS;
+      const complete = () => heldMs[poses[poses.length - 1]] === DIRECTION_MS;
       const confidence = observation?.confidence[direction] ?? 0;
       const matches = observation?.label === direction && confidence >= POSE_THRESHOLD;
       if (!matches || complete()) {
@@ -46,19 +48,20 @@ export function createStretchProgress() {
         if (gap <= 0 || gap > MAX_FRAME_GAP_MS || stableSince === undefined) {
           stableSince = at;
         } else if (previousAt !== undefined && previousAt - stableSince >= STABLE_MS) {
-          if (direction === 'left') leftMs = Math.min(DIRECTION_MS, leftMs + gap);
-          else rightMs = Math.min(DIRECTION_MS, rightMs + gap);
+          heldMs[direction] = Math.min(DIRECTION_MS, heldMs[direction] + gap);
         }
         previousAt = at;
-        if (direction === 'left' && leftMs === DIRECTION_MS) {
-          direction = 'right';
+        if (heldMs[direction] === DIRECTION_MS && !complete()) {
+          direction = poses[poses.indexOf(direction) + 1];
           pause();
         }
       }
       return {
         direction,
-        leftMs,
-        rightMs,
+        leftMs: heldMs.left,
+        rightMs: heldMs.right,
+        overheadMs: heldMs.overhead,
+        forwardMs: heldMs.forward,
         complete: complete(),
         confidence: observedDirection === direction ? confidence : 0,
         signal:

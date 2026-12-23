@@ -1,12 +1,15 @@
 'use client';
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import { cn } from '@/shared/lib';
 import { stretchExercises, type StretchExercise } from '../model/stretch-config';
-import { DIRECTION_MS } from '../model/stretch-progress';
+import { DIRECTION_MS, type StretchPose } from '../model/stretch-progress';
 import { useStretching } from '../model/use-stretching';
+import { ArmsForwardPictogram } from './arms-forward-pictogram';
+import { NeckPictogram } from './neck-pictogram';
 import { StretchPictogram } from './stretch-pictogram';
+import { UpperBodyPictogram } from './upper-body-pictogram';
 
 const panel = 'rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-5 sm:p-6';
 /** While the camera runs inside the side panel, the card steps aside so the video can fill it. */
@@ -15,12 +18,37 @@ const cameraPanel =
 const button =
   'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-[#d9e3e6] px-4 py-2 text-sm hover:bg-[#e8f0f2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:opacity-50';
 
-function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
+function PosePictogram({ kind, pose }: { kind: StretchExercise['kind']; pose: StretchPose }) {
+  const className = 'aspect-square w-full';
+  const side = pose === 'right' ? 'right' : 'left';
+  switch (kind) {
+    case 'upper-body-stretch':
+      return <UpperBodyPictogram pose={pose} className={className} />;
+    case 'neck-stretch':
+      return <NeckPictogram side={side} className={className} />;
+    case 'arms-forward-stretch':
+      return <ArmsForwardPictogram className={className} />;
+    default:
+      return <StretchPictogram side={side} className={className} />;
+  }
+}
+
+function StretchExercisePanel({
+  exercise,
+  stretching: { status, progress, message, start, retry, stop },
+}: {
+  exercise: StretchExercise;
+  stretching: ReturnType<typeof useStretching>;
+}) {
   const video = useRef<HTMLVideoElement>(null);
-  const { status, progress, message, start, retry, stop } = useStretching();
   const usingCamera = status === 'loading' || status === 'running';
-  const direction = progress?.direction ?? 'left';
-  const elapsed = (direction === 'left' ? progress?.leftMs : progress?.rightMs) ?? 0;
+  const { poses } = exercise;
+  const step = Math.max(
+    0,
+    poses.findIndex(({ id }) => id === progress?.direction),
+  );
+  const pose = poses[step];
+  const elapsed = progress?.[`${pose.id}Ms`] ?? 0;
   const confidence = Math.floor((progress?.confidence ?? 0) * 1_000) / 10;
   const guidance =
     progress?.signal === 'paused'
@@ -32,8 +60,8 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
           : progress?.signal === 'stabilizing'
             ? '자세를 확인하고 있어요.'
             : progress?.signal === 'switch'
-              ? '왼쪽 완료. 이제 오른쪽으로 바꿔 주세요.'
-              : exercise.guidance[direction];
+              ? `${poses[step - 1]?.name} 완료. ${pose.guidance}`
+              : pose.guidance;
 
   if (status === 'complete') {
     return (
@@ -44,7 +72,9 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
         <h2 id="stretch-complete-title" className="text-xl font-medium">
           스트레칭 완료
         </h2>
-        <p className="text-sm text-[#4a5f69]">{exercise.title} · 왼쪽 10초 · 오른쪽 10초</p>
+        <p className="text-sm text-[#4a5f69]">
+          {[exercise.title, ...poses.map(({ name }) => `${name} 10초`)].join(' · ')}
+        </p>
       </section>
     );
   }
@@ -103,12 +133,15 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
               )}
             >
               <p className="text-sm font-bold text-[#1f2d3a]">이렇게 따라 해요</p>
-              <div className="flex gap-3 sm:gap-6">
-                {(['left', 'right'] as const).map((side, index) => (
-                  <figure key={side} className="flex flex-col items-center gap-1">
-                    <StretchPictogram side={side} className="size-28 sm:size-40" />
-                    <figcaption className="text-sm text-[#4a5f69]">
-                      {index + 1}. {side === 'left' ? '왼팔' : '오른팔'} 10초
+              <div className="flex w-full justify-center gap-3 px-3 sm:gap-6">
+                {poses.map(({ id, name }, index) => (
+                  <figure
+                    key={id}
+                    className="flex max-w-28 min-w-0 flex-1 flex-col items-center gap-1 sm:max-w-40"
+                  >
+                    <PosePictogram kind={exercise.kind} pose={id} />
+                    <figcaption className="text-center text-sm break-keep text-[#4a5f69]">
+                      {index + 1}. {name} 10초
                     </figcaption>
                   </figure>
                 ))}
@@ -120,7 +153,7 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
                 aria-hidden="true"
                 className="absolute top-3 left-3 flex items-center gap-2 rounded-full bg-[#1f2d3a]/70 px-3.5 py-1.5 text-sm font-bold text-white backdrop-blur"
               >
-                {direction === 'left' ? '왼팔' : '오른팔'}
+                {pose.name}
                 <span className="tabular-nums">
                   {Math.ceil((DIRECTION_MS - elapsed) / 1_000)}초
                 </span>
@@ -131,7 +164,10 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
         {status === 'running' && (
           <div className="space-y-4">
             <p role="status" className="text-sm text-[#2f6c92]">
-              {direction === 'left' ? '왼쪽 진행 중' : '왼쪽 완료 · 오른쪽 진행 중'}
+              {[
+                ...poses.slice(0, step).map(({ name }) => `${name} 완료`),
+                `${pose.name} 진행 중`,
+              ].join(' · ')}
             </p>
             <div className="space-y-2">
               <p className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
@@ -144,7 +180,7 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
                 <span className="text-[#4a5f69] tabular-nums">인식 확률 {confidence}%</span>
               </p>
               <progress
-                aria-label={`${direction === 'left' ? '왼쪽' : '오른쪽'} 자세 진행도`}
+                aria-label={`${pose.name} 자세 진행도`}
                 value={elapsed}
                 max={DIRECTION_MS}
                 className="block h-3 w-full accent-[#397ea9]"
@@ -164,7 +200,7 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
       )}
       {status === 'saving' && (
         <p role="status" className="text-sm">
-          양쪽 자세 완료 · 기록 저장 중…
+          모든 자세 완료 · 기록 저장 중…
         </p>
       )}
       {message && (
@@ -200,7 +236,40 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
   );
 }
 
-/** Starts the single default stretch inside the room's side panel. */
+/** Picks a stretch and runs it inside the room's side panel. */
 export function StretchingPanel() {
-  return <StretchExercisePanel exercise={stretchExercises[0]} />;
+  const stretching = useStretching();
+  const [exercise, setExercise] = useState(stretchExercises[0]);
+  const busy = !['idle', 'error', 'complete'].includes(stretching.status);
+
+  return (
+    <div className="space-y-4">
+      <fieldset disabled={busy} className="disabled:opacity-60">
+        <legend className="mb-2.5 text-[13px] font-bold text-[#55656f]">스트레칭 고르기</legend>
+        <div className="grid grid-cols-2 gap-2.5">
+          {stretchExercises.map((option) => (
+            <label
+              key={option.kind}
+              className="flex cursor-pointer flex-col gap-1 rounded-2xl border border-[#d9e3e6] bg-white/80 p-3.5 transition-colors hover:bg-white has-checked:border-[#397ea9] has-checked:bg-[#e6f1f6] has-disabled:cursor-default has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[#397ea9]"
+            >
+              <input
+                type="radio"
+                name="stretch-exercise"
+                value={option.kind}
+                checked={exercise.kind === option.kind}
+                onChange={() => {
+                  stretching.reset();
+                  setExercise(option);
+                }}
+                className="sr-only"
+              />
+              <span className="text-[15px] font-bold">{option.title}</span>
+              <span className="text-[13px] leading-snug text-[#4a5f69]">{option.summary}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <StretchExercisePanel exercise={exercise} stretching={stretching} />
+    </div>
+  );
 }

@@ -1,7 +1,25 @@
 import { isAxiosError } from 'axios';
 import { csrfHeaders } from '@/entities/session';
-import type { ActivitySession } from '@/entities/activity';
+import type { ActivityKind, ActivitySession } from '@/entities/activity';
+import type { StretchProgress } from './stretch-progress';
 import { apiBaseUrl, apiClient } from '@/shared/api';
+
+/** Where each stretch is completed and the held poses its endpoint asks for. */
+function stretchCompletion(
+  kind: ActivityKind,
+  { leftMs, rightMs, overheadMs, forwardMs }: StretchProgress,
+) {
+  switch (kind) {
+    case 'upper-body-stretch':
+      return { path: 'upper-body-stretch-complete', evidence: { leftMs, rightMs, overheadMs } };
+    case 'neck-stretch':
+      return { path: 'neck-stretch-complete', evidence: { leftMs, rightMs } };
+    case 'arms-forward-stretch':
+      return { path: 'arms-forward-stretch-complete', evidence: { forwardMs } };
+    default:
+      return { path: 'stretching-complete', evidence: { leftMs, rightMs } };
+  }
+}
 
 export function activityError(error: unknown) {
   if (isAxiosError(error) && [400, 409].includes(error.response?.status ?? 0)) {
@@ -21,8 +39,9 @@ export function activityTimerApi(userId: string | undefined, kind: ActivitySessi
     async heartbeat(id: string) {
       await apiClient.post(`activity/sessions/${id}/heartbeat`, {}, { headers });
     },
-    async complete(id: string, stretch: { leftMs: number; rightMs: number }) {
-      await apiClient.post(`activity/sessions/${id}/stretching-complete`, stretch, { headers });
+    async complete(id: string, progress: StretchProgress) {
+      const { path, evidence } = stretchCompletion(kind, progress);
+      await apiClient.post(`activity/sessions/${id}/${path}`, evidence, { headers });
     },
     async completeMeditation(id: string, playedSeconds: number) {
       await apiClient.post(

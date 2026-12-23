@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { RECORDED_ACTIVITY_FILTER, isStretching } from '../../common/activity-kinds.js';
 import { koreanDay } from '../../common/korean-day.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -267,7 +268,7 @@ export class FriendsService {
         where: {
           ...where,
           status: 'COMPLETED',
-          kind: { in: ['MEDITATION', 'SHOULDER_CROSS_BODY'] },
+          kind: RECORDED_ACTIVITY_FILTER,
         },
         select: { userId: true, kind: true },
       }),
@@ -293,7 +294,7 @@ export class FriendsService {
       'meal',
     );
     mark(
-      sessions.filter(({ kind }) => kind === 'SHOULDER_CROSS_BODY'),
+      sessions.filter(({ kind }) => isStretching(kind)),
       'stretch',
     );
     mark(
