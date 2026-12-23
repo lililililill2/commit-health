@@ -96,7 +96,7 @@ export function LineChart({
           return (
             <li
               key={point.date}
-              className="group absolute -translate-x-1/2 translate-y-1/2"
+              className="group absolute -translate-x-1/2 translate-y-1/2 hover:z-20"
               style={{ left: `${point.x}%`, bottom: `${point.value}%` }}
             >
               <span
