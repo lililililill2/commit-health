@@ -6,8 +6,12 @@ import { cn } from '@/shared/lib';
 import { stretchExercises, type StretchExercise } from '../model/stretch-config';
 import { DIRECTION_MS } from '../model/stretch-progress';
 import { useStretching } from '../model/use-stretching';
+import { StretchPictogram } from './stretch-pictogram';
 
 const panel = 'rounded-xl border border-[#d9e3e6] bg-[#f2f6f5] p-5 sm:p-6';
+/** While the camera runs inside the side panel, the card steps aside so the video can fill it. */
+const cameraPanel =
+  'wide-camera:rounded-xl wide-camera:border wide-camera:border-[#d9e3e6] wide-camera:bg-[#f2f6f5] wide-camera:p-6';
 const button =
   'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-[#d9e3e6] px-4 py-2 text-sm hover:bg-[#e8f0f2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:opacity-50';
 
@@ -46,27 +50,84 @@ function StretchExercisePanel({ exercise }: { exercise: StretchExercise }) {
   }
 
   return (
-    <section className={cn(panel, 'space-y-4')} aria-labelledby="stretch-exercise-title">
+    <section
+      className={cn(usingCamera ? cameraPanel : panel, 'space-y-4')}
+      aria-labelledby="stretch-exercise-title"
+    >
       <h2 id="stretch-exercise-title" className="text-lg font-medium">
         {exercise.title}
       </h2>
-      <p className="text-sm leading-6 text-[#4a5f69]">{exercise.description}</p>
-      <div
+      <p
         className={cn(
-          'gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]',
-          usingCamera ? 'grid' : 'hidden',
+          'text-sm leading-6 text-[#4a5f69]',
+          usingCamera && 'hidden wide-camera:block',
         )}
       >
-        <video
-          ref={video}
-          muted
-          playsInline
-          aria-label="카메라 미리보기"
-          className={cn(
-            'aspect-square w-full rounded-lg bg-black object-cover',
-            exercise.flipInput && '-scale-x-100',
-          )}
-        />
+        {exercise.description}
+      </p>
+      <div className={cn('gap-5', usingCamera ? 'grid' : 'hidden')}>
+        {/* The preview fills the side panel almost to its edges. On wide screens it leaves the narrow side panel for the free space to its
+            left, in a window styled like the panel: the panel is the nearest positioned box, so
+            the window slides in with it and is not clipped by the panel's scrolling body. */}
+        <div className="-mx-3 sm:-mx-6 wide-camera:mx-0 wide-camera:absolute wide-camera:top-1/2 wide-camera:right-[calc(100%+1.5rem)] wide-camera:w-[min(calc(100vw-520px-6rem),calc(100vh-10rem),860px)] wide-camera:-translate-y-1/2 wide-camera:space-y-3 wide-camera:rounded-[28px] wide-camera:border wide-camera:border-white/80 wide-camera:bg-gradient-to-b wide-camera:from-white/85 wide-camera:to-white/95 wide-camera:p-4 wide-camera:shadow-[0_12px_48px_rgb(57_126_169/0.2),inset_0_1px_0_rgb(255_255_255/0.95)]">
+          <div className="hidden items-center justify-between gap-3 px-1 wide-camera:flex">
+            <p className="flex items-center gap-2 text-sm font-bold text-[#1f2d3a]">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'size-2 rounded-full',
+                  status === 'running' ? 'animate-pulse bg-[#d9534f]' : 'bg-[#9fb3bd]',
+                )}
+              />
+              카메라
+            </p>
+            <p className="text-xs text-[#55656f]">영상은 기기에서만 분석해요</p>
+          </div>
+          <div className="relative">
+            <video
+              ref={video}
+              muted
+              playsInline
+              aria-label="카메라 미리보기"
+              className={cn(
+                'aspect-square w-full rounded-2xl bg-black object-cover',
+                exercise.flipInput && '-scale-x-100',
+              )}
+            />
+            {/* The moves to copy, shown while the pose model loads and faded out once it runs. */}
+            <div
+              aria-hidden={status !== 'loading'}
+              className={cn(
+                'pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-2xl bg-[#f2f6f5]/92 transition-opacity duration-700 ease-out motion-reduce:transition-none starting:opacity-0',
+                status === 'loading' ? 'opacity-100' : 'opacity-0',
+              )}
+            >
+              <p className="text-sm font-bold text-[#1f2d3a]">이렇게 따라 해요</p>
+              <div className="flex gap-3 sm:gap-6">
+                {(['left', 'right'] as const).map((side, index) => (
+                  <figure key={side} className="flex flex-col items-center gap-1">
+                    <StretchPictogram side={side} className="size-28 sm:size-40" />
+                    <figcaption className="text-sm text-[#4a5f69]">
+                      {index + 1}. {side === 'left' ? '왼팔' : '오른팔'} 10초
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+              <p className="text-xs text-[#55656f]">자세 인식 모델을 준비하는 중…</p>
+            </div>
+            {status === 'running' && (
+              <p
+                aria-hidden="true"
+                className="absolute top-3 left-3 flex items-center gap-2 rounded-full bg-[#1f2d3a]/70 px-3.5 py-1.5 text-sm font-bold text-white backdrop-blur"
+              >
+                {direction === 'left' ? '왼팔' : '오른팔'}
+                <span className="tabular-nums">
+                  {Math.ceil((DIRECTION_MS - elapsed) / 1_000)}초
+                </span>
+              </p>
+            )}
+          </div>
+        </div>
         {status === 'running' && (
           <div className="space-y-4">
             <p role="status" className="text-sm text-[#2f6c92]">

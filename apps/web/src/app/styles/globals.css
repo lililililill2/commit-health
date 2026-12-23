@@ -4,6 +4,9 @@
 @custom-variant mobile (@media (max-width: 700px));
 @custom-variant short-screen (@media (max-height: 520px));
 
+/* Room beside the side panel for a stretching camera bigger than the panel itself could hold. */
+@custom-variant wide-camera (@media (width >= 80rem) and (height >= 40rem));
+
 @theme {
   --font-sans: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
   /* One pattern tile is 100vw wide and 62.5vw tall (1440×900). */
