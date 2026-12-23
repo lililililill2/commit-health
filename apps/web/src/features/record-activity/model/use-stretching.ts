@@ -28,7 +28,7 @@ function errorMessage(error: unknown, stage: 'loading' | 'api' | 'tracking') {
       const messages: unknown = error.response.data?.message;
       if (
         Array.isArray(messages) &&
-        messages.includes('kind must be one of the following values: focus, meditation')
+        messages.some((text) => String(text).startsWith('kind must be one of'))
       )
         return '연결된 서버에 스트레칭 기능이 반영되지 않았어요. 최신 백엔드를 실행해 주세요.';
     }
@@ -80,8 +80,7 @@ export function useStretching() {
     setStatus('saving');
     setMessage('');
     try {
-      const { leftMs, rightMs } = record.progress;
-      await record.api.complete(record.id, { leftMs, rightMs });
+      await record.api.complete(record.id, record.progress);
       pending.current = null;
       invalidate();
       if (!run.signal.aborted) setStatus('complete');
@@ -183,5 +182,13 @@ export function useStretching() {
     }
   }
 
-  return { status, progress, message, start, retry, stop: () => active.current?.abort() };
+  /** Clears a finished or failed run, for picking another exercise. */
+  function reset() {
+    if (active.current || pending.current) return;
+    setStatus('idle');
+    setMessage('');
+    setProgress(undefined);
+  }
+
+  return { status, progress, message, start, retry, reset, stop: () => active.current?.abort() };
 }

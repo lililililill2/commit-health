@@ -5,11 +5,14 @@ import {
   type Material,
   type Mesh,
   type Object3D,
+  type MeshStandardMaterial,
   type PerspectiveCamera,
+  type Scene,
   type WebGLRenderer,
 } from 'three';
 
 import type { AvatarInstance } from '@/entities/profile';
+import type { RoomSlot } from '@/entities/room-design';
 
 import {
   ROOM_CAMERA,
@@ -22,6 +25,8 @@ import {
 } from './room-config';
 import { blockArea, createFloorGrid, planWalk, type FloorGrid } from './floor-grid';
 import { mergeMeshes } from './merge-meshes';
+import { triangleBoxes, type RoomPieces } from './room-pieces';
+import { worldOf, type RoomWorld } from './room-world';
 
 /** Parts of the room the shop can keep clear or fade while previewing goods. */
 export type RoomLayer = 'character' | 'furniture' | 'walls';
@@ -64,6 +69,8 @@ function isFurniture(object: Object3D) {
 
 interface Wall {
   object: Object3D;
+  /** Side of the wall that faces the room: 1 or -1 along its own z axis. */
+  inner: number;
   normal: { x: number; z: number };
   opacity: number;
   /** Opacity last written to the materials, so unchanged walls are skipped. */
@@ -71,6 +78,8 @@ interface Wall {
 }
 
 const AVATAR_SCALE = 3.2;
+/** Space between the top of the character's head and its name tag (world units). */
+const TAG_GAP = 0.35;
 const AVATAR_POSITION = new Vector3(0.6, 0, 1.6);
 const TARGET = new Vector3(...ROOM_CAMERA.target);
 /** Walking speed in room units per second. */
@@ -84,15 +93,40 @@ const HEAD_HEIGHT = 1.6;
 /** Hip height of the character model once its `sit` clip has lowered it (model units). */
 const SEATED_HIP = 0.026;
 
-/** Marks where furniture stands, from the meshes before they are merged together. */
-function mapFloor(room: Object3D): FloorGrid | null {
+/** Record objects whose furniture a shop design can replace. */
+const RECORD_OF: Partial<Record<RoomSlot, RoomItemKey>> = {
+  bed: 'sleep',
+  coffee: 'caffeine',
+  table: 'meal',
+};
+/** Where the inner face of a wall lies from its middle, just past its surface. */
+const WALL_FACE = 0.131;
+
+/** Where the shop's panel pushes the middle of the view to, in pixels left and up. */
+export type ViewShift = (width: number, height: number) => readonly [number, number];
+
+/** Something standing in the room, and the part of the room it belongs to. */
+interface Obstacle {
+  box: Box3;
+  slot?: string;
+}
+
+/** Everything in the room, from the meshes before they are merged together. */
+function obstaclesOf(room: Object3D): Obstacle[] {
   room.updateMatrixWorld(true);
-  const boxes: Box3[] = [];
+  const found: Obstacle[] = [];
   room.traverse((object) => {
-    if ((object as Mesh).isMesh) boxes.push(new Box3().setFromObject(object));
+    if ((object as Mesh).isMesh)
+      found.push({
+        box: new Box3().setFromObject(object),
+        slot: object.userData.slot as string | undefined,
+      });
   });
-  if (!boxes.length) return null;
-  const bounds = boxes.reduce((all, box) => all.union(box), new Box3());
+  return found;
+}
+
+/** Marks where furniture stands. */
+function mapFloor(bounds: Box3, boxes: Iterable<Box3>): FloorGrid {
   // The character stands on the floor surface; the slab under it is thicker than a rug.
   const floorY = AVATAR_POSITION.y;
   const roomArea = (bounds.max.x - bounds.min.x) * (bounds.max.z - bounds.min.z);
@@ -113,6 +147,20 @@ function mapFloor(room: Object3D): FloorGrid | null {
   }
   return grid;
 }
+
+/** Box around the parts of an object that show (furniture a design replaced is hidden). */
+function shownBox(object: Object3D) {
+  const box = new Box3();
+  object.updateWorldMatrix(true, true);
+  object.traverse((child) => {
+    const mesh = child as Mesh;
+    if (!mesh.isMesh || !mesh.visible) return;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    box.union(mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld));
+  });
+  return box;
+}
+
 /** Camera zoom while a record object is focused. */
 const FOCUS_ZOOM = 1.75;
 /**
@@ -164,7 +212,24 @@ export function createRoomRuntime() {
   const items = new Map<RoomItemKey, { object: Object3D; top: Vector3; seat: Vector3 }>();
   const labels: Partial<Record<RoomItemKey, HTMLElement | null>> = {};
   let character: AvatarInstance | null = null;
+  // The name tag above the character's head: it follows the head bone, plus how far the top of
+  // the head (or hair) sits above that bone.
+  let characterLabel: HTMLElement | null = null;
+  let headBone: Object3D | null = null;
+  let headTop = 0;
+  const head = new Vector3();
   let floor: FloorGrid | null = null;
+  // Shop designs: the room's own meshes by slot, what is in their place, and the obstacles the
+  // way around the furniture is worked out from.
+  const ownParts = new Map<string, Mesh[]>();
+  const worn = new Map<RoomSlot, { piece: Object3D; takeOff: () => void }>();
+  let obstacles: Obstacle[] = [];
+  const bounds = new Box3();
+  let world: RoomWorld | null = null;
+  let distance = 0;
+  // The view moves aside while the shop's panel covers part of it.
+  let shiftGoal: ViewShift | null = null;
+  const shift = { x: 0, y: 0, size: '' };
   // Turning points still to walk through; empty while the character stands still.
   const route: Vector3[] = [];
   let faceTo: Vector3 | null = null;
@@ -209,6 +274,74 @@ export function createRoomRuntime() {
   const offset = new Vector3();
   const aim = new Vector3();
 
+  /** Where each record object's label floats and where the character sits on it. */
+  function measureItems() {
+    for (const item of items.values()) {
+      const box = shownBox(item.object);
+      item.top.set((box.min.x + box.max.x) / 2, box.max.y + 0.35, (box.min.z + box.max.z) / 2);
+      // The object's origin is the middle of its main piece (a candle can widen the box).
+      item.object.getWorldPosition(item.seat).setY(box.max.y - SEATED_HIP * AVATAR_SCALE);
+    }
+  }
+
+  function remapFloor() {
+    if (!obstacles.length) return;
+    const boxes = obstacles
+      .filter(({ slot }) => !slot || !worn.has(slot as RoomSlot))
+      .map(({ box }) => box);
+    for (const [slot, { piece }] of worn)
+      if (slot !== 'world' && slot !== 'wall' && slot !== 'floor')
+        boxes.push(...triangleBoxes(piece));
+    floor = mapFloor(bounds, boxes);
+  }
+
+  /** Covers the inside of every wall and paints its edges; returns how to undo it. */
+  function coverWalls(piece: Object3D) {
+    const paint = (piece.userData.paint ?? {}) as Record<string, string>;
+    const undo = walls.map((wall) => {
+      const cover = piece.clone(true);
+      cover.position.z = wall.inner * WALL_FACE;
+      if (wall.inner < 0) cover.rotation.y = Math.PI;
+      const materials: Material[] = [];
+      cover.traverse((object) => {
+        const mesh = object as Mesh;
+        if (!mesh.isMesh) return;
+        // Each wall fades on its own.
+        mesh.material = (mesh.material as Material).clone();
+        materials.push(mesh.material);
+      });
+      const painted: { material: MeshStandardMaterial; own: number }[] = [];
+      wall.object.traverse((object) => {
+        const material = (object as Mesh).material as MeshStandardMaterial | undefined;
+        const color = material && paint[material.userData.part as string];
+        if (!color) return;
+        painted.push({ material, own: material.color.getHex() });
+        material.color.set(color);
+      });
+      wall.object.add(cover);
+      wall.applied = -1;
+      return () => {
+        cover.removeFromParent();
+        for (const material of materials) material.dispose();
+        for (const { material, own } of painted) material.color.setHex(own);
+      };
+    });
+    return () => undo.forEach((each) => each());
+  }
+
+  /** Stands a design's furniture in the room; with its record object, so it can be pressed. */
+  function placePiece(slot: RoomSlot, piece: Object3D, room: Object3D) {
+    const key = RECORD_OF[slot];
+    room.add(piece);
+    if (key) items.get(key)?.object.attach(piece);
+    return () => {
+      piece.removeFromParent();
+      piece.position.set(0, 0, 0);
+      piece.quaternion.identity();
+      piece.scale.set(1, 1, 1);
+    };
+  }
+
   return {
     get hovered() {
       return hovered;
@@ -226,6 +359,9 @@ export function createRoomRuntime() {
     },
     setLabel(key: RoomItemKey, element: HTMLElement | null) {
       labels[key] = element;
+    },
+    setCharacterLabel(element: HTMLElement | null) {
+      characterLabel = element;
     },
     setControls(next: OrbitTarget | null) {
       controls = next;
@@ -284,13 +420,26 @@ export function createRoomRuntime() {
       walls.length = 0;
       items.clear();
       detachRecordsFromWalls(scene);
-      floor = mapFloor(scene);
-      if (!scene.userData.merged)
+      if (!scene.userData.merged) {
+        // The exporter marks whole pieces of furniture with the slot a design replaces.
         scene.traverse((object) => {
+          object.userData.slot ??= object.parent?.userData.slot;
           if ((object as Mesh).isMesh)
             object.userData.layer = isFurniture(object) ? 'furniture' : 'floor';
         });
+        // Kept with the room: once merged, one mesh can hold several pieces.
+        scene.userData.obstacles = obstaclesOf(scene);
+      }
+      obstacles = scene.userData.obstacles as Obstacle[];
+      bounds.makeEmpty();
+      for (const { box } of obstacles) bounds.union(box);
       mergeMeshes(scene);
+      ownParts.clear();
+      scene.traverse((object) => {
+        const slot = object.userData.slot as string | undefined;
+        if (slot && (object as Mesh).isMesh)
+          ownParts.set(slot, [...(ownParts.get(slot) ?? []), object as Mesh]);
+      });
       layerMaterials.furniture = [];
       layerMaterials.floor = [];
       const copies = new Map<string, Material>();
@@ -334,21 +483,72 @@ export function createRoomRuntime() {
               wallMesh.userData.ownMaterial = true;
             }
           });
-          if (n) walls.push({ object, normal: { x: n.x, z: n.z }, opacity: 1, applied: -1 });
+          if (n)
+            walls.push({
+              object,
+              inner: object.userData.inner === -1 ? -1 : 1,
+              normal: { x: n.x, z: n.z },
+              opacity: 1,
+              applied: -1,
+            });
         }
-        if (object.name.startsWith('record_') && isRoomItemKey(object.userData.key)) {
-          const box = new Box3().setFromObject(object);
-          const center = { x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2 };
-          items.set(object.userData.key, {
-            object,
-            top: new Vector3(center.x, box.max.y + 0.35, center.z),
-            // The object's origin is the middle of its main piece (a candle can widen the box).
-            seat: object
-              .getWorldPosition(new Vector3())
-              .setY(box.max.y - SEATED_HIP * AVATAR_SCALE),
-          });
-        }
+        if (object.name.startsWith('record_') && isRoomItemKey(object.userData.key))
+          items.set(object.userData.key, { object, top: new Vector3(), seat: new Vector3() });
       });
+      measureItems();
+      remapFloor();
+    },
+
+    /** Compiles the shaders of new designs in the background, so `dress` does not freeze. */
+    async warm(scene: Scene, camera: Camera, pieces: RoomPieces, reducedMotion: boolean) {
+      const gl = renderer;
+      if (!gl) return;
+      await Promise.all(
+        Object.entries(pieces)
+          .filter(([slot, piece]) => worn.get(slot as RoomSlot)?.piece !== piece)
+          .map(([slot, piece]) =>
+            gl.compileAsync(
+              slot === 'world' ? worldOf(piece, reducedMotion).object : piece,
+              camera,
+              scene,
+            ),
+          ),
+      );
+    },
+
+    /** Puts these designs on the room, and the room's own look back on every other part. */
+    dress(room: Object3D, scene: Scene, pieces: RoomPieces, reducedMotion: boolean) {
+      for (const [slot, { piece, takeOff }] of worn) {
+        if (pieces[slot] === piece) continue;
+        takeOff();
+        worn.delete(slot);
+      }
+      for (const [name, piece] of Object.entries(pieces)) {
+        const slot = name as RoomSlot;
+        if (worn.has(slot)) continue;
+        let takeOff: () => void;
+        if (slot === 'world') {
+          const built = worldOf(piece, reducedMotion);
+          built.enter(scene);
+          built.setDistance(distance);
+          world = built;
+          takeOff = () => {
+            built.leave();
+            world = null;
+          };
+        } else takeOff = slot === 'wall' ? coverWalls(piece) : placePiece(slot, piece, room);
+        worn.set(slot, { piece, takeOff });
+      }
+      for (const [slot, meshes] of ownParts)
+        for (const mesh of meshes) mesh.visible = !worn.has(slot as RoomSlot);
+      measureItems();
+      remapFloor();
+      if (renderer) renderer.shadowMap.needsUpdate = true;
+    },
+
+    /** Moves the middle of the view aside, out from under a panel (null moves it back). */
+    shiftView(goal: ViewShift | null) {
+      shiftGoal = goal;
     },
 
     /** Takes over shadow-map updates so the static room is not redrawn into it every frame. */
@@ -370,12 +570,14 @@ export function createRoomRuntime() {
       if (direction.lengthSq() < 1e-6) direction.set(...ROOM_CAMERA.direction);
       camera.position
         .copy(TARGET)
-        .addScaledVector(direction.normalize(), roomCameraDistance(width / height));
+        .addScaledVector(direction.normalize(), (distance = roomCameraDistance(width / height)));
       camera.lookAt(TARGET);
+      world?.setDistance(distance);
     },
 
     setCharacter(next: AvatarInstance | null) {
       character = next;
+      headBone = null;
       seated = null;
       if (renderer) renderer.shadowMap.needsUpdate = true;
       for (const material of layerMaterials.character) material.dispose();
@@ -397,6 +599,18 @@ export function createRoomRuntime() {
       next.object.traverse((object) => {
         object.castShadow = true;
       });
+      // Measured in the bind pose from the geometry itself: Box3 on a skinned mesh comes out
+      // several times too tall here.
+      next.object.updateWorldMatrix(true, true);
+      headBone = next.object.getObjectByName('head') ?? null;
+      const top = new Box3();
+      next.object.traverse((object) => {
+        const mesh = object as Mesh;
+        if (!mesh.isMesh || !mesh.visible) return;
+        mesh.geometry.computeBoundingBox();
+        top.union(mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld));
+      });
+      headTop = headBone ? top.max.y - headBone.getWorldPosition(head).y : 0;
     },
 
     frame(
@@ -436,6 +650,16 @@ export function createRoomRuntime() {
           for (const material of layerMaterials.floor) fadeMaterial(material, next);
         else for (const material of layerMaterials[layer]) fadeMaterial(material, next);
       }
+
+      const [goalX, goalY] = shiftGoal?.(width, height) ?? [0, 0];
+      const size = `${width}x${height}`;
+      if (shift.x !== goalX || shift.y !== goalY || (shift.size !== size && shift.size)) {
+        shift.x = Math.abs(goalX - shift.x) < 0.5 ? goalX : shift.x + (goalX - shift.x) * ease;
+        shift.y = Math.abs(goalY - shift.y) < 0.5 ? goalY : shift.y + (goalY - shift.y) * ease;
+        shift.size = size;
+        (camera as PerspectiveCamera).setViewOffset(width, height, shift.x, shift.y, width, height);
+      }
+      world?.frame(Math.min(delta, 0.05));
 
       if (showcaseMoving && controls) {
         // Glide to the character's front (or back to the room) around the orbit target.
@@ -504,6 +728,17 @@ export function createRoomRuntime() {
           (focused === null || focused === key);
         label.style.transform = `translate(${((screen.x + 1) / 2) * width}px, ${((1 - screen.y) / 2) * height}px) translate(-50%, -100%)`;
         label.style.opacity = visible ? '1' : '0';
+      }
+      if (characterLabel) {
+        const visible = Boolean(headBone) && !browsing && focused === null && !seated;
+        if (headBone) {
+          headBone.getWorldPosition(head);
+          // A little above the hair, so the tag does not sit on the head.
+          head.y += headTop + TAG_GAP;
+          screen.copy(head).project(camera);
+          characterLabel.style.transform = `translate(${((screen.x + 1) / 2) * width}px, ${((1 - screen.y) / 2) * height}px) translate(-50%, -100%)`;
+        }
+        characterLabel.style.opacity = visible ? '1' : '0';
       }
       if (walls.length) firstFrame = false;
       frameCount += 1;

@@ -51,6 +51,19 @@ export const DAILY_RECORDS = [
 ] as const;
 export type DailyRecord = (typeof DAILY_RECORDS)[number];
 
+/**
+ * Calories of one saved meal, or null when none of its food has a known value. A school lunch
+ * repeats the whole meal's calories on every dish, so they are counted once.
+ */
+export function mealKcal(items: unknown): number | null {
+  if (!Array.isArray(items)) return null;
+  const foods = items as { energyKcal?: number | null; schoolMealKcal?: number | null }[];
+  const known = foods.flatMap(({ energyKcal }) => (energyKcal == null ? [] : [energyKcal]));
+  const school = foods.find(({ schoolMealKcal }) => schoolMealKcal != null)?.schoolMealKcal;
+  if (school != null) known.push(school);
+  return known.length ? known.reduce((sum, kcal) => sum + kcal, 0) : null;
+}
+
 /** Days in a row with at least one record, ending today (or yesterday while today is empty). */
 export function recordStreak(recorded: ReadonlySet<string>, today: string) {
   let day = recorded.has(today) ? today : addDays(today, -1);

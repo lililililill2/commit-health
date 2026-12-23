@@ -17,6 +17,7 @@ const owner = 'owner';
 const sessionPath = `/api/activity/sessions/${id}`;
 const path = `${sessionPath}/stretching-complete`;
 const meditationPath = `${sessionPath}/meditation-complete`;
+const upperBodyPath = `${sessionPath}/upper-body-stretch-complete`;
 const good = { leftMs: 10_000, rightMs: 10_000 };
 const csrfToken = 'c'.repeat(43);
 const start = Date.parse('2026-11-23T11:00:00.000Z');
@@ -24,10 +25,15 @@ let now: Date;
 let lastSeenAt: Date;
 let completed: boolean;
 let durationSeconds: number;
-let kind: 'SHOULDER_CROSS_BODY' | 'MEDITATION';
+let kind:
+  | 'SHOULDER_CROSS_BODY'
+  | 'UPPER_BODY_STRETCH'
+  | 'NECK_STRETCH'
+  | 'ARMS_FORWARD_STRETCH'
+  | 'MEDITATION';
 
 const sessions = {
-  create: jest.fn(({ data }: { data: { kind: 'SHOULDER_CROSS_BODY'; startedAt: Date } }) => ({
+  create: jest.fn(({ data }: { data: { kind: typeof kind; startedAt: Date } }) => ({
     ...data,
     id,
     status: 'RUNNING',
@@ -179,6 +185,106 @@ describe('Guided activity completion', () => {
         data: expect.objectContaining({ status: 'COMPLETED', durationSeconds: 20 }),
       }),
     );
+  });
+
+  describe('Upper body stretch', () => {
+    const evidence = { ...good, overheadMs: 10_000 };
+
+    beforeEach(() => {
+      kind = 'UPPER_BODY_STRETCH';
+      now = new Date(start + 32_000);
+      lastSeenAt = new Date(start + 28_000);
+    });
+
+    it('starts a session of its own kind', async () => {
+      const response = await write(client().post('/api/activity/sessions'))
+        .send({ kind: 'upper-body-stretch' })
+        .expect(201);
+      const body: unknown = response.body;
+      expect(body).toMatchObject({ kind: 'upper-body-stretch', status: 'running' });
+    });
+
+    it('requires all three poses, 30 seconds, and its own endpoint', async () => {
+      await write(client().post(upperBodyPath)).send(good).expect(400);
+      await write(client().post(upperBodyPath))
+        .send({ ...evidence, overheadMs: 9_999 })
+        .expect(400);
+      await write(client().post(path)).send(good).expect(400);
+      now = new Date(start + 29_999);
+      await write(client().post(upperBodyPath)).send(evidence).expect(400);
+      kind = 'SHOULDER_CROSS_BODY';
+      await write(client().post(upperBodyPath)).send(evidence).expect(400);
+      expect(completed).toBe(false);
+    });
+
+    it('stores 30 seconds as a stretching record', async () => {
+      await write(client().post(upperBodyPath), 'b').send(evidence).expect(404);
+      const response = await write(client().post(upperBodyPath)).send(evidence).expect(201);
+      const body: unknown = response.body;
+      expect(body).toMatchObject({
+        stretching: { count: 1, seconds: 30 },
+        meditation: { count: 0, seconds: 0 },
+      });
+    });
+  });
+
+  describe.each([
+    {
+      name: 'neck-stretch',
+      stored: 'NECK_STRETCH' as const,
+      evidence: good,
+      short: { ...good, rightMs: 9_999 },
+      seconds: 20,
+    },
+    {
+      name: 'arms-forward-stretch',
+      stored: 'ARMS_FORWARD_STRETCH' as const,
+      evidence: { forwardMs: 10_000 },
+      short: { forwardMs: 9_999 },
+      seconds: 10,
+    },
+  ])('$name', ({ name, stored, evidence, short, seconds }) => {
+    const completePath = `${sessionPath}/${name}-complete`;
+
+    beforeEach(() => {
+      kind = stored;
+      now = new Date(start + (seconds + 2) * 1_000);
+      lastSeenAt = new Date(start + (seconds - 2) * 1_000);
+    });
+
+    it('starts a session of its own kind', async () => {
+      const response = await write(client().post('/api/activity/sessions'))
+        .send({ kind: name })
+        .expect(201);
+      const body: unknown = response.body;
+      expect(body).toMatchObject({ kind: name, status: 'running' });
+      expect(sessions.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ kind: stored }) }),
+      );
+    });
+
+    it('requires auth, CSRF, every pose, enough time, and its own endpoint', async () => {
+      await client().post(completePath).send(evidence).expect(401);
+      await authenticate(client().post(completePath)).send(evidence).expect(403);
+      await write(client().post(completePath)).send({}).expect(400);
+      await write(client().post(completePath)).send(short).expect(400);
+      await write(client().post(path)).send(good).expect(400);
+      now = new Date(start + seconds * 1_000 - 1);
+      await write(client().post(completePath)).send(evidence).expect(400);
+      kind = 'SHOULDER_CROSS_BODY';
+      await write(client().post(completePath)).send(evidence).expect(400);
+      expect(completed).toBe(false);
+    });
+
+    it('stores its length as a stretching record for the owner', async () => {
+      await write(client().post(completePath), 'b').send(evidence).expect(404);
+      const response = await write(client().post(completePath)).send(evidence).expect(201);
+      const body: unknown = response.body;
+      expect(body).toMatchObject({
+        stretching: { count: 1, seconds },
+        meditation: { count: 0, seconds: 0 },
+      });
+    });
   });
 
   describe('Meditation', () => {

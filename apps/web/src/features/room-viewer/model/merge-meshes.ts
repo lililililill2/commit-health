@@ -18,8 +18,16 @@ const ownerOf = (object: Object3D, room: Object3D) => {
   return room;
 };
 
+/** What the room marks on a mesh: how it fades, and which shop design can replace it. */
+interface MeshTags {
+  layer?: string;
+  slot?: string;
+}
+
 const materialKey = (material: MeshStandardMaterial, geometry: BufferGeometry) =>
   [
+    // Wall parts a shop design repaints stay apart even while they share a colour.
+    material.userData?.part,
     material.color?.getHexString(),
     material.emissive?.getHexString(),
     material.emissiveIntensity,
@@ -43,20 +51,25 @@ export function mergeMeshes(room: Object3D) {
   room.updateMatrixWorld(true);
   const groups = new Map<
     string,
-    { owner: Object3D; layer: string | undefined; material: Material; meshes: Mesh[] }
+    { owner: Object3D; tags: MeshTags; material: Material; meshes: Mesh[] }
   >();
   room.traverse((object) => {
     const mesh = object as Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
     const owner = ownerOf(mesh, room);
-    // Meshes tagged with different layers (furniture, floor) stay apart so they can fade apart.
-    const layer = mesh.userData.layer as string | undefined;
-    const key = `${owner.uuid}|${layer ?? ''}|${materialKey(mesh.material as MeshStandardMaterial, mesh.geometry)}`;
-    const group = groups.get(key) ?? { owner, layer, material: mesh.material, meshes: [] };
+    // Layers (furniture, floor) fade apart and slots are swapped apart, so neither is mixed.
+    const { layer, slot } = mesh.userData as MeshTags;
+    const key = `${owner.uuid}|${layer ?? ''}|${slot ?? ''}|${materialKey(mesh.material as MeshStandardMaterial, mesh.geometry)}`;
+    const group = groups.get(key) ?? {
+      owner,
+      tags: { ...(layer && { layer }), ...(slot && { slot }) },
+      material: mesh.material,
+      meshes: [],
+    };
     group.meshes.push(mesh);
     groups.set(key, group);
   });
-  for (const { owner, layer, material, meshes } of groups.values()) {
+  for (const { owner, tags, material, meshes } of groups.values()) {
     if (meshes.length < 2) continue;
     const toOwner = new Matrix4().copy(owner.matrixWorld).invert();
     const indexed = meshes.every((mesh) => mesh.geometry.index);
@@ -76,7 +89,7 @@ export function mergeMeshes(room: Object3D) {
       mesh.removeFromParent();
     }
     const combined = new Mesh(merged, material);
-    if (layer) combined.userData.layer = layer;
+    Object.assign(combined.userData, tags);
     owner.add(combined);
   }
 }

@@ -20,7 +20,7 @@ export interface RecordOverview {
     /** Averages cover the last 7 Korean days; null when nothing was recorded. */
     sleep: { averageMinutes: number | null };
     condition: { averageScore: number | null };
-    meal: { mealsPerDay: number | null };
+    meal: { mealsPerDay: number | null; kcalPerDay: number | null };
     caffeine: { averageMg: number | null };
     stretching: { thisWeek: number };
     meditation: { thisMonthMinutes: number };

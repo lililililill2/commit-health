@@ -9,29 +9,32 @@ datasource db {
 }
 
 model User {
-  id               String              @id @default(uuid()) @db.Uuid
-  googleSub        String              @unique @db.VarChar(255)
-  createdAt        DateTime            @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime            @updatedAt @db.Timestamptz(3)
-  sessions         Session[]
-  sleepRecords     SleepRecord[]
-  conditionRecords ConditionRecord[]
-  activitySessions ActivitySession[]
-  caffeineRecords  CaffeineRecord[]
-  caffeineFreeDays CaffeineFreeDay[]
-  mealRecords      MealRecord[]
-  school           UserSchool?
-  appDevice        AppDevice?
-  desktopDevice    DesktopDevice?
-  desktopPairing   DesktopPairingCode?
-  profile          UserProfile?
-  appMetrics       DailyAppMetric[]
-  friendsSent      Friendship[]        @relation("FriendshipRequester")
-  friendsReceived  Friendship[]        @relation("FriendshipAddressee")
-  shopPurchases    ShopPurchase[]
-  giftsSent        CoinGift[]          @relation("CoinGiftSender")
-  giftsReceived    CoinGift[]          @relation("CoinGiftReceiver")
-  coinSettlement   CoinSettlement?
+  id                   String                @id @default(uuid()) @db.Uuid
+  googleSub            String                @unique @db.VarChar(255)
+  createdAt            DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @db.Timestamptz(3)
+  sessions             Session[]
+  sleepRecords         SleepRecord[]
+  conditionRecords     ConditionRecord[]
+  activitySessions     ActivitySession[]
+  caffeineRecords      CaffeineRecord[]
+  caffeineFreeDays     CaffeineFreeDay[]
+  mealRecords          MealRecord[]
+  school               UserSchool?
+  appDevice            AppDevice?
+  desktopDevice        DesktopDevice?
+  desktopPairing       DesktopPairingCode?
+  profile              UserProfile?
+  appMetrics           DailyAppMetric[]
+  friendsSent          Friendship[]          @relation("FriendshipRequester")
+  friendsReceived      Friendship[]          @relation("FriendshipAddressee")
+  shopPurchases        ShopPurchase[]
+  roomDesigns          RoomDesign[]
+  giftsSent            CoinGift[]            @relation("CoinGiftSender")
+  giftsReceived        CoinGift[]            @relation("CoinGiftReceiver")
+  coinSettlement       CoinSettlement?
+  retrospectives       Retrospective[]
+  retrospectiveRewards RetrospectiveReward[]
 }
 
 enum MealKind {
@@ -140,6 +143,9 @@ enum ActivityKind {
   FOCUS
   MEDITATION
   SHOULDER_CROSS_BODY
+  UPPER_BODY_STRETCH
+  NECK_STRETCH
+  ARMS_FORWARD_STRETCH
 }
 
 enum ActivityStatus {
@@ -282,6 +288,18 @@ model ShopPurchase {
   @@unique([userId, itemId])
 }
 
+/// The shop design the user put on one part of the room; no row means the room's own look.
+model RoomDesign {
+  userId    String   @db.Uuid
+  /// Part of the room (`wall`, `sky`, `bed`, ...), so each part wears one design at a time.
+  slot      String   @db.VarChar(20)
+  itemId    String   @db.VarChar(40)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, slot])
+}
+
 /// A friend's daily reminder: the sender writes one line and the system, not the sender, gives
 /// the receiver coins once they open it. One per sender, receiver and Korean day.
 model CoinGift {
@@ -308,4 +326,29 @@ model FoodCalorie {
   kcal      Int
   serving   String   @db.VarChar(40)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+/// The room character's look back over a day, week or month ending `endDate`, worded by the AI
+/// once and kept, so opening it again costs no AI call. Only AI-worded lines are kept.
+model Retrospective {
+  userId    String   @db.Uuid
+  /// day, week or month
+  period    String   @db.VarChar(10)
+  endDate   DateTime @db.Date
+  lines     Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, period, endDate])
+}
+
+/// Coins for listening to the room character's look back to the end, once per Korean day.
+model RetrospectiveReward {
+  userId     String   @db.Uuid
+  recordDate DateTime @db.Date
+  coins      Int
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, recordDate])
 }

@@ -18,8 +18,19 @@ export const MEDITATION_SECONDS = 180;
 export const CONDITION_NOTE_MAX = 60;
 
 export class StartActivityDto {
-  @IsIn(['meditation', 'shoulder-cross-body'])
-  kind!: 'meditation' | 'shoulder-cross-body';
+  @IsIn([
+    'meditation',
+    'shoulder-cross-body',
+    'upper-body-stretch',
+    'neck-stretch',
+    'arms-forward-stretch',
+  ])
+  kind!:
+    | 'meditation'
+    | 'shoulder-cross-body'
+    | 'upper-body-stretch'
+    | 'neck-stretch'
+    | 'arms-forward-stretch';
 }
 
 export class CompleteStretchDto {
@@ -28,6 +39,17 @@ export class CompleteStretchDto {
 
   @Equals(STRETCH_DIRECTION_MS)
   rightMs!: number;
+}
+
+/** Side bends to the left and right, then an overhead stretch. */
+export class CompleteUpperBodyStretchDto extends CompleteStretchDto {
+  @Equals(STRETCH_DIRECTION_MS)
+  overheadMs!: number;
+}
+
+export class CompleteArmsForwardStretchDto {
+  @Equals(STRETCH_DIRECTION_MS)
+  forwardMs!: number;
 }
 
 export class CompleteMeditationDto {

@@ -1,8 +1,10 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import { CurrentUser, type SessionUser } from '../../auth/auth-context.js';
 import {
+  CompleteArmsForwardStretchDto,
   CompleteMeditationDto,
   CompleteStretchDto,
+  CompleteUpperBodyStretchDto,
   SaveConditionDto,
   StartActivityDto,
 } from './activity.dto.js';
@@ -39,6 +41,33 @@ export class ActivityController {
     @Body() input: CompleteStretchDto,
   ) {
     return this.activity.complete(user.id, id, { kind: 'shoulder-cross-body', input });
+  }
+
+  @Post('sessions/:id/upper-body-stretch-complete')
+  completeUpperBodyStretch(
+    @CurrentUser() user: SessionUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: CompleteUpperBodyStretchDto,
+  ) {
+    return this.activity.complete(user.id, id, { kind: 'upper-body-stretch', input });
+  }
+
+  @Post('sessions/:id/neck-stretch-complete')
+  completeNeckStretch(
+    @CurrentUser() user: SessionUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: CompleteStretchDto,
+  ) {
+    return this.activity.complete(user.id, id, { kind: 'neck-stretch', input });
+  }
+
+  @Post('sessions/:id/arms-forward-stretch-complete')
+  completeArmsForwardStretch(
+    @CurrentUser() user: SessionUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: CompleteArmsForwardStretchDto,
+  ) {
+    return this.activity.complete(user.id, id, { kind: 'arms-forward-stretch', input });
   }
 
   @Post('sessions/:id/meditation-complete')

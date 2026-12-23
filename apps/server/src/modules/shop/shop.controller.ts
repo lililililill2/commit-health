@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Put } from '@nestjs/common';
 
 import { CurrentUser, type SessionUser } from '../../auth/auth-context.js';
-import { GiftDto, GiftIdDto, PurchaseDto } from './shop.dto.js';
+import { EquipDto, GiftDto, GiftIdDto, PurchaseDto } from './shop.dto.js';
 import { ShopService } from './shop.service.js';
 
 @Controller('shop')
@@ -21,6 +21,13 @@ export class ShopController {
   @Header('Cache-Control', 'no-store')
   purchase(@CurrentUser() user: SessionUser, @Body() input: PurchaseDto) {
     return this.shop.purchase(user.id, input.itemId);
+  }
+
+  /** Puts an owned design on the room or takes it off, and returns the updated wallet. */
+  @Put('room')
+  @Header('Cache-Control', 'no-store')
+  equip(@CurrentUser() user: SessionUser, @Body() input: EquipDto) {
+    return this.shop.equip(user.id, input.itemId, input.on);
   }
 
   /** Unopened friend reminders and how many the user can still send today. */

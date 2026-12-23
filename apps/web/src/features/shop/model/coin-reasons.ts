@@ -23,6 +23,8 @@ export function coinReasons(before: Wallet, after: Wallet): CoinReason[] {
   const stepCoins = after.today.stepCoins - before.today.stepCoins;
   if (stepCoins > 0)
     reasons.push({ label: `걸음 ${steps.format(after.today.steps)}보`, coins: stepCoins });
+  if (after.today.retrospective && !before.today.retrospective)
+    reasons.push({ label: '회고 듣기', coins: after.rule.retrospective });
   const rest = gained - reasons.reduce((sum, reason) => sum + reason.coins, 0);
   if (rest > 0) reasons.push({ label: reasons.length ? '그 밖에' : '친구 선물', coins: rest });
   return reasons.length ? reasons : [{ label: '코인', coins: gained }];
