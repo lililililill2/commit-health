@@ -8,7 +8,7 @@ import { useTodayActivity } from '@/entities/activity';
 import { useAppDevice, useTodayAppMetrics } from '@/entities/app-device';
 import { useTodayCaffeine } from '@/entities/caffeine';
 import { useTodayMealProgress } from '@/entities/meal';
-import type { Profile } from '@/entities/profile';
+import { characterItem, type Profile } from '@/entities/profile';
 import { roomDesignOf } from '@/entities/room-design';
 import { useTodaySleep } from '@/entities/sleep';
 import { MeditationOverlay, useMeditation } from '@/features/record-activity';
@@ -103,6 +103,11 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
   const tryOn = browsing ? shopping.item?.id : undefined;
   const wornKey = [...(wallet.data?.equipped ?? []), ...(tryOn ? [tryOn] : [])].join(',');
   const design = useMemo(() => roomDesignOf(wornKey.split(',')), [wornKey]);
+  const triedProp = tryOn ? characterItem(tryOn)?.id : undefined;
+  const shownAvatar = useMemo(
+    () => (triedProp ? { ...profile.avatar, head: triedProp } : profile.avatar),
+    [profile.avatar, triedProp],
+  );
   // The camera's focus timeline also slides the panel, so both move as one.
   const slidePanel = useCallback((amount: number) => {
     const element = panelRef.current;
@@ -226,7 +231,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           sitting={sitting}
           onFocusAmount={slidePanel}
           statuses={statuses}
-          avatar={profile.avatar}
+          avatar={shownAvatar}
           showcase={browsing || quiet ? BROWSING : null}
           design={design}
           viewShift={browsing ? BESIDE_SHOP : null}
@@ -382,6 +387,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       {shop && (
         <ShopPanel
           selection={shopping}
+          head={profile.avatar.head}
           closing={shop.closing}
           onClose={closeShop}
           onClosed={removeShop}

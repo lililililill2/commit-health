@@ -66,6 +66,18 @@ function clearLine(grid: FloorGrid, a: FloorPoint, b: FloorPoint, start: number)
   return true;
 }
 
+/** True when nothing stands at the point. */
+export function isFree(grid: FloorGrid, point: FloorPoint) {
+  const [c, r] = cellOf(grid, point);
+  return !grid.blocked[r * grid.cols + c];
+}
+
+/** True when a straight walk from a to b is free; a may stand in furniture's margin. */
+export function canWalkStraight(grid: FloorGrid, a: FloorPoint, b: FloorPoint) {
+  const [c, r] = cellOf(grid, a);
+  return clearLine(grid, a, b, r * grid.cols + c);
+}
+
 const NEIGHBOURS = [
   [1, 0, 1],
   [-1, 0, 1],

@@ -50,7 +50,10 @@ const PROP_LABEL: Record<Avatar['prop'], string> = {
 const ghostButtonClass =
   'flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-[#d9e3e6] bg-white px-4 text-sm font-medium text-[#1b2a31] hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9] disabled:cursor-not-allowed disabled:opacity-50';
 
-/** 3D preview plus part tabs. Every option is available from the start. */
+/**
+ * 3D preview plus part tabs. Every option is available from the start. Head props are bought and
+ * put on in the shop, so the character just keeps the one it wears.
+ */
 export function CharacterEditor({
   avatar,
   onChange,
@@ -200,7 +203,11 @@ export function CharacterEditor({
           )}
         </div>
         <div className="flex gap-2">
-          <button type="button" className={ghostButtonClass} onClick={() => change(randomAvatar())}>
+          <button
+            type="button"
+            className={ghostButtonClass}
+            onClick={() => change({ ...randomAvatar(), head: avatar.head })}
+          >
             <Image src="/onboarding/random.svg" alt="" width={18} height={18} />
             랜덤
           </button>

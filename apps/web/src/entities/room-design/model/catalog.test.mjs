@@ -11,7 +11,10 @@ import {
   roomDesignOf,
   thumbnailOf,
 } from './catalog.ts';
-import { SHOP_CATALOG } from '../../../../../server/src/modules/shop/shop-catalog.ts';
+import {
+  CHARACTER_ITEMS,
+  SHOP_CATALOG,
+} from '../../../../../server/src/modules/shop/shop-catalog.ts';
 
 const asset = (path) => new URL(`../../../../public${path}`, import.meta.url);
 const singles = DESIGN_ITEMS.filter((item) => item.slot);
@@ -20,13 +23,16 @@ const sets = DESIGN_ITEMS.filter((item) => item.includes);
 test('every item has a picture and every design its 3D model', () => {
   assert.equal(new Set(DESIGN_ITEMS.map((item) => item.id)).size, DESIGN_ITEMS.length);
   for (const item of DESIGN_ITEMS) assert.ok(existsSync(asset(thumbnailOf(item))), item.id);
-  for (const item of singles) assert.ok(existsSync(asset(designModel(item.id))), item.id);
+  // Pets are built in code.
+  for (const item of singles.filter(({ slot }) => slot !== 'pet'))
+    assert.ok(existsSync(asset(designModel(item.id))), item.id);
 });
 
 test('the server sells the same items for the same prices', () => {
   const web = DESIGN_ITEMS.map(({ id, slot, price, includes }) => [id, { price, slot, includes }]);
   const plain = (value) => JSON.parse(JSON.stringify(value));
-  assert.deepEqual(plain(Object.fromEntries(web)), plain(SHOP_CATALOG));
+  // Character props are compared with the profile's own list.
+  assert.deepEqual(plain({ ...Object.fromEntries(web), ...CHARACTER_ITEMS }), plain(SHOP_CATALOG));
 });
 
 test('a set holds at most one design per part and costs less than buying them apart', () => {
@@ -42,8 +48,8 @@ test('the room model marks the parts that designs replace', () => {
   const glb = readFileSync(asset('/models/room/commit-health-room.glb'));
   const { nodes } = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
   const marked = new Set(nodes.map((node) => node.extras?.slot).filter(Boolean));
-  // The outside and the living corner are empty until a design fills them; walls are covered.
-  const added = ['world', 'wall', 'living'];
+  // The outside, the living corner and pets are empty until a design fills them; walls are covered.
+  const added = ['world', 'wall', 'living', 'pet'];
   assert.deepEqual(
     [...marked].sort(),
     ROOM_SLOTS.map((slot) => slot.id)

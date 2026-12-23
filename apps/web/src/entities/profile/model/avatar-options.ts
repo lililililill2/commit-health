@@ -42,6 +42,16 @@ export const AVATAR_OPTIONS = {
   top: ['0', '1', '2', '3', '4', '5', '6', '7'],
   bot: ['0', '1', '2', '3', '4', '5', '6'],
   prop: ['none', 'glasses', 'sunglasses'],
+  head: [
+    'none',
+    'santa-hat',
+    'sprout',
+    'fried-egg',
+    'mini-crown',
+    'sleep-mask',
+    'headset',
+    'coffee-cup',
+  ],
 } as const;
 
 export type AvatarPart = keyof typeof AVATAR_OPTIONS;
@@ -99,6 +109,7 @@ export const DEFAULT_AVATAR: Avatar = {
   top: '1',
   bot: '1',
   prop: 'none',
+  head: 'none',
 };
 
 /** Outfits whose own colours look best untinted. */
@@ -110,6 +121,7 @@ export function withBody(avatar: Avatar, body: Avatar['body']): Avatar {
   return { ...avatar, body, top: plain ? '0' : '1', bot: plain ? '0' : '1' };
 }
 
+/** Picks every part at random, without a head prop: those come from the shop. */
 export function randomAvatar(random: () => number = Math.random): Avatar {
   const pick = <K extends AvatarPart>(part: K) => {
     const values = AVATAR_OPTIONS[part];
@@ -129,5 +141,6 @@ export function randomAvatar(random: () => number = Math.random): Avatar {
     top: AVATAR_OPTIONS.top[1 + Math.floor(random() * (AVATAR_OPTIONS.top.length - 1))],
     bot: AVATAR_OPTIONS.bot[1 + Math.floor(random() * (AVATAR_OPTIONS.bot.length - 1))],
     prop: pick('prop'),
+    head: 'none',
   };
 }

@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import { designModel, roomDesignOf, type RoomDesign, type RoomSlot } from '@/entities/room-design';
 
+import { buildPet } from './pet-model';
+
 /** Loaded 3D models of the designs a room wears, already placed in room coordinates. */
 export type RoomPieces = Partial<Record<RoomSlot, Object3D>>;
 
@@ -12,15 +14,19 @@ const loading = new Map<string, Promise<Object3D>>();
 function loadPiece(id: string) {
   let piece = loading.get(id);
   if (!piece) {
-    piece = new GLTFLoader().loadAsync(designModel(id)).then(({ scene }) => {
-      // The exporter wraps the design in one group that also holds its settings (`extras`).
-      const root = scene.children[0];
-      root.removeFromParent();
-      root.traverse((object) => {
-        object.castShadow = object.receiveShadow = true;
-      });
-      return root;
-    });
+    // Pets are built in code, so they can move.
+    const pet = buildPet(id);
+    piece = pet
+      ? Promise.resolve(pet)
+      : new GLTFLoader().loadAsync(designModel(id)).then(({ scene }) => {
+          // The exporter wraps the design in one group that also holds its settings (`extras`).
+          const root = scene.children[0];
+          root.removeFromParent();
+          root.traverse((object) => {
+            object.castShadow = object.receiveShadow = true;
+          });
+          return root;
+        });
     loading.set(id, piece);
     // A failed download is tried again the next time the design is put on.
     piece.catch(() => loading.delete(id));

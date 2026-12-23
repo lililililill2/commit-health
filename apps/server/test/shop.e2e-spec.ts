@@ -24,7 +24,11 @@ const giftId = '44444444-4444-4444-8444-444444444444';
 
 type Fn = (args: unknown) => Promise<unknown>;
 const db = {
-  userProfile: { findUnique: jest.fn<Fn>() },
+  userProfile: {
+    findUnique: jest.fn<Fn>(),
+    findUniqueOrThrow: jest.fn<Fn>(),
+    update: jest.fn<Fn>(),
+  },
   shopPurchase: { findMany: jest.fn<Fn>(), create: jest.fn<Fn>() },
   roomDesign: {
     findMany: jest.fn<Fn>(),
@@ -117,6 +121,19 @@ describe('Shop', () => {
   });
   afterAll(() => app?.close());
 
+  it('lets a bought pet move in instead of the one before', async () => {
+    db.shopPurchase.findMany.mockResolvedValue([{ itemId: 'pet-dog', price: 500 }]);
+    db.roomDesign.findMany.mockResolvedValue([{ slot: 'pet', itemId: 'pet-dog' }]);
+    const { body } = (await session(http().put('/api/shop/room'))
+      .set('X-CSRF-Token', csrfToken)
+      .send({ itemId: 'pet-dog', on: true })
+      .expect(200)) as { body: { equipped: string[] } };
+    expect(db.roomDesign.deleteMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: me, slot: { in: ['pet'] } } }),
+    );
+    expect(body.equipped).toEqual(['pet-dog']);
+  });
+
   it('requires a session for the wallet and CSRF for purchases', async () => {
     await http().get('/api/shop/wallet').expect(401);
     await session(http().post('/api/shop/purchases')).send({ itemId: 'bed-cozy' }).expect(403);
@@ -152,6 +169,41 @@ describe('Shop', () => {
     expect(db.shopPurchase.create).toHaveBeenCalledWith({
       data: { userId: me, itemId: 'bed-cozy', price: 150 },
     });
+  });
+
+  it('puts a head prop on the character when bought, and lets it be taken off', async () => {
+    const equip = (on: boolean) =>
+      session(http().put('/api/shop/room'))
+        .set('X-CSRF-Token', csrfToken)
+        .send({ itemId: 'santa-hat', on });
+    const wearing = (head: string) =>
+      db.userProfile.findUniqueOrThrow.mockResolvedValue({ avatar: { hair: 'male-a', head } });
+    const saved = (head: string) => ({
+      where: { userId: me },
+      data: { avatar: { hair: 'male-a', head } },
+    });
+
+    await equip(true).expect(403);
+    expect(db.userProfile.update).not.toHaveBeenCalled();
+    wearing('none');
+    await buy('santa-hat').expect(200);
+    expect(db.shopPurchase.create).toHaveBeenCalledWith({
+      data: { userId: me, itemId: 'santa-hat', price: 150 },
+    });
+    expect(db.userProfile.update).toHaveBeenLastCalledWith(saved('santa-hat'));
+
+    db.shopPurchase.findMany.mockResolvedValue([{ itemId: 'santa-hat', price: 150 }]);
+    await buy('santa-hat').expect(409);
+    wearing('santa-hat');
+    await equip(false).expect(200);
+    expect(db.userProfile.update).toHaveBeenLastCalledWith(saved('none'));
+
+    // Taking off a prop that is not worn leaves the other one alone.
+    db.userProfile.update.mockClear();
+    wearing('sprout');
+    await equip(false).expect(200);
+    expect(db.userProfile.update).not.toHaveBeenCalled();
+    expect(db.roomDesign.deleteMany).not.toHaveBeenCalled();
   });
 
   it('gives back the coins of goods no longer sold', async () => {

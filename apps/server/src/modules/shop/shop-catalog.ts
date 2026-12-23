@@ -77,6 +77,8 @@ const DESIGNS: Readonly<Record<string, { price: number; names: readonly string[]
     price: 70,
     names: ['cactus', 'desert', 'palm', 'xmas', 'mushroom', 'lantern', 'flower'],
   },
+  // Follows the character around the room; one at a time, like any other part.
+  pet: { price: 500, names: ['cat', 'dog', 'rabbit', 'duck', 'penguin'] },
 };
 
 const SETS: Readonly<Record<string, { price: number; includes: string[] }>> = {
@@ -184,15 +186,30 @@ const SETS: Readonly<Record<string, { price: number; includes: string[] }>> = {
   },
 };
 
+/**
+ * Character props, named after the avatar `head` value they unlock. The web lists the same ids
+ * (apps/web/src/entities/profile/model/character-items.ts), and a web test compares the two.
+ */
+export const CHARACTER_ITEMS: Readonly<Record<string, { price: number }>> = {
+  'santa-hat': { price: 150 },
+  sprout: { price: 80 },
+  'fried-egg': { price: 100 },
+  'mini-crown': { price: 300 },
+  'sleep-mask': { price: 120 },
+  headset: { price: 180 },
+  'coffee-cup': { price: 120 },
+};
+
 interface CatalogItem {
   price: number;
-  /** Part of the room it changes; a set has none of its own. */
+  /** Part of the room it changes; a set or a character prop has none of its own. */
   slot?: string;
   includes?: string[];
 }
 
 const ENTRIES: [string, CatalogItem][] = [
   ...Object.entries(SETS),
+  ...Object.entries(CHARACTER_ITEMS),
   ...Object.entries(DESIGNS).flatMap(([slot, { price, names }]) =>
     names.map((name): [string, CatalogItem] => [`${slot}-${name}`, { price, slot }]),
   ),
@@ -236,6 +253,9 @@ export function ownedItems(purchased: Iterable<string>) {
   return owned;
 }
 
+/** Whether a head prop has to be bought before it can be worn. */
+export const isCharacterItem = (id: string) => Object.hasOwn(CHARACTER_ITEMS, id);
+
 /** The catalog entry for an id; only the catalog's own keys, never Object.prototype names. */
 export const shopItem = (id: string) =>
   Object.hasOwn(SHOP_CATALOG, id) ? SHOP_CATALOG[id] : undefined;
@@ -246,7 +266,7 @@ export function alreadyOwned(id: string, owned: ReadonlySet<string>) {
   return includes?.length ? includes.every((content) => owned.has(content)) : owned.has(id);
 }
 
-/** The single designs an item puts on the room: itself, or everything in a set. */
+/** The single designs an item puts on the room: itself, everything in a set, or no character prop. */
 export const designsOf = (id: string) =>
   (shopItem(id)?.includes ?? [id]).flatMap((itemId) => {
     const slot = shopItem(itemId)?.slot;

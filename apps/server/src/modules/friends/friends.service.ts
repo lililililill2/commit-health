@@ -10,7 +10,7 @@ import { RECORDED_ACTIVITY_FILTER, isStretching } from '../../common/activity-ki
 import { koreanDay } from '../../common/korean-day.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import type { Avatar } from '../profile/avatar-options.js';
+import { readAvatar } from '../profile/avatar-options.js';
 import { addDays, mondayOf } from '../records/records-overview.js';
 import { RecordsService } from '../records/records.service.js';
 
@@ -81,7 +81,7 @@ export class FriendsService {
           sent,
           otherId: sent ? row.addresseeId : row.requesterId,
           nickname: other.profile.nickname,
-          avatar: other.profile.avatar as Avatar,
+          avatar: readAvatar(other.profile.avatar),
           dailyRecordTarget: other.profile.dailyRecordTarget,
         },
       ];
@@ -189,7 +189,7 @@ export class FriendsService {
     const from = addDays(mondayOf(overview.today), -7 * (FRIEND_HEATMAP_WEEKS - 1));
     return {
       nickname: profile.nickname,
-      avatar: profile.avatar as Avatar,
+      avatar: readAvatar(profile.avatar),
       dailyRecordTarget: profile.dailyRecordTarget,
       doneToday: done.get(friendId)?.size ?? 0,
       done: doneFlags(done.get(friendId), steps.has(friendId)),

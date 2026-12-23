@@ -11,6 +11,7 @@ import { koreanDay } from '../../common/korean-day.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { addDays } from '../records/records-overview.js';
+import { readAvatar } from '../profile/avatar-options.js';
 import { RecordsService } from '../records/records.service.js';
 import {
   COINS_PER_RECORD,
@@ -23,6 +24,7 @@ import {
   coinsForSteps,
   designsOf,
   goalBonus,
+  isCharacterItem,
   ownedItems,
   shopItem,
 } from './shop-catalog.js';
@@ -240,7 +242,10 @@ export class ShopService {
     return this.wallet(userId);
   }
 
-  /** Puts an owned design (or every part of an owned set) on the room, or takes it off. */
+  /**
+   * Puts an owned design (or every part of an owned set) on the room, or a head prop on the
+   * character, or takes it off.
+   */
   async equip(userId: string, itemId: string, on: boolean) {
     if (!shopItem(itemId)) throw new NotFoundException('없는 상품이에요.');
     return this.prisma.client.$transaction(async (tx) => {
@@ -249,6 +254,7 @@ export class ShopService {
       if (!alreadyOwned(itemId, new Set(wallet.owned)))
         throw new ForbiddenException('아직 사지 않은 상품이에요.');
       if (on) await this.putOn(userId, itemId, tx);
+      else if (isCharacterItem(itemId)) await this.wear(userId, itemId, false, tx);
       else
         await tx.roomDesign.deleteMany({
           where: { userId, itemId: { in: designsOf(itemId).map((design) => design.itemId) } },
@@ -263,10 +269,25 @@ export class ShopService {
 
   /** Replaces whatever the parts wore before. */
   private async putOn(userId: string, itemId: string, tx: Prisma.TransactionClient) {
+    if (isCharacterItem(itemId)) return this.wear(userId, itemId, true, tx);
     const designs = designsOf(itemId);
     await tx.roomDesign.deleteMany({
       where: { userId, slot: { in: designs.map((design) => design.slot) } },
     });
     await tx.roomDesign.createMany({ data: designs.map((design) => ({ userId, ...design })) });
+  }
+
+  /** Changes the character's head prop; taking one off leaves a different one in place. */
+  private async wear(userId: string, itemId: string, on: boolean, tx: Prisma.TransactionClient) {
+    const { avatar: saved } = await tx.userProfile.findUniqueOrThrow({
+      where: { userId },
+      select: { avatar: true },
+    });
+    const avatar = readAvatar(saved);
+    if ((avatar.head === itemId) === on) return;
+    await tx.userProfile.update({
+      where: { userId },
+      data: { avatar: { ...avatar, head: on ? itemId : 'none' } },
+    });
   }
 }
