@@ -123,17 +123,6 @@ export function ShopPanel({
           </h2>
           <p className="text-[13px] text-[#55656f]">누르면 내 방에서 미리 볼 수 있어요.</p>
         </div>
-        <div className="shrink-0 text-right" aria-live="polite">
-          <p className="rounded-full bg-[#e3f0f7] px-3.5 py-1.5 text-sm font-bold text-[#2f6c92] tabular-nums">
-            {wallet.data ? `${price.format(wallet.data.balance)} 코인` : '코인 확인 중…'}
-          </p>
-          {wallet.data && (
-            <p className="mt-1 text-[12px] text-[#55656f]">
-              오늘 +{wallet.data.today.coins + wallet.data.today.stepCoins}
-              {wallet.data.today.bonus && ' · 목표 보너스'}
-            </p>
-          )}
-        </div>
         <button
           type="button"
           onClick={onClose}

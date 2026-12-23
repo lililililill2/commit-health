@@ -1,11 +1,12 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { cn } from '@/shared/lib';
 
 import { coinReasons, type CoinReason } from '../model/coin-reasons';
 import { useWallet, type Wallet } from '../model/wallet';
+import { CoinGuide } from './coin-guide';
 
 const COUNT_MS = 600;
 const SHOW_MS = 2_600;
@@ -49,19 +50,21 @@ function CoinIcon({ className }: { className?: string }) {
   );
 }
 
-/** The coin balance on the room screen: a blue coin overlapping a deep blue pill; nothing until it has loaded. */
 type Burst = { id: number; reasons: CoinReason[]; leaving: boolean };
 
 /**
  * The coin balance on the room screen: a blue coin joined to a deep blue pill; nothing until it
  * has loaded. When coins are earned the number counts up, the coin pops and a small note says
- * why, then fades. Loading the page or spending coins does neither.
+ * why, then fades. Loading the page or spending coins does neither. Pressing it lists the ways to
+ * earn coins.
  */
 export function CoinChip({ className }: { className?: string }) {
   const wallet = useWallet();
   const previous = useRef<Wallet | undefined>(undefined);
   const number = useRef<HTMLSpanElement>(null);
   const [burst, setBurst] = useState<Burst>();
+  const guideId = useId();
+  const guide = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const before = previous.current;
@@ -108,19 +111,53 @@ export function CoinChip({ className }: { className?: string }) {
   if (!wallet.data) return null;
   const balance = wallet.data.balance;
   return (
-    <div className={cn('relative', className)}>
-      <p className="flex items-center" aria-label={`보유 코인 ${full.format(balance)}`}>
+    <div
+      className={cn('relative', className)}
+      onKeyDown={(event) => {
+        // Esc closes only the guide, not the shop or bag open behind it.
+        if (event.key === 'Escape' && guide.current?.matches(':popover-open'))
+          event.stopPropagation();
+      }}
+    >
+      <button
+        type="button"
+        popoverTarget={guideId}
+        aria-label={`보유 코인 ${full.format(balance)}, 코인 얻는 방법 보기`}
+        onClick={(event) => {
+          // The popover sits in the top layer, so it is placed under the chip by hand.
+          const box = event.currentTarget.getBoundingClientRect();
+          if (!guide.current) return;
+          guide.current.style.left = `${box.left}px`;
+          guide.current.style.top = `${box.bottom + 10}px`;
+        }}
+        className="group flex cursor-pointer items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
+      >
         <CoinIcon
           key={burst?.id}
           className="relative z-10 size-9 drop-shadow-[0_2px_3px_rgb(31_51_71/0.2)] transition-transform duration-500 ease-out motion-reduce:transition-none starting:scale-125"
         />
-        <span
-          ref={number}
-          className="-ml-[18px] flex h-8 items-center rounded-r-full bg-[#2f6c92] pr-3.5 pl-6 text-sm font-bold text-white tabular-nums shadow-[0_4px_8px_rgb(31_51_71/0.12)]"
-        >
-          {formatCoins(balance)}
+        <span className="-ml-[18px] flex h-8 items-center gap-2 rounded-r-full bg-[#2f6c92] pr-1.5 pl-6 text-sm font-bold text-white tabular-nums shadow-[0_4px_8px_rgb(31_51_71/0.12)]">
+          <span ref={number}>{formatCoins(balance)}</span>
+          <svg
+            viewBox="0 0 20 20"
+            aria-hidden="true"
+            className="size-5 rounded-full bg-white/20 transition-colors group-hover:bg-white/35"
+          >
+            <path
+              d="M10 5.5v9M5.5 10h9"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
         </span>
-      </p>
+      </button>
+      <CoinGuide
+        ref={guide}
+        id={guideId}
+        rule={wallet.data.rule}
+        target={wallet.data.today.target}
+      />
       {burst && (
         <div
           key={burst.id}
