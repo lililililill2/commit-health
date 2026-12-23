@@ -23,8 +23,17 @@ import {
   type RoomItemKey,
   type RoomItemStatus,
 } from './room-config';
-import { blockArea, createFloorGrid, planWalk, type FloorGrid } from './floor-grid';
+import {
+  blockArea,
+  canWalkStraight,
+  createFloorGrid,
+  isFree,
+  planWalk,
+  type FloorGrid,
+  type FloorPoint,
+} from './floor-grid';
 import { mergeMeshes } from './merge-meshes';
+import { createRoomPet, type RoomPet } from './room-pet';
 import { triangleBoxes, type RoomPieces } from './room-pieces';
 import { worldOf, type RoomWorld } from './room-world';
 
@@ -226,6 +235,13 @@ export function createRoomRuntime() {
   let obstacles: Obstacle[] = [];
   const bounds = new Box3();
   let world: RoomWorld | null = null;
+  let pet: RoomPet | null = null;
+  // What the pet asks about the floor as it is furnished now.
+  const petFloor = {
+    isFree: (point: FloorPoint) => !floor || isFree(floor, point),
+    isStraight: (from: FloorPoint, to: FloorPoint) => !floor || canWalkStraight(floor, from, to),
+    plan: (from: FloorPoint, to: FloorPoint) => (floor ? planWalk(floor, from, to) : [to]),
+  };
   let distance = 0;
   // The view moves aside while the shop's panel covers part of it.
   let shiftGoal: ViewShift | null = null;
@@ -290,7 +306,7 @@ export function createRoomRuntime() {
       .filter(({ slot }) => !slot || !worn.has(slot as RoomSlot))
       .map(({ box }) => box);
     for (const [slot, { piece }] of worn)
-      if (slot !== 'world' && slot !== 'wall' && slot !== 'floor')
+      if (slot !== 'world' && slot !== 'wall' && slot !== 'floor' && slot !== 'pet')
         boxes.push(...triangleBoxes(piece));
     floor = mapFloor(bounds, boxes);
   }
@@ -535,6 +551,15 @@ export function createRoomRuntime() {
           takeOff = () => {
             built.leave();
             world = null;
+          };
+        } else if (slot === 'pet') {
+          // Beside the room, not in it: presses go through to the object behind.
+          const next = createRoomPet(piece);
+          scene.add(piece);
+          pet = next;
+          takeOff = () => {
+            piece.removeFromParent();
+            pet = null;
           };
         } else takeOff = slot === 'wall' ? coverWalls(piece) : placePiece(slot, piece, room);
         worn.set(slot, { piece, takeOff });
@@ -785,6 +810,17 @@ export function createRoomRuntime() {
         character.play('sit');
         changed = true;
       }
+      if (
+        pet?.frame(
+          character?.object ?? null,
+          headBone,
+          Math.atan2(view.x, view.z),
+          petFloor,
+          Math.min(delta, 0.05),
+          reducedMotion,
+        )
+      )
+        changed = true;
       if (renderer && (changed || (character && frameCount % SHADOW_EVERY_FRAMES === 0)))
         renderer.shadowMap.needsUpdate = true;
       character?.update(Math.min(delta, 0.05));

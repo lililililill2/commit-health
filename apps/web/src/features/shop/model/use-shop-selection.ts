@@ -11,7 +11,7 @@ import {
   type RoomSlot,
 } from '@/entities/room-design';
 
-export type ShopTab = 'set' | 'world' | 'shell' | 'furniture' | 'small';
+export type ShopTab = 'set' | 'world' | 'shell' | 'furniture' | 'small' | 'pet';
 
 export const SHOP_TABS: readonly { id: ShopTab; label: string }[] = [
   { id: 'set', label: '세트' },
@@ -19,6 +19,7 @@ export const SHOP_TABS: readonly { id: ShopTab; label: string }[] = [
   { id: 'shell', label: '벽·바닥' },
   { id: 'furniture', label: '가구' },
   { id: 'small', label: '소품' },
+  { id: 'pet', label: '펫' },
 ];
 
 const TAB_OF: Record<RoomSlot, ShopTab> = {
@@ -33,6 +34,7 @@ const TAB_OF: Record<RoomSlot, ShopTab> = {
   living: 'furniture',
   rug: 'small',
   plant: 'small',
+  pet: 'pet',
 };
 
 interface GoodsGroup {

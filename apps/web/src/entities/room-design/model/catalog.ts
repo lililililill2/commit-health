@@ -11,6 +11,7 @@ export const ROOM_SLOTS = [
   { id: 'living', label: '거실', price: 120 },
   { id: 'rug', label: '러그', price: 80 },
   { id: 'plant', label: '화분·소품', price: 70 },
+  { id: 'pet', label: '함께 사는 친구', price: 500 },
 ] as const;
 export type RoomSlot = (typeof ROOM_SLOTS)[number]['id'];
 
@@ -28,7 +29,8 @@ export interface DesignItem {
 export type RoomDesign = Readonly<Partial<Record<RoomSlot, string>>>;
 
 /**
- * Every design is a 3D model in public/models/shop named by its id. The server charges its own
+ * Every design is a 3D model in public/models/shop named by its id, except pets, which are built in
+ * code so they can move (features/room-viewer/model/pet-model.ts). The server charges its own
  * prices (apps/server/src/modules/shop/shop-catalog.ts); a test keeps ids, sets and prices equal.
  */
 const NAMES: Record<RoomSlot, Record<string, string>> = {
@@ -150,6 +152,13 @@ const NAMES: Record<RoomSlot, Record<string, string>> = {
     mushroom: '커다란 버섯',
     lantern: '랜턴',
     flower: '커다란 꽃',
+  },
+  pet: {
+    cat: '치즈 고양이',
+    dog: '갈색 강아지',
+    rabbit: '하얀 토끼',
+    duck: '아기 오리',
+    penguin: '아기 펭귄',
   },
 };
 

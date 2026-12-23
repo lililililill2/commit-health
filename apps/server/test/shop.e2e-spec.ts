@@ -121,6 +121,19 @@ describe('Shop', () => {
   });
   afterAll(() => app?.close());
 
+  it('lets a bought pet move in instead of the one before', async () => {
+    db.shopPurchase.findMany.mockResolvedValue([{ itemId: 'pet-dog', price: 500 }]);
+    db.roomDesign.findMany.mockResolvedValue([{ slot: 'pet', itemId: 'pet-dog' }]);
+    const { body } = (await session(http().put('/api/shop/room'))
+      .set('X-CSRF-Token', csrfToken)
+      .send({ itemId: 'pet-dog', on: true })
+      .expect(200)) as { body: { equipped: string[] } };
+    expect(db.roomDesign.deleteMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: me, slot: { in: ['pet'] } } }),
+    );
+    expect(body.equipped).toEqual(['pet-dog']);
+  });
+
   it('requires a session for the wallet and CSRF for purchases', async () => {
     await http().get('/api/shop/wallet').expect(401);
     await session(http().post('/api/shop/purchases')).send({ itemId: 'bed-cozy' }).expect(403);

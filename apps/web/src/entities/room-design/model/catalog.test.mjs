@@ -23,7 +23,9 @@ const sets = DESIGN_ITEMS.filter((item) => item.includes);
 test('every item has a picture and every design its 3D model', () => {
   assert.equal(new Set(DESIGN_ITEMS.map((item) => item.id)).size, DESIGN_ITEMS.length);
   for (const item of DESIGN_ITEMS) assert.ok(existsSync(asset(thumbnailOf(item))), item.id);
-  for (const item of singles) assert.ok(existsSync(asset(designModel(item.id))), item.id);
+  // Pets are built in code.
+  for (const item of singles.filter(({ slot }) => slot !== 'pet'))
+    assert.ok(existsSync(asset(designModel(item.id))), item.id);
 });
 
 test('the server sells the same items for the same prices', () => {
@@ -46,8 +48,8 @@ test('the room model marks the parts that designs replace', () => {
   const glb = readFileSync(asset('/models/room/commit-health-room.glb'));
   const { nodes } = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
   const marked = new Set(nodes.map((node) => node.extras?.slot).filter(Boolean));
-  // The outside and the living corner are empty until a design fills them; walls are covered.
-  const added = ['world', 'wall', 'living'];
+  // The outside, the living corner and pets are empty until a design fills them; walls are covered.
+  const added = ['world', 'wall', 'living', 'pet'];
   assert.deepEqual(
     [...marked].sort(),
     ROOM_SLOTS.map((slot) => slot.id)

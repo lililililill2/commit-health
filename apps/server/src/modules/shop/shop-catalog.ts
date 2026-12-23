@@ -77,6 +77,8 @@ const DESIGNS: Readonly<Record<string, { price: number; names: readonly string[]
     price: 70,
     names: ['cactus', 'desert', 'palm', 'xmas', 'mushroom', 'lantern', 'flower'],
   },
+  // Follows the character around the room; one at a time, like any other part.
+  pet: { price: 500, names: ['cat', 'dog', 'rabbit', 'duck', 'penguin'] },
 };
 
 const SETS: Readonly<Record<string, { price: number; includes: string[] }>> = {
