@@ -21,7 +21,7 @@ export const isDailyRecordKind = (value: unknown): value is DailyRecordKind =>
 export interface DailyValue {
   date: string;
   /**
-   * sleep: minutes · condition: score · meal: main meals (snacks excluded) · caffeine: mg ·
+   * sleep: minutes · condition: score · meal: kcal (snacks included) · caffeine: mg ·
    * stretching: sessions · meditation: minutes · steps: steps
    */
   value: number;

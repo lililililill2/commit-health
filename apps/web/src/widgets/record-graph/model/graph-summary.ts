@@ -150,19 +150,22 @@ export function summarizeGraph(
       };
     }
     case 'meal': {
-      const full = current.filter((day) => day.value >= 3).length;
+      const change = percentChange(average, mean(previous));
       return {
         ...base,
         insight: {
-          icon: 'star',
-          title: `이번 달 ${current.length}일 동안 식사를 기록했어요`,
-          detail: full
-            ? `아침·점심·저녁을 다 챙긴 날이 ${full}일이에요`
-            : '아침·점심·저녁 중 먹은 끼니를 세요',
+          icon: change === null ? 'star' : change < 0 ? 'down' : 'up',
+          title:
+            change === null
+              ? `이번 달 하루 평균 ${number(average ?? 0)}kcal 먹었어요`
+              : change === 0
+                ? '지난달 이맘때와 비슷하게 먹었어요'
+                : `지난달 이맘때보다 ${Math.abs(change)}% ${change > 0 ? '더' : '덜'} 먹었어요`,
+          detail: '칼로리를 모르는 음식은 빼고 더했어요',
         },
         stats: [
-          { label: '하루 평균', value: `${(Math.round((average ?? 0) * 10) / 10).toString()}끼` },
-          { label: '세 끼 다 먹은 날', value: `${full}일` },
+          { label: '하루 평균', value: `${number(average ?? 0)}kcal` },
+          { label: '가장 많이 먹은 날', value: `${number(top?.value ?? 0)}kcal` },
           recorded,
         ],
       };

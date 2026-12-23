@@ -48,7 +48,11 @@ export function BarChart({
           const day = byDate.get(date);
           const isToday = date === today;
           return (
-            <li key={date} className="group relative flex flex-1 items-end justify-center">
+            // Raised on hover so the next bars and the goal line do not cover its label.
+            <li
+              key={date}
+              className="group relative flex flex-1 items-end justify-center hover:z-20"
+            >
               {isToday && (
                 <span
                   aria-hidden="true"

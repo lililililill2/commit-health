@@ -38,9 +38,10 @@ export function RecordHeatmap({
   }, [today]);
   return (
     <figure className="space-y-3">
+      {/* The side padding leaves room for today's outline, which this scrolling box would cut off. */}
       <div
         ref={scroller}
-        className="-mx-5 overflow-x-auto px-5 pt-1 pb-2 [scrollbar-width:thin] sm:mx-0 sm:px-0"
+        className="-mx-5 overflow-x-auto px-5 pt-1 pb-2 [scrollbar-width:thin] sm:-mx-2 sm:px-2"
       >
         <div
           role="img"
