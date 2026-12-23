@@ -400,14 +400,16 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         type="button"
         hidden={!canTalk || talking}
         inert={quiet}
+        aria-label="배낭 열기"
+        title="배낭"
         aria-haspopup="dialog"
         onClick={() => setBag({ closing: false })}
         style={drift(2)}
-        className={`absolute inset-x-0 bottom-8 mx-auto flex w-fit cursor-pointer items-center gap-2.5 rounded-full py-3 pr-5.5 pl-4.5 text-[15px] font-bold text-[#1f2e3b] hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] ${chipClass} ${DRIFT}`}
+        className={`absolute right-8 bottom-8 grid size-14 cursor-pointer place-items-center rounded-full text-[#1f2e3b] hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] ${chipClass} ${DRIFT}`}
       >
         <svg
-          width="20"
-          height="20"
+          width="26"
+          height="26"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -418,7 +420,6 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         >
           <path d="M9 6V5a3 3 0 0 1 6 0v1M5 20V11a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1ZM8.5 21v-5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5M9.5 10.5h5" />
         </svg>
-        배낭
       </button>
       {bag && (
         <BagPanel
