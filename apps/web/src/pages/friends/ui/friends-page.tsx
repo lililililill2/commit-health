@@ -14,7 +14,6 @@ import {
   GiftButton,
   RequestsPanel,
 } from '@/features/manage-friends';
-import { RoomBackdrop } from '@/widgets/room-backdrop';
 
 const chip =
   'flex items-center rounded-full bg-white shadow-[0_8px_12px_rgb(31_51_71/0.08)] transition-colors hover:bg-[#f5f9fa] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]';
@@ -42,8 +41,7 @@ export function FriendsPage() {
   }
 
   return (
-    <main className="relative isolate mx-auto w-full max-w-280 pb-10">
-      <RoomBackdrop />
+    <main className="mx-auto w-full max-w-280 pb-10">
       <Link
         href="/"
         className={`${chip} min-h-11 w-fit gap-2 py-2.5 pr-4 pl-3 text-sm font-medium`}
@@ -56,7 +54,7 @@ export function FriendsPage() {
         <h1 className="flex items-baseline gap-2.5 leading-[1.4]">
           <span className="text-2xl font-bold">친구</span>
           {overview.data && (
-            <span className="text-[15px] font-medium text-[#55656f]">{friends.length}명</span>
+            <span className="text-[15px] font-medium text-[#6b7c85]">{friends.length}명</span>
           )}
         </h1>
         <button

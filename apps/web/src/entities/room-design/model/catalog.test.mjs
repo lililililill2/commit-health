@@ -10,7 +10,6 @@ import {
   designModel,
   roomDesignOf,
   thumbnailOf,
-  worldPicture,
 } from './catalog.ts';
 import { SHOP_CATALOG } from '../../../../../server/src/modules/shop/shop-catalog.ts';
 
@@ -22,8 +21,6 @@ test('every item has a picture and every design its 3D model', () => {
   assert.equal(new Set(DESIGN_ITEMS.map((item) => item.id)).size, DESIGN_ITEMS.length);
   for (const item of DESIGN_ITEMS) assert.ok(existsSync(asset(thumbnailOf(item))), item.id);
   for (const item of singles) assert.ok(existsSync(asset(designModel(item.id))), item.id);
-  for (const item of singles.filter(({ slot }) => slot === 'world'))
-    assert.ok(existsSync(asset(worldPicture(item.id))), item.id);
 });
 
 test('the server sells the same items for the same prices', () => {

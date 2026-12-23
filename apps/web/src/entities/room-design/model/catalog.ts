@@ -297,9 +297,6 @@ export const designModel = (id: string) => `/models/shop/${id}.glb`;
 /** Picture of an item for the shop's cards. */
 export const thumbnailOf = (item: DesignItem) => `/shop/${item.id}.webp`;
 
-/** Wide still of a world without the room, for the background of the other pages. */
-export const worldPicture = (id: string) => `/backgrounds/${id}.webp`;
-
 /** The designs a room wears after an item is put on or taken off. Matches the server's equip. */
 export function changeDesigns(equipped: readonly string[], id: string, on: boolean): string[] {
   if (on) return Object.values(roomDesignOf([...equipped, id]));

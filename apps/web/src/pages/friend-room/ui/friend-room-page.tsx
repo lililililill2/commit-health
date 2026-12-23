@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useFriendRoom } from '@/entities/friend';
 import { useSession } from '@/entities/session';
 import { FriendRoomStage } from '@/widgets/friend-room';
-import { RoomBackdrop } from '@/widgets/room-backdrop';
 
 export function FriendRoomPage({ friendshipId }: { friendshipId: string }) {
   const session = useSession();
@@ -15,8 +14,7 @@ export function FriendRoomPage({ friendshipId }: { friendshipId: string }) {
   const missing = (room.error as { response?: { status?: number } } | null)?.response?.status;
 
   return (
-    <main className="relative isolate mx-auto w-full max-w-6xl">
-      <RoomBackdrop />
+    <main className="mx-auto w-full max-w-6xl">
       <Link
         href="/friends"
         className="inline-flex min-h-11 cursor-pointer items-center text-sm text-[#4a5f69] transition-colors hover:text-[#397ea9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
