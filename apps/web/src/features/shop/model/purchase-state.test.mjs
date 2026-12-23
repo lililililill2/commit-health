@@ -38,6 +38,7 @@ test('an item, or a package whose contents are all owned, cannot be bought again
 test('a set is worn only while every one of its designs is on the room', () => {
   assert.equal(isWorn(bed, ['berry-bed']), true);
   assert.equal(isWorn(bed, []), false);
+  assert.equal(isWorn(bed, undefined), false);
   assert.equal(isWorn(pack, ['berry-wall']), false);
   assert.equal(isWorn(pack, ['berry-rug', 'berry-wall', 'night-sky']), true);
 });

@@ -18,7 +18,7 @@ export function FriendRoomStage({ room }: { room: FriendRoom }) {
     KEYS.map((key) => [key, room.done[key] ? 'done' : 'todo'] as const),
   );
 
-  const design = useMemo(() => roomDesignOf(room.designs), [room.designs]);
+  const design = useMemo(() => roomDesignOf(room.designs ?? []), [room.designs]);
 
   return (
     <main

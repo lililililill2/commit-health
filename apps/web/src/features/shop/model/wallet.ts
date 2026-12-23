@@ -30,8 +30,8 @@ export interface Wallet {
   };
   /** Item ids owned, packages already opened into their contents. */
   owned: string[];
-  /** Designs now on the room, one per part. */
-  equipped: string[];
+  /** Designs now on the room, one per part; missing from a server older than room designs. */
+  equipped?: string[];
 }
 
 export const walletKey = (userId: string | undefined) => ['shop', 'wallet', userId] as const;

@@ -6,9 +6,12 @@ export type PurchaseState =
 /** The single designs an item gives: itself, or a set's contents. */
 const givesOf = (item: DesignItem) => (item.includes?.length ? item.includes : [item.id]);
 
-/** Whether the room wears the item now; a set only while all of its designs are on. */
-export const isWorn = (item: DesignItem, equipped: readonly string[]) =>
-  givesOf(item).every((id) => equipped.includes(id));
+/**
+ * Whether the room wears the item now; a set only while all of its designs are on. A server from
+ * before room designs sends no list, which means nothing is worn.
+ */
+export const isWorn = (item: DesignItem, equipped: readonly string[] | undefined) =>
+  givesOf(item).every((id) => equipped?.includes(id) ?? false);
 
 /** Whether an item can be bought now; a package gives only its contents, so it counts as owned
  * once all of them are, however they were bought. Matches the server's alreadyOwned. */
