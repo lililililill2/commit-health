@@ -136,8 +136,7 @@ describe('Retrospectives', () => {
     expect(body.lines).toEqual([
       '어제 하루를 돌아볼게요.',
       '7시간 30분 잤어요. 목표 7시간을 채웠어요.',
-      '오후 3시 이후에 카페인을 마셨어요.',
-      '오늘은 오후 3시 이후 커피를 참아보는 건 어때요?',
+      '오후 3시 이후에 카페인을 마셨어요. 오늘은 조금 더 일찍 마셔보는 건 어때요?',
     ]);
     expect(db.sleepRecord.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ userId: me }) }),
@@ -168,23 +167,21 @@ describe('Retrospectives', () => {
       '7시간 30분이나 잤네요. 목표 7시간을 채웠어요!',
       '3시 이후에 카페인을 마셨네요. 괜찮아요.',
     ];
-    // The next step is said as written, never reworded.
-    const said = [...lines, '오늘은 오후 3시 이후 커피를 참아보는 건 어때요?'];
     const network = jest.spyOn(globalThis, 'fetch').mockImplementation(() => aiAnswer(lines));
     const { body } = (await get('day').expect(200)) as { body: { lines: string[] } };
-    expect(body.lines).toEqual(said);
+    expect(body.lines).toEqual(lines);
     expect(network).toHaveBeenCalledTimes(1);
-    // Rewording known facts: the AI is asked to think as little as it can, which costs least.
+    // A little thinking, so the lines follow on from each other.
     const sent = JSON.parse(network.mock.calls[0][1]?.body as string) as {
       generationConfig: { thinkingConfig: { thinkingLevel: string } };
     };
-    expect(sent.generationConfig.thinkingConfig.thinkingLevel).toBe('minimal');
+    expect(sent.generationConfig.thinkingConfig.thinkingLevel).toBe('low');
     expect(db.retrospective.createMany).toHaveBeenCalledWith({
-      data: [{ userId: me, period: 'day', endDate: new Date(yesterday), lines: said }],
+      data: [{ userId: me, period: 'day', endDate: new Date(yesterday), lines }],
       skipDuplicates: true,
     });
 
-    db.retrospective.findUnique.mockResolvedValue({ lines: said });
+    db.retrospective.findUnique.mockResolvedValue({ lines });
     await get('day').expect(200);
     expect(network).toHaveBeenCalledTimes(1);
   });

@@ -129,9 +129,11 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
     markTutorialSeen(window.localStorage, userId);
     setTutorialDone(true);
   }, [userId]);
-  // Pressing the character looks back over past records. Its name tag turns into a check once
-  // today's look back was heard to the end (the server's coin for it), on any device.
+  // Pressing the character looks back over past records. Once today's look back was heard to the
+  // end (the server's coin for it), its name tag turns into a check that drops away for the day.
   const [talking, setTalking] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const hideCheck = useCallback(() => setChecking(false), []);
   const wallet = useWallet();
   // Locked (grey, "opens tomorrow") until some period has enough records, as on the first day.
   const retroStatus = useRetrospectiveStatus(userId);
@@ -174,6 +176,8 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
   const startTalk = () => {
     if (!canTalk || retroLocked) return;
     setTalking(true);
+    // Only the look back that earns today's check shows it, not later ones.
+    setChecking(wallet.data?.today.retrospective === false);
   };
   const nextStep = () => {
     turned.current = 0;
@@ -215,11 +219,16 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           onCharacterSelect={startTalk}
           characterTag={
             canTalk && !talking && wallet.data && retroStatus.data
-              ? wallet.data.today.retrospective || !retroLocked
-                ? { title: '회고', done: wallet.data.today.retrospective }
-                : { title: '회고 · 잠김', done: false, locked: true }
+              ? wallet.data.today.retrospective
+                ? checking
+                  ? { title: '회고', done: true }
+                  : null
+                : retroLocked
+                  ? { title: '회고 · 잠김', done: false, locked: true }
+                  : { title: '회고', done: false }
               : null
           }
+          onCharacterTagGone={hideCheck}
           characterHint={
             retroLocked
               ? {

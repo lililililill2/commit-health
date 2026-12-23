@@ -216,6 +216,7 @@ export function RoomViewer({
   onRotate,
   onCharacterSelect,
   characterTag = null,
+  onCharacterTagGone,
   characterHint,
   label = '내 방. 드래그해서 돌리고, 이름표가 붙은 물건을 누르면 기록해요.',
 }: {
@@ -235,6 +236,8 @@ export function RoomViewer({
   onCharacterSelect?: () => void;
   /** Name tag above the character's head, like the record objects'; a check once done today. */
   characterTag?: { title: string; done: boolean; locked?: boolean } | null;
+  /** Called once a done tag's check has dropped away. */
+  onCharacterTagGone?: () => void;
   /** Tooltip while hovering the character: what pressing it does. */
   characterHint?: { title: string; text: string };
   /** Accessible name of the canvas. */
@@ -372,7 +375,15 @@ export function RoomViewer({
           className="pointer-events-none absolute top-0 left-0 opacity-0 transition-opacity duration-200"
         >
           {characterTag.done ? (
-            <Image src="/room/check.svg" alt="" width={48} height={48} className="translate-y-2" />
+            // The check shows for a moment, then falls and fades so nothing stays on the head.
+            <Image
+              src="/room/check.svg"
+              alt=""
+              width={48}
+              height={48}
+              onAnimationEnd={onCharacterTagGone}
+              className="animate-tag-drop motion-reduce:animate-tag-fade"
+            />
           ) : (
             <span
               className={cn(

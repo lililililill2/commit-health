@@ -18,14 +18,13 @@ import {
   type DayRecord,
   type Facts,
   type Period,
-  type StoryLine,
 } from './retrospective-facts.js';
 
 /** A quiet site-wide cap on AI wording per Korean day; past it the plain lines are shown. */
 const SITE_AI_PER_DAY = 500;
 /** Enough days for the usual 30 before a day, and a week with the week before it. */
 const LOADED_DAYS = 40;
-const MAX_LINE = 90;
+const MAX_LINE = 120;
 
 const dateOf = (day: string) => new Date(`${day}T00:00:00.000Z`);
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
@@ -39,9 +38,9 @@ const figures = (text: string) =>
     .map((figure) => figure.replace(/\s/g, ''))
     .join(' ');
 const TOPICS = [
-  /잠(?!깐|시)|잤|수면|주무/,
+  /잠(?!깐|시)|잤|수면|주무|(?:^|\s)(?:잔|자고|자며|자서|자는|자면)(?=[\s,]|$)/,
   /컨디션/,
-  /카페인|커피/,
+  /카페인/,
   /스트레칭/,
   /명상/,
   /걸음|걸었|걸어|걸으|\d보/,
@@ -54,30 +53,42 @@ const SPANS: Record<Period, string> = {
   week: '지난 일주일',
 };
 
-function prompt(period: Period, lines: string[]) {
+function prompt(period: Period, story: string[]) {
   return [
-    '너는 사용자의 방에 같이 사는 다정한 캐릭터야.',
-    `${SPANS[period]}를 돌아보는 아래 문장 ${lines.length}개를 하나씩 네 말투로 바꿔 줘.`,
-    '규칙:',
-    `- 문장 하나를 대사 하나로. 순서를 지키고, 합치거나 나누거나 빼지 말고 정확히 ${lines.length}개로 답해.`,
-    '- 존댓말 "~요"체로, 친한 친구처럼 다정하고 말랑말랑하게. 대사 하나는 한두 문장, 60자 이내.',
-    '- 숫자와 단위(번, 일, 점, 시간 등)는 나온 순서 그대로 모두 써. 새 숫자를 만들지 마.',
-    '- 그 문장에 없는 기록 이야기나 행동, 기분, 이유를 지어내지 마. 짧은 칭찬이나 공감은 해도 돼.',
-    '- 첫 대사는 같이 돌아보자는 말로 시작해.',
-    '- 아쉬운 내용은 혼내거나 요구하지 말고 괜찮다는 듯이 부드럽게 말해.',
-    '- 기록이 없거나 적은 것은 기록을 안 했다는 뜻이야. 굶었다거나 안 했다고 걱정하지 마.',
-    '- 사용자 이름이나 호칭, 이모지, 병명·진단·약·치료 같은 의학적인 말은 쓰지 마.',
+    '너는 사용자의 방에 같이 사는 다정한 캐릭터야. 친한 친구에게 말하듯 이야기해.',
+    `아래는 ${SPANS[period]}를 돌아보는 이야기의 뼈대 ${story.length}줄이야. 처음부터 끝까지 한 번에 이어지는 이야기로 말해 줘.`,
+    '이어지게 말하기:',
+    '- 각 대사는 바로 앞 대사를 이어받아. "그래서인지", "그런데", "반대로"처럼 앞뒤 관계에 맞는 말로 자연스럽게 넘어가.',
+    '- 같은 말, 같은 문장 끝, 같은 칭찬을 되풀이하지 마. 대사마다 말투와 길이를 조금씩 다르게 해.',
+    '- 뼈대를 그대로 읽지 말고 네 말로 풀어서 말해.',
+    '지킬 것:',
+    `- 뼈대 한 줄이 대사 하나야. 순서를 지키고, 합치거나 나누거나 빼지 말고 정확히 ${story.length}개로 답해.`,
+    '- 존댓말 "~요"체로 다정하게. 대사 하나는 한두 문장, 80자 이내.',
+    '- 그 줄의 숫자와 단위(번, 일, 점, 시간 등)는 나온 순서대로 한 번씩 모두 써. 다른 숫자는 쓰지 마.',
+    '- 그 줄에 없는 기록(잠, 컨디션, 카페인, 스트레칭, 명상, 걸음, 식사)은 그 대사에서 꺼내지 마.',
+    '- 비교하는 줄은 무엇이 높고 낮은지, 길고 짧은지를 바꾸지 마. 이유는 "~인가 봐요"처럼 짐작으로만 말해.',
+    '- 카페인은 커피가 아닐 수도 있으니 꼭 "카페인"이라고 말해.',
+    '- 아쉬운 내용은 혼내거나 요구하지 말고 부드럽게 말해. 기록이 없다고 굶었다거나 안 했다고 걱정하지 마.',
+    '- 없는 행동이나 기분을 지어내지 마. 이름, 호칭, 이모지, 의학적인 말은 쓰지 마.',
     '- 다른 말 없이 JSON 한 줄로만 답해: {"lines":["대사1","대사2"]}',
-    '문장:',
-    ...lines.map((line, index) => `${index + 1}. ${line}`),
+    '뼈대:',
+    ...story.map((line, index) => `${index + 1}. ${line}`),
   ].join('\n');
 }
 
+const UP = /높|올랐|늘었|길었/;
+const DOWN = /낮|떨어|줄었|짧|모자/;
+/** True when a line that only went one way is told the other way round. */
+const flipped = (said: string, fact: string) =>
+  (UP.test(fact) && !DOWN.test(fact) && DOWN.test(said)) ||
+  (DOWN.test(fact) && !UP.test(fact) && UP.test(said));
+
 /**
- * Puts the AI's wording into the story, or null when the answer is malformed. A line that changes
- * a figure or its unit, or drops or adds a kind of record, is said as originally written instead.
+ * The AI's wording of the story, or null when the answer is malformed. A line that changes a
+ * figure or its unit, drops or adds a kind of record, or turns a comparison around is said as
+ * originally written instead.
  */
-export function wordStory(text: string, story: StoryLine[]): string[] | null {
+export function wordStory(text: string, story: string[]): string[] | null {
   const json = /\{[\s\S]*\}/.exec(text)?.[0];
   if (!json) return null;
   let value: unknown;
@@ -86,18 +97,18 @@ export function wordStory(text: string, story: StoryLine[]): string[] | null {
   } catch {
     return null;
   }
-  if (!Array.isArray(value) || value.length !== story.filter((line) => !line.fixed).length)
-    return null;
-  const worded = value.map((line) => (typeof line === 'string' ? line.trim() : ''));
-  return story.map((line) => {
-    if (line.fixed) return line.text;
-    const said = worded.shift()!;
+  if (!Array.isArray(value) || value.length !== story.length) return null;
+  return story.map((fact, index) => {
+    const line: unknown = value[index];
+    const said = typeof line === 'string' ? line.trim() : '';
     const faithful =
       said.length > 0 &&
       said.length <= MAX_LINE &&
-      figures(said) === figures(line.text) &&
-      topics(said) === topics(line.text);
-    return faithful ? said : line.text;
+      !said.includes('커피') &&
+      figures(said) === figures(fact) &&
+      topics(said) === topics(fact) &&
+      !flipped(said, fact);
+    return faithful ? said : fact;
   });
 }
 
@@ -211,13 +222,12 @@ export class RetrospectiveService {
     if (!facts.sparse && geminiKey(this.config) && this.allowAi(today)) {
       try {
         const story = storyOf(facts);
-        const reworded = story.filter((line) => !line.fixed).map((line) => line.text);
         const lines = wordStory(
-          await generateText(this.config, prompt(period, reworded), {
-            timeoutMs: 15_000,
+          await generateText(this.config, prompt(period, story), {
+            timeoutMs: 20_000,
             temperature: 0.7,
-            // Only rewording facts already worked out: about a sixth of the cost of "low".
-            thinking: 'minimal',
+            // A little thinking makes the lines follow on from each other; without it they repeat.
+            thinking: 'low',
           }),
           story,
         );

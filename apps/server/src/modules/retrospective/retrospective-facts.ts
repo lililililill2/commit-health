@@ -218,8 +218,8 @@ function findLinks(
 }
 
 const SUGGESTIONS: Record<WatchKind, string> = {
-  'late-caffeine': '오늘은 오후 3시 이후 커피를 참아보는 건 어때요?',
-  'caffeine-over': '오늘은 커피를 한 잔만 줄여보는 건 어때요?',
+  'late-caffeine': '오늘은 조금 더 일찍 마셔보는 건 어때요?',
+  'caffeine-over': '오늘은 카페인을 조금만 줄여보는 건 어때요?',
   'sleep-short': '오늘은 평소보다 30분 일찍 누워보는 건 어때요?',
   'sleep-missing': '오늘은 일어나면 잠 기록부터 남겨볼까요?',
   'condition-drop': '오늘은 명상 5분으로 잠깐 쉬어가는 건 어때요?',
@@ -420,11 +420,18 @@ export function buildFacts({
     for (const link of findLinks(current, nextMorningSleep, goals, LINK_MIN_DAYS))
       links.push(strip(link));
   const month = [...recent.filter((day) => day.date < from), ...current];
-  for (const link of findLinks(month, nextMorningSleep, goals, MONTH_LINK_MIN_DAYS)) {
+  // Caffeine last, so it leads into the concern and the next step, which are often about it.
+  const caffeineLast = (a: Link, b: Link) =>
+    Number(a.kind === 'caffeine') - Number(b.kind === 'caffeine');
+  const monthLinks = findLinks(month, nextMorningSleep, goals, MONTH_LINK_MIN_DAYS);
+  for (const link of monthLinks.sort(caffeineLast)) {
     if (links.some((item) => item.kind === link.kind)) continue;
-    // Yesterday fitting the pattern makes the discovery about the user's own day.
-    const again = single && link.side(current[0]) ? ' 어제도 그런 날이었어요.' : '';
-    links.push(strip({ ...link, text: `최근 한 달을 보면 ${link.text}${again}` }));
+    // Said once: the month is named, and yesterday tied to it, only for the first of them.
+    const first = !links.some((item) => item.text.startsWith('최근 한 달'));
+    const again = first && single && link.side(current[0]) ? ' 어제도 그런 날이었어요.' : '';
+    links.push(
+      strip({ ...link, text: `${first ? '최근 한 달을 보면' : '그리고'} ${link.text}${again}` }),
+    );
   }
   links.splice(MAX_LINKS);
 
@@ -460,12 +467,6 @@ export function buildFacts({
   };
 }
 
-/** One thing the character says. Fixed ones are said as written; the AI only rewords the rest. */
-export interface StoryLine {
-  text: string;
-  fixed: boolean;
-}
-
 /** Why a discovery may be so, always as a guess. */
 const REASONS: Record<LinkKind, string> = {
   sleep: '푹 자는 게 힘이 되나 봐요.',
@@ -475,35 +476,31 @@ const REASONS: Record<LinkKind, string> = {
 };
 
 /**
- * The look back in order: what went well, how records went together, one concern, one next step.
- * Sentences comparing records are fixed, because a small slip in wording makes them wrong.
+ * The look back in order, one text per line: what went well, how records went together, then one
+ * concern with a next step for it.
  */
-export function storyOf(facts: Facts): StoryLine[] {
-  const say = (texts: (string | undefined)[], fixed = false): StoryLine[] => {
-    const text = texts.filter(Boolean).join(' ');
-    return text ? [{ text, fixed }] : [];
-  };
+export function storyOf(facts: Facts): string[] {
   const { good, notes, links, together, watch } = facts;
+  const say = (texts: (string | undefined)[]) => texts.filter(Boolean).join(' ');
   const starts = (items: string[], word: string) => items.find((text) => text.startsWith(word));
-  const better = starts(good, '컨디션이');
   const plain = [
-    ...say([good.find((text) => text.includes('잤어요')), starts(good, '잠이')]),
-    ...(together
-      ? say([together], true)
-      : say([starts(notes, '컨디션은'), better ?? starts(notes, '컨디션이')])),
-    ...say([...good, ...notes].filter((text) => /^(스트레칭|명상)/.test(text))),
-    ...say([[...good, ...notes].find((text) => /걸음|걸었/.test(text))]),
-    ...say([starts(good, '카페인')]),
-  ];
+    say([good.find((text) => text.includes('잤어요')), starts(good, '잠이')]),
+    together ??
+      say([starts(notes, '컨디션은'), starts(good, '컨디션이') ?? starts(notes, '컨디션이')]),
+    say([...good, ...notes].filter((text) => /^(스트레칭|명상)/.test(text))),
+    say([[...good, ...notes].find((text) => /걸음|걸었/.test(text))]),
+    say([starts(good, '카페인')]),
+  ].filter(Boolean);
   return [
-    ...say([facts.summary]),
+    facts.summary,
     ...plain.slice(0, links.length ? 3 : 4),
-    ...links.flatMap((link) => say([link.text, REASONS[link.kind]], true)),
-    ...say([watch[0]?.text]),
-    ...say([facts.suggestion], true),
+    // The good night's sleep was already given as the reason just before.
+    ...links.map((link) =>
+      say([link.text, link.kind === 'sleep' && together ? undefined : REASONS[link.kind]]),
+    ),
+    say([watch[0]?.text, facts.suggestion]),
   ];
 }
 
 /** The lines shown when the AI is unavailable: the story as it is. */
-export const templateLines = (facts: Facts) =>
-  facts.sparse ?? storyOf(facts).map((line) => line.text);
+export const templateLines = (facts: Facts) => facts.sparse ?? storyOf(facts);

@@ -83,7 +83,7 @@ describe('retrospective facts', () => {
       '잠이 평소보다 1시간 10분 늘었는데, 컨디션도 20점 올랐어요. 푹 잔 덕분인가 봐요.',
     );
     expect(facts.watch.map((item) => item.kind)).toEqual(['late-caffeine']);
-    expect(facts.suggestion).toBe('오늘은 오후 3시 이후 커피를 참아보는 건 어때요?');
+    expect(facts.suggestion).toBe('오늘은 조금 더 일찍 마셔보는 건 어때요?');
   });
 
   it('finds links in a week only with enough days on both sides', () => {
@@ -151,7 +151,7 @@ describe('retrospective facts', () => {
       });
     expect(lookBack(29, 6000).links.map((link) => link.text)).toEqual([
       '최근 한 달을 보면 걸음 목표를 채운 날은 컨디션이 평균 25점 높았어요.',
-      '최근 한 달을 보면 스트레칭이나 명상을 한 날은 컨디션이 평균 25점 높았어요.',
+      '그리고 스트레칭이나 명상을 한 날은 컨디션이 평균 25점 높았어요.',
     ]);
     // Yesterday on the better side makes it the user's own story.
     expect(lookBack(28, 6000).links[0].text).toContain('어제도 그런 날이었어요.');
@@ -251,34 +251,35 @@ describe('retrospective facts', () => {
 
   it('keeps AI wording only for lines that stay true to their fact', () => {
     const story = [
-      { text: '지난 일주일 중 7일을 기록했어요.', fixed: false },
-      { text: '스트레칭 7번 했어요.', fixed: false },
-      { text: '하루 평균 4,469보 걸었어요.', fixed: false },
-      { text: '목표만큼 잔 날은 컨디션이 24점 높았어요.', fixed: true },
+      '지난 일주일 중 7일을 기록했어요.',
+      '스트레칭 7번 했어요.',
+      '하루 평균 4,469보 걸었어요.',
+      '목표만큼 잔 날은 컨디션이 24점 높았어요.',
+      '카페인을 늦게 마셨어요.',
     ];
     const answer = (...lines: unknown[]) => `답: ${JSON.stringify({ lines })}`;
-    expect(
-      wordStory(
-        answer('7일이나 기록했네요!', '스트레칭을 7번이나 했네요!', '평균 4469보를 걸었네요!'),
-        story,
-      ),
-    ).toEqual([
+    const good = [
       '7일이나 기록했네요!',
       '스트레칭을 7번이나 했네요!',
       '평균 4469보를 걸었네요!',
-      story[3].text,
-    ]);
-    // "7번" told as "7일", a number that was never there, and an added record all go back.
+      '잠을 목표만큼 잔 날엔 컨디션이 24점 높았대요.',
+      '카페인을 조금 늦게 마셨네요.',
+    ];
+    expect(wordStory(answer(...good), story)).toEqual(good);
+    // An added record, "7번" told as "7일", a new number, a turned comparison and a guess that
+    // caffeine means coffee all go back to the fact.
     expect(
       wordStory(
         answer(
           '7일을 돌아봐요. 잠도 푹 잤네요!',
           '스트레칭을 7일 모두 했네요!',
           '9000보를 걸었네요!',
+          '잠을 목표만큼 잔 날엔 컨디션이 24점 낮았대요.',
+          '카페인을 늦게, 커피로 마셨네요.',
         ),
         story,
       ),
-    ).toEqual(story.map((line) => line.text));
+    ).toEqual(story);
     // A merged or missing line would shift the rest, so the whole answer is refused.
     expect(wordStory(answer('하나', '둘'), story)).toBeNull();
     expect(wordStory('JSON이 아니에요', story)).toBeNull();
