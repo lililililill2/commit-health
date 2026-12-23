@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
-import { characterItem } from '@/entities/profile';
+import { characterItem, type Avatar } from '@/entities/profile';
 import { designItem, thumbnailOf, type DesignItem } from '@/entities/room-design';
 import { cn } from '@/shared/lib';
 
@@ -23,12 +23,15 @@ const separatePrice = (item: DesignItem) =>
  */
 export function ShopPanel({
   selection,
+  head,
   closing,
   onClose,
   onClosed,
   onPeek,
 }: {
   selection: ShopSelection;
+  /** Head prop the character wears. */
+  head: Avatar['head'];
   /** True while the panel slides out; `onClosed` fires when it is gone. */
   closing: boolean;
   onClose: () => void;
@@ -44,8 +47,9 @@ export function ShopPanel({
   const equip = useEquip();
   const [notice, setNotice] = useState<string | null>(null);
   const state = item && purchaseState(item, wallet.data);
-  const worn = Boolean(item && wallet.data && isWorn(item, wallet.data.equipped));
-  // Worn in the character editor, so the shop only sells it.
+  const wears = (good: DesignItem) =>
+    characterItem(good.id) ? good.id === head : isWorn(good, wallet.data?.equipped);
+  const worn = Boolean(item && wears(item));
   const forCharacter = Boolean(item && characterItem(item.id));
   const pending = purchase.isPending || equip.isPending;
   const error = purchase.error ?? equip.error;
@@ -64,7 +68,7 @@ export function ShopPanel({
         onSuccess: () =>
           setNotice(
             forCharacter
-              ? `${chosen.name} 구매 완료! 마이페이지의 캐릭터 꾸미기에서 쓸 수 있어요.`
+              ? `${chosen.name} 구매 완료! 캐릭터가 바로 착용했어요.`
               : `${chosen.name} 구매 완료! 방에 바로 적용했어요.`,
           ),
       });
@@ -73,7 +77,11 @@ export function ShopPanel({
         { itemId: chosen.id, on: !worn },
         {
           onSuccess: () =>
-            setNotice(worn ? `${chosen.name}, 방에서 뺐어요.` : `${chosen.name}, 방에 적용했어요.`),
+            setNotice(
+              forCharacter
+                ? `${chosen.name}, ${worn ? '벗었어요' : '착용했어요'}.`
+                : `${chosen.name}, ${worn ? '방에서 뺐어요' : '방에 적용했어요'}.`,
+            ),
         },
       );
       // Still trying it on would hide that it is gone.
@@ -222,8 +230,10 @@ export function ShopPanel({
                     />
                     <span className="leading-5 font-medium break-keep">{good.name}</span>
                     <span className="mt-auto text-xs text-[#55656f] tabular-nums">
-                      {wallet.data && isWorn(good, wallet.data.equipped) ? (
-                        <span className="font-bold text-[#2f6c92]">적용 중</span>
+                      {wears(good) ? (
+                        <span className="font-bold text-[#2f6c92]">
+                          {characterItem(good.id) ? '착용 중' : '적용 중'}
+                        </span>
                       ) : purchaseState(good, wallet.data).kind === 'owned' ? (
                         <span className="font-bold text-[#2f7d57]">보유 중</span>
                       ) : (
@@ -256,12 +266,7 @@ export function ShopPanel({
             </div>
             <button
               type="button"
-              disabled={
-                pending ||
-                state.kind === 'loading' ||
-                state.kind === 'short' ||
-                (forCharacter && state.kind === 'owned')
-              }
+              disabled={pending || state.kind === 'loading' || state.kind === 'short'}
               onClick={() => act(item)}
               className={cn(
                 'flex h-12 w-full cursor-pointer items-center justify-center rounded-[14px] text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:opacity-50',
@@ -275,10 +280,12 @@ export function ShopPanel({
                 : equip.isPending
                   ? '바꾸는 중…'
                   : worn
-                    ? '방에서 빼기'
+                    ? forCharacter
+                      ? '벗기'
+                      : '방에서 빼기'
                     : state.kind === 'owned'
                       ? forCharacter
-                        ? '캐릭터 꾸미기에서 쓸 수 있어요'
+                        ? '착용하기'
                         : '방에 적용하기'
                       : state.kind === 'short'
                         ? `${price.format(state.missing)} 코인이 더 필요해요`

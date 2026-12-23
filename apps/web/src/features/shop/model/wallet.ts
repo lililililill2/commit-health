@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useEffect } from 'react';
 
+import { characterItem, profileKey } from '@/entities/profile';
 import { changeDesigns } from '@/entities/room-design';
 import { csrfHeaders, useSession } from '@/entities/session';
 import { apiClient, onSaved } from '@/shared/api';
@@ -57,9 +58,20 @@ export function useWallet() {
   });
 }
 
+/** Stores the new wallet; a head prop also changed the character, so that is read again. */
+function useStoreWallet(userId: string | undefined) {
+  const queryClient = useQueryClient();
+  return async (wallet: Wallet, itemId: string) => {
+    queryClient.setQueryData(walletKey(userId), wallet);
+    if (characterItem(itemId))
+      await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
+  };
+}
+
 export function usePurchase() {
   const userId = useSession().data?.user.id;
   const queryClient = useQueryClient();
+  const store = useStoreWallet(userId);
   return useMutation({
     mutationFn: async (itemId: string) =>
       (
@@ -69,15 +81,16 @@ export function usePurchase() {
           { headers: await csrfHeaders(userId) },
         )
       ).data,
-    onSuccess: (wallet) => queryClient.setQueryData(walletKey(userId), wallet),
+    onSuccess: store,
     onError: () => queryClient.invalidateQueries({ queryKey: walletKey(userId) }),
   });
 }
 
-/** Puts an owned design on the room or takes it off. */
+/** Puts an owned design on the room, or a head prop on the character, or takes it off. */
 export function useEquip() {
   const userId = useSession().data?.user.id;
   const queryClient = useQueryClient();
+  const store = useStoreWallet(userId);
   return useMutation({
     mutationFn: async (input: { itemId: string; on: boolean }) =>
       (await apiClient.put<Wallet>('shop/room', input, { headers: await csrfHeaders(userId) }))
@@ -93,7 +106,7 @@ export function useEquip() {
         });
       return before;
     },
-    onSuccess: (wallet) => queryClient.setQueryData(walletKey(userId), wallet),
+    onSuccess: (wallet, { itemId }) => store(wallet, itemId),
     onError: (_error, _input, before) => {
       queryClient.setQueryData(walletKey(userId), before);
       return queryClient.invalidateQueries({ queryKey: walletKey(userId) });

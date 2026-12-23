@@ -40,8 +40,28 @@ export const AVATAR_OPTIONS = {
   body: ['male-b', 'female-b', 'male-a', 'female-a', 'female-c', 'female-d', 'male-d', 'male-c'],
   top: ['0', '1', '2', '3', '4', '5', '6', '7'],
   bot: ['0', '1', '2', '3', '4', '5', '6'],
-  prop: ['none', 'glasses', 'sunglasses', 'santa-hat'],
+  prop: ['none', 'glasses', 'sunglasses'],
+  head: [
+    'none',
+    'santa-hat',
+    'sprout',
+    'fried-egg',
+    'mini-crown',
+    'sleep-mask',
+    'headset',
+    'coffee-cup',
+  ],
 } as const;
 
 export type AvatarPart = keyof typeof AVATAR_OPTIONS;
 export type Avatar = { [K in AvatarPart]: (typeof AVATAR_OPTIONS)[K][number] };
+
+/**
+ * A saved character as today's parts. Older ones have no `head`, and the first santa hats were
+ * saved as `prop`.
+ */
+export function readAvatar(saved: unknown): Avatar {
+  const avatar = saved as Omit<Avatar, 'prop' | 'head'> & { prop: string; head?: string };
+  if (avatar.prop === 'santa-hat') return { ...avatar, prop: 'none', head: 'santa-hat' };
+  return { ...avatar, head: avatar.head ?? 'none' } as Avatar;
+}

@@ -29,6 +29,8 @@ export class AvatarDto {
   @IsIn(AVATAR_OPTIONS.top) top!: string;
   @IsIn(AVATAR_OPTIONS.bot) bot!: string;
   @IsIn(AVATAR_OPTIONS.prop) prop!: string;
+  /** Missing from a web app older than head props. */
+  @IsIn(AVATAR_OPTIONS.head) head: string = 'none';
 }
 
 export class SaveProfileDto {

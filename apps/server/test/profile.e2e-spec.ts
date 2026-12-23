@@ -28,6 +28,7 @@ const avatar = {
   top: '1',
   bot: '1',
   prop: 'none',
+  head: 'none',
 };
 const input = {
   nickname: '건강한커밋러',
@@ -131,7 +132,7 @@ describe('User profile', () => {
   });
 
   it('saves a shop prop only for a user who bought it', async () => {
-    const wearing = { ...avatar, prop: 'santa-hat' };
+    const wearing = { ...avatar, prop: 'glasses', head: 'santa-hat' };
     await save({ ...input, avatar: wearing }).expect(403);
     expect(profiles.upsert).not.toHaveBeenCalled();
     expect(purchases.findFirst).toHaveBeenCalledWith(
@@ -142,6 +143,25 @@ describe('User profile', () => {
     await save({ ...input, avatar: wearing }).expect(200);
     expect(profiles.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ create: expect.objectContaining({ avatar: wearing }) }),
+    );
+  });
+
+  it('reads characters saved before head props had their own part', async () => {
+    const old: Partial<typeof avatar> = { ...avatar };
+    delete old.head;
+    const read = async (saved: unknown) => {
+      profiles.findUnique.mockResolvedValue({ ...stored, avatar: saved });
+      const { body } = (await session(http().get('/api/profile')).expect(200)) as {
+        body: { profile: { avatar: unknown } };
+      };
+      return body.profile.avatar;
+    };
+    expect(await read({ ...old, prop: 'glasses' })).toEqual({ ...avatar, prop: 'glasses' });
+    expect(await read({ ...old, prop: 'santa-hat' })).toEqual({ ...avatar, head: 'santa-hat' });
+
+    await save({ ...input, avatar: old }).expect(200);
+    expect(profiles.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ create: expect.objectContaining({ avatar }) }),
     );
   });
 
@@ -174,6 +194,7 @@ describe('User profile', () => {
     ['more than daily weekly sessions', { stretchingPerWeek: 8 }],
     ['steps goal off the 500-step grid', { stepsGoal: 8_100 }],
     ['an unknown hair style', { avatar: { ...avatar, hair: 'mohawk' } }],
+    ['an unknown head prop', { avatar: { ...avatar, head: 'top-hat' } }],
     ['an unknown prop', { avatar: { ...avatar, prop: 'top-hat' } }],
     ['an unknown avatar part', { avatar: { ...avatar, hat: 'cap' } }],
     ['a missing avatar part', { avatar: { ...avatar, prop: undefined } }],

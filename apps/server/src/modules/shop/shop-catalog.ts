@@ -185,11 +185,17 @@ const SETS: Readonly<Record<string, { price: number; includes: string[] }>> = {
 };
 
 /**
- * Character props, named after the avatar `prop` value they unlock. The web lists the same ids
+ * Character props, named after the avatar `head` value they unlock. The web lists the same ids
  * (apps/web/src/entities/profile/model/character-items.ts), and a web test compares the two.
  */
 export const CHARACTER_ITEMS: Readonly<Record<string, { price: number }>> = {
   'santa-hat': { price: 150 },
+  sprout: { price: 80 },
+  'fried-egg': { price: 100 },
+  'mini-crown': { price: 300 },
+  'sleep-mask': { price: 120 },
+  headset: { price: 180 },
+  'coffee-cup': { price: 120 },
 };
 
 interface CatalogItem {
@@ -245,8 +251,8 @@ export function ownedItems(purchased: Iterable<string>) {
   return owned;
 }
 
-/** Whether an avatar prop has to be bought before it can be worn. */
-export const isCharacterItem = (prop: string) => Object.hasOwn(CHARACTER_ITEMS, prop);
+/** Whether a head prop has to be bought before it can be worn. */
+export const isCharacterItem = (id: string) => Object.hasOwn(CHARACTER_ITEMS, id);
 
 /** The catalog entry for an id; only the catalog's own keys, never Object.prototype names. */
 export const shopItem = (id: string) =>

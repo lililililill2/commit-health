@@ -41,7 +41,17 @@ export const AVATAR_OPTIONS = {
   body: ['male-b', 'female-b', 'male-a', 'female-a', 'female-c', 'female-d', 'male-d', 'male-c'],
   top: ['0', '1', '2', '3', '4', '5', '6', '7'],
   bot: ['0', '1', '2', '3', '4', '5', '6'],
-  prop: ['none', 'glasses', 'sunglasses', 'santa-hat'],
+  prop: ['none', 'glasses', 'sunglasses'],
+  head: [
+    'none',
+    'santa-hat',
+    'sprout',
+    'fried-egg',
+    'mini-crown',
+    'sleep-mask',
+    'headset',
+    'coffee-cup',
+  ],
 } as const;
 
 export type AvatarPart = keyof typeof AVATAR_OPTIONS;
@@ -99,6 +109,7 @@ export const DEFAULT_AVATAR: Avatar = {
   top: '1',
   bot: '1',
   prop: 'none',
+  head: 'none',
 };
 
 /** Outfits whose own colours look best untinted. */
@@ -110,11 +121,8 @@ export function withBody(avatar: Avatar, body: Avatar['body']): Avatar {
   return { ...avatar, body, top: plain ? '0' : '1', bot: plain ? '0' : '1' };
 }
 
-/** Picks every part at random; `props` are the ones this user may wear. */
-export function randomAvatar(
-  props: readonly Avatar['prop'][],
-  random: () => number = Math.random,
-): Avatar {
+/** Picks every part at random, without a head prop: those come from the shop. */
+export function randomAvatar(random: () => number = Math.random): Avatar {
   const pick = <K extends AvatarPart>(part: K) => {
     const values = AVATAR_OPTIONS[part];
     return values[Math.floor(random() * values.length)] as Avatar[K];
@@ -132,6 +140,7 @@ export function randomAvatar(
     // Skip the "model colour" entry so random outfits are always tinted.
     top: AVATAR_OPTIONS.top[1 + Math.floor(random() * (AVATAR_OPTIONS.top.length - 1))],
     bot: AVATAR_OPTIONS.bot[1 + Math.floor(random() * (AVATAR_OPTIONS.bot.length - 1))],
-    prop: props[Math.floor(random() * props.length)] ?? 'none',
+    prop: pick('prop'),
+    head: 'none',
   };
 }

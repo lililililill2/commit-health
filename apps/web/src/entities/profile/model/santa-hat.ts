@@ -1,19 +1,15 @@
-import {
-  BufferGeometry,
-  Float32BufferAttribute,
-  Group,
-  IcosahedronGeometry,
-  Mesh,
-  type Material,
-} from 'three';
+import { Group, IcosahedronGeometry, Mesh, type Material } from 'three';
+
+import { angles, loft, paint, palette, rim, type Vec3 } from './head-shapes';
 
 /*
  * The hat is built in code in the head mesh's own coordinates (every character shares one skull,
- * x ±0.17 and y up to 0.66), then moved so it can hang from the head bone.
+ * x ±0.17 and y up to 0.66).
  */
 
-/** Head bone origin in every character model. */
-const HEAD_BONE = [0, 0.343, -0.002] as const;
+const RED = palette(2, 7);
+const WHITE = palette(3, 7);
+
 /** Hair and skull above this height are tucked under the hat. */
 const TUCK_Y = 0.6;
 /** Half-size a tucked point may reach, safely inside the brim. */
@@ -22,12 +18,6 @@ const TUCK_RADIUS = 0.165;
 const BRIM_Y = 0.545;
 const BRIM_RADIUS = 0.2;
 
-const SIDES = 20;
-/** Centres of `colormap.png` cells (row 2, column 7) and (row 3, column 7). */
-const RED = [7.5 / 8, 2.5 / 4] as const;
-const WHITE = [7.5 / 8, 3.5 / 4] as const;
-
-type Vec3 = [number, number, number];
 interface Ring {
   center: Vec3;
   radius: number;
@@ -42,48 +32,6 @@ export function tuckUnderHat([x, y, z]: Vec3): Vec3 {
   const scale = Math.min(1, radius / Math.max(Math.abs(x), Math.abs(z), 1e-6));
   return [x * scale, Math.min(y, TUCK_Y), z * scale];
 }
-
-/** A point on a rounded square, which follows the blocky skull better than a circle. */
-function rim(angle: number, radius: number, square: number): [number, number] {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  const power = 2 / (2 + square * 2);
-  return [
-    Math.sign(c) * Math.abs(c) ** power * radius,
-    Math.sign(s) * Math.abs(s) ** power * radius,
-  ];
-}
-
-/** Skins consecutive rings of points into one smooth surface of a single palette colour. */
-function loft(rings: Vec3[][], uv: readonly [number, number]) {
-  const geometry = new BufferGeometry();
-  const index: number[] = [];
-  const size = rings[0].length;
-  for (let r = 0; r < rings.length - 1; r++)
-    for (let i = 0; i < size; i++) {
-      const a = r * size + i;
-      const b = r * size + ((i + 1) % size);
-      index.push(a, a + size, b, b, a + size, b + size);
-    }
-  geometry.setAttribute('position', new Float32BufferAttribute(rings.flat(2), 3));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  return paint(geometry, uv);
-}
-
-function paint(geometry: BufferGeometry, uv: readonly [number, number]) {
-  const count = geometry.attributes.position.count;
-  geometry.setAttribute(
-    'uv',
-    new Float32BufferAttribute(
-      Array.from({ length: count }, () => uv).flatMap((cell) => [...cell]),
-      2,
-    ),
-  );
-  return geometry;
-}
-
-const angles = Array.from({ length: SIDES }, (_, i) => (i / SIDES) * Math.PI * 2);
 
 /** The red cone: upright over the skull, then folding over to the character's side. */
 function cone() {
@@ -123,15 +71,11 @@ function brim() {
   );
 }
 
-/** Builds the hat once; characters wear clones that share its geometry. */
 export function createSantaHat(material: Material): Group {
   const pompom = paint(new IcosahedronGeometry(0.05, 2), WHITE).translate(0.238, 0.632, -0.01);
   const hat = new Group();
   for (const geometry of [cone(), brim(), pompom]) {
-    geometry.translate(-HEAD_BONE[0], -HEAD_BONE[1], -HEAD_BONE[2]);
-    const mesh = new Mesh(geometry, material);
-    mesh.castShadow = true;
-    hat.add(mesh);
+    hat.add(new Mesh(geometry, material));
   }
   return hat;
 }

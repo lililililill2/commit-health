@@ -105,7 +105,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
   const design = useMemo(() => roomDesignOf(wornKey.split(',')), [wornKey]);
   const triedProp = tryOn ? characterItem(tryOn)?.id : undefined;
   const shownAvatar = useMemo(
-    () => (triedProp ? { ...profile.avatar, prop: triedProp } : profile.avatar),
+    () => (triedProp ? { ...profile.avatar, head: triedProp } : profile.avatar),
     [profile.avatar, triedProp],
   );
   // The camera's focus timeline also slides the panel, so both move as one.
@@ -387,6 +387,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       {shop && (
         <ShopPanel
           selection={shopping}
+          head={profile.avatar.head}
           closing={shop.closing}
           onClose={closeShop}
           onClosed={removeShop}

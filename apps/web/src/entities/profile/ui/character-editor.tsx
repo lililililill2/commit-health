@@ -17,7 +17,6 @@ import {
   type Avatar,
   type PaletteCell,
 } from '../model/avatar-options';
-import { characterItem } from '../model/character-items';
 import { renderAvatarThumbnails, type AvatarThumbnails } from '../model/avatar-thumbnails';
 import { AvatarPreview } from './avatar-preview';
 
@@ -47,23 +46,19 @@ const PROP_LABEL: Record<Avatar['prop'], string> = {
   none: '없음',
   glasses: '안경',
   sunglasses: '선글라스',
-  'santa-hat': '산타 모자',
 };
 const ghostButtonClass =
   'flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-[#d9e3e6] bg-white px-4 text-sm font-medium text-[#1b2a31] hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9] disabled:cursor-not-allowed disabled:opacity-50';
 
 /**
- * 3D preview plus part tabs. Every option is available from the start, except props sold in the
- * shop: those are locked until bought, and left out while `owned` is unknown (as in onboarding).
+ * 3D preview plus part tabs. Every option is available from the start. Head props are bought and
+ * put on in the shop, so the character just keeps the one it wears.
  */
 export function CharacterEditor({
   avatar,
-  owned,
   onChange,
 }: {
   avatar: Avatar;
-  /** Shop item ids the user has bought. */
-  owned?: readonly string[];
   onChange: (avatar: Avatar) => void;
 }) {
   const [tab, setTab] = useState<Tab>(TABS[0]);
@@ -98,9 +93,6 @@ export function CharacterEditor({
     onChange(previous);
   };
 
-  const usable = (prop: Avatar['prop']) =>
-    !characterItem(prop) || prop === avatar.prop || Boolean(owned?.includes(prop));
-  const props = AVATAR_OPTIONS.prop.filter((prop) => owned || usable(prop));
   const values = AVATAR_OPTIONS[tab.part] as readonly string[];
   const current = avatar[tab.part];
 
@@ -157,23 +149,21 @@ export function CharacterEditor({
             </div>
           ) : tab.part === 'prop' ? (
             <div role="radiogroup" aria-label={tab.label} className="flex flex-wrap gap-2">
-              {props.map((value) => (
+              {AVATAR_OPTIONS.prop.map((value) => (
                 <button
                   key={value}
                   type="button"
                   role="radio"
                   aria-checked={value === current}
-                  disabled={!usable(value)}
                   onClick={() => select(value)}
                   className={cn(
-                    'h-10 cursor-pointer rounded-full px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9] disabled:cursor-not-allowed disabled:opacity-60',
+                    'h-10 cursor-pointer rounded-full px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]',
                     value === current
                       ? 'border-2 border-[#397ea9] bg-[#f2f6f5] font-bold text-[#1b2a31]'
                       : 'border border-[#d9e3e6] bg-white text-[#4a5f69]',
                   )}
                 >
                   {PROP_LABEL[value]}
-                  {!usable(value) && ' · 상점에서 구매'}
                 </button>
               ))}
             </div>
@@ -216,7 +206,7 @@ export function CharacterEditor({
           <button
             type="button"
             className={ghostButtonClass}
-            onClick={() => change(randomAvatar(props.filter(usable)))}
+            onClick={() => change({ ...randomAvatar(), head: avatar.head })}
           >
             <Image src="/onboarding/random.svg" alt="" width={18} height={18} />
             랜덤
