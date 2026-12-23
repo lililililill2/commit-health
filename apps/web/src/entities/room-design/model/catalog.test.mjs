@@ -11,7 +11,10 @@ import {
   roomDesignOf,
   thumbnailOf,
 } from './catalog.ts';
-import { SHOP_CATALOG } from '../../../../../server/src/modules/shop/shop-catalog.ts';
+import {
+  CHARACTER_ITEMS,
+  SHOP_CATALOG,
+} from '../../../../../server/src/modules/shop/shop-catalog.ts';
 
 const asset = (path) => new URL(`../../../../public${path}`, import.meta.url);
 const singles = DESIGN_ITEMS.filter((item) => item.slot);
@@ -26,7 +29,8 @@ test('every item has a picture and every design its 3D model', () => {
 test('the server sells the same items for the same prices', () => {
   const web = DESIGN_ITEMS.map(({ id, slot, price, includes }) => [id, { price, slot, includes }]);
   const plain = (value) => JSON.parse(JSON.stringify(value));
-  assert.deepEqual(plain(Object.fromEntries(web)), plain(SHOP_CATALOG));
+  // Character props are compared with the profile's own list.
+  assert.deepEqual(plain({ ...Object.fromEntries(web), ...CHARACTER_ITEMS }), plain(SHOP_CATALOG));
 });
 
 test('a set holds at most one design per part and costs less than buying them apart', () => {

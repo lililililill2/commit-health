@@ -9,6 +9,8 @@ export {
   withBody,
 } from './model/avatar-options';
 export type { Avatar, AvatarPart, PaletteCell } from './model/avatar-options';
+export { CHARACTER_ITEMS, characterItem } from './model/character-items';
+export type { CharacterItem } from './model/character-items';
 export { createAvatar, loadAvatarAssets } from './model/avatar-builder';
 export type { AvatarAssets, AvatarInstance } from './model/avatar-builder';
 export { avatarFace } from './model/avatar-face';

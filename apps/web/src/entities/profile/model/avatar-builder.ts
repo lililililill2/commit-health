@@ -24,6 +24,7 @@ import {
   TOP_PALETTE,
   type Avatar,
 } from './avatar-options';
+import { createSantaHat, tuckUnderHat } from './santa-hat';
 
 /*
  * Ported from the character-maker prototype. Each character model labels its head triangles
@@ -69,7 +70,8 @@ interface BodyData {
 
 export interface AvatarAssets {
   models: Record<string, PartGltf>;
-  props: Record<keyof typeof PROP_FILES, GLTF>;
+  /** Ready to hang from the head bone. */
+  props: Record<Exclude<Avatar['prop'], 'none'>, Object3D>;
   material: MeshStandardMaterial;
 }
 
@@ -103,7 +105,13 @@ export function loadAvatarAssets(): Promise<AvatarAssets> {
       load(PROP_FILES.glasses),
       load(PROP_FILES.sunglasses),
     ]);
-    return { models, props: { glasses, sunglasses }, material };
+    for (const { scene } of [glasses, sunglasses]) scene.position.set(0, ...PROP_OFFSET);
+    const props = {
+      glasses: glasses.scene,
+      sunglasses: sunglasses.scene,
+      'santa-hat': createSantaHat(material),
+    };
+    return { models, props, material };
   })().catch((error: unknown) => {
     assetsPromise = undefined;
     throw error;
@@ -171,7 +179,11 @@ export function buildHeadGeometry(assets: AvatarAssets, avatar: Partial<Avatar>)
             else if (hairColor && hairLike && triangleLabel !== 'A')
               [u, v] = moveUv(u, v, hairColor[0], hairColor[1]);
             out.uv.push(u, v);
-          } else for (let c = 0; c < size; c++) out[name].push(attribute.array[i * size + c]);
+          } else if (name === 'position' && avatar.prop === 'santa-hat')
+            out.position.push(
+              ...tuckUnderHat([attribute.getX(i), attribute.getY(i), attribute.getZ(i)]),
+            );
+          else for (let c = 0; c < size; c++) out[name].push(attribute.array[i * size + c]);
         }
       }
     }
@@ -431,9 +443,7 @@ export function createAvatar(assets: AvatarAssets, avatar: Avatar): AvatarInstan
   head.bind(body.skeleton, originalHead.bindMatrix.clone());
 
   if (avatar.prop !== 'none') {
-    const prop = assets.props[avatar.prop].scene.clone();
-    prop.position.set(0, ...PROP_OFFSET);
-    findPart(root, 'head')?.add(prop);
+    findPart(root, 'head')?.add(assets.props[avatar.prop].clone());
   }
 
   const arms = ['arm-left', 'arm-right'].map((name) => findPart(root, name)).filter(Boolean);

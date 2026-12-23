@@ -40,7 +40,7 @@ export const AVATAR_OPTIONS = {
   body: ['male-b', 'female-b', 'male-a', 'female-a', 'female-c', 'female-d', 'male-d', 'male-c'],
   top: ['0', '1', '2', '3', '4', '5', '6', '7'],
   bot: ['0', '1', '2', '3', '4', '5', '6'],
-  prop: ['none', 'glasses', 'sunglasses'],
+  prop: ['none', 'glasses', 'sunglasses', 'santa-hat'],
 } as const;
 
 export type AvatarPart = keyof typeof AVATAR_OPTIONS;

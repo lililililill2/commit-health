@@ -1,7 +1,13 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 
 import { Prisma, type UserProfile } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { isCharacterItem } from '../shop/shop-catalog.js';
 import { AVATAR_OPTIONS, type Avatar, type AvatarPart } from './avatar-options.js';
 import { GOAL_STEPS, type SaveProfileDto } from './profile.dto.js';
 
@@ -38,6 +44,14 @@ export class ProfileService {
     for (const [field, valid] of Object.entries(GOAL_STEPS))
       if (!valid(input[field as keyof typeof GOAL_STEPS]))
         throw new BadRequestException('목표 값을 확인해 주세요.');
+    const { prop } = input.avatar;
+    if (isCharacterItem(prop)) {
+      const bought = await this.prisma.client.shopPurchase.findFirst({
+        where: { userId, itemId: prop },
+        select: { itemId: true },
+      });
+      if (!bought) throw new ForbiddenException('상점에서 먼저 사야 하는 소품이에요.');
+    }
     // Store only known parts in a fixed order; the DTO already rejected unknown values.
     const avatar = Object.fromEntries(PARTS.map((part) => [part, input.avatar[part]]));
     const data = {

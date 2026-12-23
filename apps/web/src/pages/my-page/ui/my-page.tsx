@@ -16,6 +16,7 @@ import {
 import { useSession } from '@/entities/session';
 import { formatSleepDuration } from '@/entities/sleep';
 import { CharacterButton, GoalChip, NicknameButton } from '@/features/edit-profile';
+import { useWallet } from '@/features/shop';
 import { cn } from '@/shared/lib';
 import { RECORD_META, RecordGraph } from '@/widgets/record-graph';
 
@@ -45,13 +46,14 @@ const CARD_VALUE: Record<DailyRecordKind, (summary: Summary, profile: Profile) =
 };
 
 function ProfileCard({ userId, profile }: { userId: string; profile: Profile }) {
+  const wallet = useWallet();
   return (
     <section
       aria-labelledby="my-page-title"
       className={`${surface} flex flex-wrap items-center gap-x-8 gap-y-6 p-5 sm:p-7`}
     >
       <div className="flex min-w-60 items-center gap-5">
-        <CharacterButton userId={userId} profile={profile} />
+        <CharacterButton userId={userId} profile={profile} owned={wallet.data?.owned} />
         <div className="space-y-1">
           <div className="flex items-center gap-1">
             <h1 id="my-page-title" className="text-[22px] font-bold">

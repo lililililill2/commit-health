@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
+import { characterItem } from '@/entities/profile';
 import { designItem, thumbnailOf, type DesignItem } from '@/entities/room-design';
 import { cn } from '@/shared/lib';
 
@@ -44,6 +45,8 @@ export function ShopPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const state = item && purchaseState(item, wallet.data);
   const worn = Boolean(item && wallet.data && isWorn(item, wallet.data.equipped));
+  // Worn in the character editor, so the shop only sells it.
+  const forCharacter = Boolean(item && characterItem(item.id));
   const pending = purchase.isPending || equip.isPending;
   const error = purchase.error ?? equip.error;
 
@@ -58,7 +61,12 @@ export function ShopPanel({
     choose(() => undefined);
     if (state?.kind === 'ready')
       purchase.mutate(chosen.id, {
-        onSuccess: () => setNotice(`${chosen.name} 구매 완료! 방에 바로 적용했어요.`),
+        onSuccess: () =>
+          setNotice(
+            forCharacter
+              ? `${chosen.name} 구매 완료! 마이페이지의 캐릭터 꾸미기에서 쓸 수 있어요.`
+              : `${chosen.name} 구매 완료! 방에 바로 적용했어요.`,
+          ),
       });
     else {
       equip.mutate(
@@ -121,9 +129,7 @@ export function ShopPanel({
           >
             상점
           </h2>
-          <p className="text-[13px] text-[#55656f]">
-            상품을 누르면 내 방에 미리 입혀 볼 수 있어요.
-          </p>
+          <p className="text-[13px] text-[#55656f]">상품을 누르면 미리 입혀 볼 수 있어요.</p>
         </div>
         <div className="shrink-0 text-right" aria-live="polite">
           <p className="rounded-full bg-[#e3f0f7] px-3.5 py-1.5 text-sm font-bold text-[#2f6c92] tabular-nums">
@@ -250,7 +256,12 @@ export function ShopPanel({
             </div>
             <button
               type="button"
-              disabled={pending || state.kind === 'loading' || state.kind === 'short'}
+              disabled={
+                pending ||
+                state.kind === 'loading' ||
+                state.kind === 'short' ||
+                (forCharacter && state.kind === 'owned')
+              }
               onClick={() => act(item)}
               className={cn(
                 'flex h-12 w-full cursor-pointer items-center justify-center rounded-[14px] text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] disabled:cursor-default disabled:opacity-50',
@@ -266,7 +277,9 @@ export function ShopPanel({
                   : worn
                     ? '방에서 빼기'
                     : state.kind === 'owned'
-                      ? '방에 적용하기'
+                      ? forCharacter
+                        ? '캐릭터 꾸미기에서 쓸 수 있어요'
+                        : '방에 적용하기'
                       : state.kind === 'short'
                         ? `${price.format(state.missing)} 코인이 더 필요해요`
                         : state.kind === 'loading'

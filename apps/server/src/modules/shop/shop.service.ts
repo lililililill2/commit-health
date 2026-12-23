@@ -242,7 +242,8 @@ export class ShopService {
 
   /** Puts an owned design (or every part of an owned set) on the room, or takes it off. */
   async equip(userId: string, itemId: string, on: boolean) {
-    if (!shopItem(itemId)) throw new NotFoundException('없는 상품이에요.');
+    // Character props are worn through the profile, not put on the room.
+    if (!designsOf(itemId).length) throw new NotFoundException('없는 상품이에요.');
     return this.prisma.client.$transaction(async (tx) => {
       // The wallet takes the user's shop lock, which this then holds until it is saved.
       const wallet = await this.wallet(userId, tx);

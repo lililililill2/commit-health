@@ -52,6 +52,7 @@ const profiles = {
   findUnique: jest.fn<Fn>().mockResolvedValue(null),
   upsert: jest.fn<Fn>().mockResolvedValue(stored),
 };
+const purchases = { findFirst: jest.fn<Fn>() };
 
 describe('User profile', () => {
   let app: INestApplication<Server>;
@@ -68,7 +69,7 @@ describe('User profile', () => {
       .overrideProvider(ConfigService)
       .useValue(new ConfigService({ NODE_ENV: 'test', CORS_ORIGIN: origin, FRONTEND_URL: origin }))
       .overrideProvider(PrismaService)
-      .useValue({ client: { userProfile: profiles } })
+      .useValue({ client: { userProfile: profiles, shopPurchase: purchases } })
       .overrideProvider(AuthService)
       .useValue({
         resolveSession: (token?: string) =>
@@ -84,6 +85,7 @@ describe('User profile', () => {
     jest.clearAllMocks();
     profiles.findUnique.mockResolvedValue(null);
     profiles.upsert.mockResolvedValue(stored);
+    purchases.findFirst.mockResolvedValue(null);
   });
   afterAll(() => app?.close());
 
@@ -128,6 +130,21 @@ describe('User profile', () => {
     );
   });
 
+  it('saves a shop prop only for a user who bought it', async () => {
+    const wearing = { ...avatar, prop: 'santa-hat' };
+    await save({ ...input, avatar: wearing }).expect(403);
+    expect(profiles.upsert).not.toHaveBeenCalled();
+    expect(purchases.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId, itemId: 'santa-hat' } }),
+    );
+
+    purchases.findFirst.mockResolvedValue({ itemId: 'santa-hat' });
+    await save({ ...input, avatar: wearing }).expect(200);
+    expect(profiles.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ create: expect.objectContaining({ avatar: wearing }) }),
+    );
+  });
+
   it('requires a session and CSRF', async () => {
     await http().get('/api/profile').expect(401);
     await session(http().put('/api/profile')).send(input).expect(403);
@@ -157,6 +174,7 @@ describe('User profile', () => {
     ['more than daily weekly sessions', { stretchingPerWeek: 8 }],
     ['steps goal off the 500-step grid', { stepsGoal: 8_100 }],
     ['an unknown hair style', { avatar: { ...avatar, hair: 'mohawk' } }],
+    ['an unknown prop', { avatar: { ...avatar, prop: 'top-hat' } }],
     ['an unknown avatar part', { avatar: { ...avatar, hat: 'cap' } }],
     ['a missing avatar part', { avatar: { ...avatar, prop: undefined } }],
     ['no avatar', { avatar: undefined }],

@@ -11,10 +11,12 @@ import { EditDialog, primaryButtonClass } from './edit-dialog';
 function CharacterDialog({
   userId,
   profile,
+  owned,
   onClose,
 }: {
   userId: string;
   profile: Profile;
+  owned?: readonly string[];
   onClose: () => void;
 }) {
   const [avatar, setAvatar] = useState(profile.avatar);
@@ -25,12 +27,13 @@ function CharacterDialog({
     <EditDialog
       wide
       title="캐릭터 꾸미기"
-      description="모든 옵션을 자유롭게 바꿀 수 있어요. 방의 캐릭터도 같이 바뀌어요."
+      description="자유롭게 바꿔 보세요. 방의 캐릭터도 같이 바뀌어요."
       onClose={onClose}
       onSubmit={() => save.mutate({ avatar }, { onSuccess: onClose })}
     >
       <CharacterEditor
         avatar={avatar}
+        owned={owned}
         onChange={(next) => {
           setAvatar(next);
           save.reset();
@@ -60,7 +63,16 @@ function CharacterDialog({
 }
 
 /** The character on the my page; clicking it opens the character editor. */
-export function CharacterButton({ userId, profile }: { userId: string; profile: Profile }) {
+export function CharacterButton({
+  userId,
+  profile,
+  owned,
+}: {
+  userId: string;
+  profile: Profile;
+  /** Shop item ids the user has bought; unset until they are known. */
+  owned?: readonly string[];
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -88,7 +100,14 @@ export function CharacterButton({ userId, profile }: { userId: string; profile: 
           </svg>
         </span>
       </button>
-      {open && <CharacterDialog userId={userId} profile={profile} onClose={() => setOpen(false)} />}
+      {open && (
+        <CharacterDialog
+          userId={userId}
+          profile={profile}
+          owned={owned}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }

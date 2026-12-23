@@ -154,6 +154,20 @@ describe('Shop', () => {
     });
   });
 
+  it('sells a character prop without changing the room', async () => {
+    await buy('santa-hat').expect(200);
+    expect(db.shopPurchase.create).toHaveBeenCalledWith({
+      data: { userId: me, itemId: 'santa-hat', price: 150 },
+    });
+    expect(db.roomDesign.createMany).toHaveBeenCalledWith({ data: [] });
+    db.shopPurchase.findMany.mockResolvedValue([{ itemId: 'santa-hat', price: 150 }]);
+    await buy('santa-hat').expect(409);
+    await session(http().put('/api/shop/room'))
+      .set('X-CSRF-Token', csrfToken)
+      .send({ itemId: 'santa-hat', on: true })
+      .expect(404);
+  });
+
   it('gives back the coins of goods no longer sold', async () => {
     db.shopPurchase.findMany.mockResolvedValue([{ itemId: 'round-glasses', price: 120 }]);
     const { body } = (await session(http().get('/api/shop/wallet')).expect(200)) as {
