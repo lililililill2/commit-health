@@ -2,13 +2,14 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { useTodayActivity } from '@/entities/activity';
 import { useAppDevice, useTodayAppMetrics } from '@/entities/app-device';
 import { useTodayCaffeine } from '@/entities/caffeine';
 import { useTodayMealProgress } from '@/entities/meal';
 import type { Profile } from '@/entities/profile';
+import { roomDesignOf } from '@/entities/room-design';
 import { useTodaySleep } from '@/entities/sleep';
 import { MeditationOverlay, useMeditation } from '@/features/record-activity';
 import {
@@ -30,16 +31,9 @@ import {
   RoomViewer,
   type RoomItemKey,
   type RoomItemStatus,
-  type RoomLayer,
+  type RoomShowcase,
 } from '@/features/room-viewer';
-import {
-  CoinChip,
-  GiftInbox,
-  ShopPanel,
-  useShopSelection,
-  useWallet,
-  type PreviewLayer,
-} from '@/features/shop';
+import { CoinChip, GiftInbox, ShopPanel, useShopSelection, useWallet } from '@/features/shop';
 import { cn } from '@/shared/lib';
 
 import { RecordPanel } from './record-panel';
@@ -73,6 +67,9 @@ const POINT_ORDER: RoomItemKey[] = [
   'meditate',
 ];
 
+/** While the shop is open objects are not pressed, and every part of the room stays clear. */
+const BROWSING: RoomShowcase = { clear: ['character', 'furniture', 'walls'], closeUp: false };
+
 /** Main screen: the 3D room with today's progress and the text menu beside it. */
 export function RoomStage({ userId, profile }: { userId: string; profile: Profile }) {
   const [panel, setPanel] = useState<{ key: RoomItemKey; closing: boolean } | null>(null);
@@ -83,18 +80,19 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
   const panelRef = useRef<HTMLElement>(null);
   const [shop, setShop] = useState<{ closing: boolean } | null>(null);
   const closeShop = useCallback(() => setShop((current) => current && { closing: true }), []);
-  const removeShop = useCallback(() => setShop(null), []);
   const shopping = useShopSelection();
+  const { clear: clearPick } = shopping;
+  const removeShop = useCallback(() => {
+    setShop(null);
+    clearPick();
+  }, [clearPick]);
   // While the shop is open the room moves aside and becomes its preview.
   const browsing = shop !== null && !shop.closing;
-  const showcase = browsing
-    ? {
-        clear: shopping.clear.filter(
-          (layer: PreviewLayer): layer is RoomLayer => layer !== 'background',
-        ),
-        closeUp: shopping.tab === 'cosmetic',
-      }
-    : null;
+  const wallet = useWallet();
+  // What the room wears, with the item being tried on over it while the shop is open.
+  const tryOn = browsing ? shopping.item?.id : undefined;
+  const wornKey = [...(wallet.data?.equipped ?? []), ...(tryOn ? [tryOn] : [])].join(',');
+  const design = useMemo(() => roomDesignOf(wornKey.split(',')), [wornKey]);
   // The camera's focus timeline also slides the panel, so both move as one.
   const slidePanel = useCallback((amount: number) => {
     const element = panelRef.current;
@@ -134,7 +132,6 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
   const [talking, setTalking] = useState(false);
   const [checking, setChecking] = useState(false);
   const hideCheck = useCallback(() => setChecking(false), []);
-  const wallet = useWallet();
   // Locked (grey, "opens tomorrow") until some period has enough records, as on the first day.
   const retroStatus = useRetrospectiveStatus(userId);
   const retroOpen = retroStatus.data?.periods.some((item) => item.open);
@@ -197,9 +194,10 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       <div
         aria-hidden="true"
         className={cn(
-          'pointer-events-none absolute inset-0 bg-white transition-opacity duration-300 motion-reduce:transition-none',
-          browsing && !shopping.clear.includes('background') ? 'opacity-60' : 'opacity-0',
+          'pointer-events-none absolute inset-0 bg-cover bg-center transition-opacity duration-300 motion-reduce:transition-none',
+          design.sky ? 'opacity-100' : 'opacity-0',
         )}
+        style={design.sky ? { backgroundImage: `url(${design.sky})` } : undefined}
       />
       <div
         className={cn(
@@ -215,7 +213,8 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           onFocusAmount={slidePanel}
           statuses={statuses}
           avatar={profile.avatar}
-          showcase={showcase}
+          showcase={browsing ? BROWSING : null}
+          design={design}
           onCharacterSelect={startTalk}
           characterTag={
             canTalk && !talking && wallet.data && retroStatus.data
@@ -281,7 +280,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className="flex items-center gap-2.5 rounded-[14px] bg-white/72 py-2.5 pr-4.5 pl-3 text-[15px] font-medium text-[#1f2e3b] shadow-[0_4px_12px_rgb(31_51_71/0.06)] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
+                  className="flex items-center gap-2.5 rounded-[14px] bg-white/90 py-2.5 pr-4.5 pl-3 text-[15px] font-medium text-[#1f2e3b] shadow-[0_4px_12px_rgb(31_51_71/0.06)] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
                 >
                   <Image src={item.icon} alt="" width={18} height={18} />
                   {item.label}
@@ -344,7 +343,10 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
         hidden={step !== undefined || shop !== null || meditating || talking}
         className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center sm:bottom-12 text-[13px] text-[#55656f]"
       >
-        드래그해서 방을 돌려 보세요 · 이름표가 붙은 물건을 누르면 기록해요
+        {/* A pill keeps the hint readable on any bought background. */}
+        <span className={cn(design.sky && 'inline-block rounded-full bg-white/85 px-4 py-1.5')}>
+          드래그해서 방을 돌려 보세요 · 이름표가 붙은 물건을 누르면 기록해요
+        </span>
       </p>
       {step && !panel && !shop && !meditating && (
         <TutorialDialogue

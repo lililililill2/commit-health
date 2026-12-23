@@ -1,28 +1,37 @@
 /**
- * Prices the server charges. The web shop lists the same ids with names and art
- * (apps/web/src/features/shop/model/shop-catalog.ts); keep the two in step.
+ * Prices the server charges. Every theme redesigns each part of the room (`berry-bed`) and is
+ * sold whole as a set (`berry-set`). The web lists the same ids with names and colours
+ * (apps/web/src/entities/room-design/model/catalog.ts); keep the two in step.
  */
-export const SHOP_CATALOG: Readonly<Record<string, { price: number; includes?: string[] }>> = {
-  'round-glasses': { price: 120 },
-  'star-pin': { price: 90 },
-  'knit-beanie': { price: 150 },
-  'check-scarf': { price: 140 },
-  'wood-desk': { price: 300 },
-  'desk-lamp': { price: 180 },
-  monstera: { price: 120 },
-  'round-rug': { price: 220 },
-  'mint-stripe': { price: 200 },
-  'cloud-sky': { price: 220 },
-  'wood-panel': { price: 260 },
-  'sunset-campus': { price: 250 },
-  'starry-night': { price: 280 },
-  'cherry-field': { price: 300 },
-  'new-semester': {
-    price: 700,
-    includes: ['knit-beanie', 'wood-desk', 'desk-lamp', 'mint-stripe'],
-  },
-  'all-nighter': { price: 480, includes: ['round-glasses', 'desk-lamp', 'starry-night'] },
-};
+export const ROOM_THEMES = ['berry', 'night', 'forest', 'retro'] as const;
+/** Price of one design for each part of the room. */
+export const ROOM_SLOTS = {
+  wall: 130,
+  sky: 130,
+  bed: 130,
+  desk: 110,
+  table: 110,
+  coffee: 100,
+  rug: 90,
+} as const;
+export const SET_PRICE = 640;
+
+interface CatalogItem {
+  price: number;
+  /** Part of the room it changes; a set has none of its own. */
+  slot?: string;
+  includes?: string[];
+}
+
+export const SHOP_CATALOG: Readonly<Record<string, CatalogItem>> = Object.fromEntries(
+  ROOM_THEMES.flatMap((theme): [string, CatalogItem][] => {
+    const parts = Object.entries(ROOM_SLOTS).map(([slot, price]): [string, CatalogItem] => [
+      `${theme}-${slot}`,
+      { price, slot },
+    ]);
+    return [...parts, [`${theme}-set`, { price: SET_PRICE, includes: parts.map(([id]) => id) }]];
+  }),
+);
 
 /** Coins for each of the six daily records saved on a day. */
 export const COINS_PER_RECORD = 10;
@@ -70,3 +79,10 @@ export function alreadyOwned(id: string, owned: ReadonlySet<string>) {
   const includes = shopItem(id)?.includes;
   return includes?.length ? includes.every((content) => owned.has(content)) : owned.has(id);
 }
+
+/** The single designs an item puts on the room: itself, or everything in a set. */
+export const designsOf = (id: string) =>
+  (shopItem(id)?.includes ?? [id]).flatMap((itemId) => {
+    const slot = shopItem(itemId)?.slot;
+    return slot ? [{ slot, itemId }] : [];
+  });

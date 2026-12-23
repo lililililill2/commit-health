@@ -20,6 +20,8 @@ const ownerOf = (object: Object3D, room: Object3D) => {
 
 const materialKey = (material: MeshStandardMaterial, geometry: BufferGeometry) =>
   [
+    // Parts a shop design repaints stay apart even while they share a colour.
+    material.userData?.part,
     material.color?.getHexString(),
     material.emissive?.getHexString(),
     material.emissiveIntensity,

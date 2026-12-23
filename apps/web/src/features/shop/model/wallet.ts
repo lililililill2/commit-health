@@ -30,6 +30,8 @@ export interface Wallet {
   };
   /** Item ids owned, packages already opened into their contents. */
   owned: string[];
+  /** Designs now on the room, one per part. */
+  equipped: string[];
 }
 
 export const walletKey = (userId: string | undefined) => ['shop', 'wallet', userId] as const;
@@ -71,11 +73,24 @@ export function usePurchase() {
   });
 }
 
+/** Puts an owned design on the room or takes it off. */
+export function useEquip() {
+  const userId = useSession().data?.user.id;
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { itemId: string; on: boolean }) =>
+      (await apiClient.put<Wallet>('shop/room', input, { headers: await csrfHeaders(userId) }))
+        .data,
+    onSuccess: (wallet) => queryClient.setQueryData(walletKey(userId), wallet),
+    onError: () => queryClient.invalidateQueries({ queryKey: walletKey(userId) }),
+  });
+}
+
 /** The server's reason for a refused purchase, or a general one. */
 export function purchaseError(error: unknown) {
-  if (isAxiosError(error) && [400, 404, 409].includes(error.response?.status ?? 0)) {
+  if (isAxiosError(error) && [400, 403, 404, 409].includes(error.response?.status ?? 0)) {
     const message: unknown = error.response?.data?.message;
     if (typeof message === 'string') return message;
   }
-  return '구매하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  return '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 }

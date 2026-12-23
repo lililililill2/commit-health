@@ -69,6 +69,8 @@ export interface FriendRoom {
   dailyRecordTarget: number;
   doneToday: number;
   done: FriendRoomRecords;
+  /** Shop designs the friend put on the room. */
+  designs: string[];
   /** Records per day over the last weeks, counts only. */
   heatmap: { from: string; today: string; days: { date: string; count: number }[] };
 }

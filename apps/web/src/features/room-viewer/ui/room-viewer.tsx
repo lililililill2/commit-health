@@ -15,6 +15,7 @@ import {
 } from 'react';
 
 import { createAvatar, loadAvatarAssets, type Avatar, type AvatarAssets } from '@/entities/profile';
+import type { RoomDesign } from '@/entities/room-design';
 import { cn } from '@/shared/lib';
 import type { PerspectiveCamera, Vector3 } from 'three';
 
@@ -25,6 +26,7 @@ import {
   type RoomItemKey,
   type RoomItemStatus,
 } from '../model/room-config';
+import { paintRoom } from '../model/paint-room';
 import {
   createRoomRuntime,
   isShown,
@@ -36,6 +38,9 @@ import {
 
 type Statuses = Partial<Record<RoomItemKey, RoomItemStatus>>;
 
+/** The room's own look. */
+const PLAIN: RoomDesign = { paint: {} };
+
 function RoomScene({
   runtime,
   focused,
@@ -43,6 +48,7 @@ function RoomScene({
   statuses,
   avatar,
   showcase,
+  design,
   onHoverChange,
   onSelect,
   onCharacterSelect,
@@ -55,6 +61,7 @@ function RoomScene({
   statuses: Statuses;
   avatar?: Avatar;
   showcase: RoomShowcase | null;
+  design?: RoomDesign;
   onHoverChange: (key: RoomItemKey | null) => void;
   onSelect: (key: RoomItemKey) => void;
   onCharacterSelect?: () => void;
@@ -78,6 +85,11 @@ function RoomScene({
     runtime.attachRoom(scene);
     onReady();
   }, [runtime, scene, onReady]);
+  // After attachRoom, which gives the parts the materials that are painted here.
+  useEffect(() => {
+    const wallpaper = paintRoom(scene, design ?? PLAIN);
+    return () => wallpaper?.dispose();
+  }, [scene, design]);
   useEffect(() => runtime.setRenderer(gl), [runtime, gl]);
   useEffect(() => runtime.setControls(controls), [runtime, controls]);
   useEffect(() => runtime.focus(focused, camera as PerspectiveCamera), [runtime, focused, camera]);
@@ -212,6 +224,7 @@ export function RoomViewer({
   statuses,
   avatar,
   showcase = null,
+  design,
   onSelect,
   onRotate,
   onCharacterSelect,
@@ -230,6 +243,8 @@ export function RoomViewer({
   avatar?: Avatar;
   /** Shop preview: which parts stay clear, and whether to face the character up close. */
   showcase?: RoomShowcase | null;
+  /** Shop designs the room wears; memoize it, since a new object repaints the room. */
+  design?: RoomDesign;
   /** Omitted for a friend's room: objects only show whether they are done and cannot be opened. */
   onSelect?: (key: RoomItemKey) => void;
   /** Pressing the character; omitted where it cannot be talked to. */
@@ -306,6 +321,7 @@ export function RoomViewer({
               statuses={statuses}
               avatar={avatar}
               showcase={showcase}
+              design={design}
               onHoverChange={setHovered}
               onSelect={onSelect ?? ignoreSelect}
               onCharacterSelect={onCharacterSelect}

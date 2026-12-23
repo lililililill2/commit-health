@@ -29,6 +29,7 @@ model User {
   friendsSent          Friendship[]          @relation("FriendshipRequester")
   friendsReceived      Friendship[]          @relation("FriendshipAddressee")
   shopPurchases        ShopPurchase[]
+  roomDesigns          RoomDesign[]
   giftsSent            CoinGift[]            @relation("CoinGiftSender")
   giftsReceived        CoinGift[]            @relation("CoinGiftReceiver")
   coinSettlement       CoinSettlement?
@@ -282,6 +283,18 @@ model ShopPurchase {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, itemId])
+}
+
+/// The shop design the user put on one part of the room; no row means the room's own look.
+model RoomDesign {
+  userId    String   @db.Uuid
+  /// Part of the room (`wall`, `sky`, `bed`, ...), so each part wears one design at a time.
+  slot      String   @db.VarChar(20)
+  itemId    String   @db.VarChar(40)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, slot])
 }
 
 /// A friend's daily reminder: the sender writes one line and the system, not the sender, gives
