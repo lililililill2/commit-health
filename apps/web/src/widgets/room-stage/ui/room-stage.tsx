@@ -36,7 +36,7 @@ import {
 } from '@/features/room-viewer';
 import { CoinChip, GiftInbox, ShopPanel, useShopSelection, useWallet } from '@/features/shop';
 
-import { QuietMood } from './quiet-mood';
+import { QuietHint } from './quiet-hint';
 import { RecordPanel } from './record-panel';
 
 const MENU = [
@@ -179,7 +179,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
   const canTalk = !tutorialActive && !panel && !shop && !meditating;
   // Locked until some period has enough records: hovering explains why, pressing does nothing.
   const retroLocked = Boolean(retroStatus.data) && !retroOpen;
-  // Every control gone, only the slowly turning room; a press (not a drag) brings them back.
+  // Every control gone, only the room; a press (not a drag) brings them back.
   const [quiet, setQuiet] = useState(false);
   const quietButton = useRef<HTMLButtonElement>(null);
   const pressedAt = useRef({ x: 0, y: 0 });
@@ -227,7 +227,6 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           statuses={statuses}
           avatar={profile.avatar}
           showcase={browsing || quiet ? BROWSING : null}
-          drifting={quiet}
           design={design}
           viewShift={browsing ? BESIDE_SHOP : null}
           onCharacterSelect={startTalk}
@@ -418,7 +417,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           onStartMeditation={() => setPanel(null)}
         />
       )}
-      <QuietMood quiet={quiet} onLeave={leaveQuiet} />
+      {quiet && <QuietHint onLeave={leaveQuiet} />}
       <MeditationOverlay meditation={meditation} />
     </main>
   );
