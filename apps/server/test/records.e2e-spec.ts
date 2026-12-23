@@ -148,6 +148,9 @@ describe('Records overview', () => {
     db.conditionRecord.findMany.mockResolvedValue([{ recordDate: day(-2), score: 70 }]);
     db.activitySession.findMany.mockResolvedValue([
       { recordDate: day(0), kind: 'SHOULDER_CROSS_BODY', durationSeconds: 20 },
+      { recordDate: day(0), kind: 'UPPER_BODY_STRETCH', durationSeconds: 30 },
+      { recordDate: day(0), kind: 'NECK_STRETCH', durationSeconds: 20 },
+      { recordDate: day(0), kind: 'ARMS_FORWARD_STRETCH', durationSeconds: 10 },
       { recordDate: day(0), kind: 'MEDITATION', durationSeconds: 300 },
     ]);
     db.dailyAppMetric.findMany.mockResolvedValue([{ steps: 6000 }, { steps: 7001 }]);
@@ -168,7 +171,7 @@ describe('Records overview', () => {
         meal: { mealsPerDay: 2, kcalPerDay: 550 },
         // 210mg today and a caffeine-free day yesterday.
         caffeine: { averageMg: 105 },
-        stretching: { thisWeek: 1 },
+        stretching: { thisWeek: 4 },
         meditation: { thisMonthMinutes: 5 },
         steps: { averageSteps: 6501 },
       }),

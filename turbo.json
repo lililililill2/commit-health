@@ -43,6 +43,7 @@
       "passThroughEnv": [
         "DATABASE_URL",
         "NEIS_API_KEY",
+        "NODE_EXTRA_CA_CERTS",
         "GOOGLE_*",
         "FRONTEND_URL",
         "CORS_ORIGIN",

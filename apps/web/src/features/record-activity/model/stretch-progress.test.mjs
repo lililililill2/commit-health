@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { resolvePoseLabels } from './stretch-config.ts';
+import { resolvePoseLabels, stretchExercises } from './stretch-config.ts';
 import { createStretchProgress, DIRECTION_MS } from './stretch-progress.ts';
 
 const pose = (label, probability = 0.9) => ({
@@ -9,6 +9,7 @@ const pose = (label, probability = 0.9) => ({
   confidence: {
     left: label === 'left' ? probability : 0,
     right: label === 'right' ? probability : 0,
+    overhead: label === 'overhead' ? probability : 0,
   },
 });
 
@@ -76,4 +77,52 @@ test('a missing person, stale video and a paused page never make up elapsed time
   timer.pause();
   assert.equal(timer.sample(6_250, pose('left')).leftMs, 900);
   assert.equal(follow(timer, 'left', 6_350, 6_550).leftMs, 1_000);
+});
+
+test('the upper body stretch maps the classes its published model exports', () => {
+  const exercise = stretchExercises.find(({ kind }) => kind === 'upper-body-stretch');
+  assert.deepEqual(
+    resolvePoseLabels(exercise, ['기지개', '왼쪽', '오른쪽', '없음', '기본']),
+    exercise.labels,
+  );
+  assert.equal(resolvePoseLabels(exercise, ['왼쪽', '오른쪽', '없음', '기본']), null);
+});
+
+test('the neck and arms stretches each read their classes from the shared model', () => {
+  const classes = ['목왼쪽', '목오른쪽', '앞으로', '기본', '없음'];
+  for (const kind of ['neck-stretch', 'arms-forward-stretch']) {
+    const exercise = stretchExercises.find((option) => option.kind === kind);
+    assert.deepEqual(resolvePoseLabels(exercise, classes), exercise.labels);
+    for (const { id } of exercise.poses) {
+      assert.ok(exercise.labels[id]);
+      const missing = classes.filter((name) => name !== exercise.labels[id]);
+      assert.equal(resolvePoseLabels(exercise, missing), null);
+    }
+  }
+});
+
+test('a stretch with a single pose finishes once it is held in full', () => {
+  const timer = createStretchProgress(['forward']);
+  const hold = (at) => timer.sample(at, { label: 'forward', confidence: { forward: 0.95 } });
+  let result;
+  for (let at = 0; at <= 10_100; at += 100) result = hold(at);
+  assert.equal(result.complete, false);
+  result = hold(10_200);
+  assert.equal(result.forwardMs, DIRECTION_MS);
+  assert.equal(result.complete, true);
+});
+
+test('three poses run in order and finish only after the overhead stretch', () => {
+  const timer = createStretchProgress(['left', 'right', 'overhead']);
+  assert.equal(follow(timer, 'overhead', 0, 1_000).overheadMs, 0);
+  assert.equal(follow(timer, 'left', 1_100, 11_300).direction, 'right');
+  const second = follow(timer, 'right', 11_400, 21_600);
+  assert.equal(second.direction, 'overhead');
+  assert.equal(second.complete, false);
+  const done = follow(timer, 'overhead', 21_700, 31_900);
+  assert.equal(done.complete, true);
+  assert.deepEqual(
+    [done.leftMs, done.rightMs, done.overheadMs],
+    [DIRECTION_MS, DIRECTION_MS, DIRECTION_MS],
+  );
 });

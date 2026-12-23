@@ -1,4 +1,4 @@
-import type { CustomPoseNet, Metadata } from '@teachablemachine/pose';
+import type { Metadata } from '@teachablemachine/pose';
 
 import {
   resolvePoseLabels,
@@ -6,7 +6,12 @@ import {
   type PoseLabels,
   type StretchExercise,
 } from './stretch-config';
-import { createStretchProgress, MAX_FRAME_GAP_MS, type StretchProgress } from './stretch-progress';
+import {
+  createStretchProgress,
+  MAX_FRAME_GAP_MS,
+  type PoseObservation,
+  type StretchProgress,
+} from './stretch-progress';
 
 const MODEL_TIMEOUT = 45_000;
 const CAMERA_TIMEOUT = 30_000;
@@ -52,17 +57,13 @@ function stopStream(stream: MediaStream) {
   for (const track of stream.getTracks()) track.stop();
 }
 
-interface LoadedModel {
-  model: CustomPoseNet;
-  labels: PoseLabels;
+interface PoseDetector {
+  /** Null when the person is not clearly in the picture. */
+  observe: (picture: HTMLCanvasElement) => Promise<PoseObservation | null>;
+  dispose: () => void;
 }
 
-function disposeModel({ model }: LoadedModel) {
-  model.dispose();
-  model.model.dispose();
-}
-
-async function loadModel(exercise: StretchExercise, signal: AbortSignal) {
+async function loadDetector(exercise: StretchExercise, signal: AbortSignal): Promise<PoseDetector> {
   const base = new URL(exercise.modelUrl.replace(/\/?$/, '/'));
   if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash)
     throw new StretchCameraError('HTTPS 모델 주소 설정을 확인해 주세요.');
@@ -81,7 +82,7 @@ async function loadModel(exercise: StretchExercise, signal: AbortSignal) {
       ? resolvePoseLabels(exercise, metadata.labels)
       : null;
   if (!labels) {
-    throw new StretchCameraError('모델의 왼쪽·오른쪽·기본 자세 클래스 설정이 일치하지 않아요.');
+    throw new StretchCameraError('모델의 자세 클래스 설정이 일치하지 않아요.');
   }
   const [{ CustomPoseNet, loadPoseNet }, tf] = await Promise.all([
     import('@teachablemachine/pose/dist/custom-posenet'),
@@ -107,7 +108,22 @@ async function loadModel(exercise: StretchExercise, signal: AbortSignal) {
       if (model.getTotalClasses() !== modelMetadata.labels.length) {
         throw new StretchCameraError('모델 출력과 클래스 개수가 일치하지 않아요.');
       }
-      return { model, labels };
+      return {
+        observe: async (picture) => {
+          const { pose, posenetOutput } = await model.estimatePose(picture);
+          const bodyVisible =
+            pose?.score >= 0.35 &&
+            ['leftShoulder', 'rightShoulder'].every((name) =>
+              pose.keypoints.some((point) => point.part === name && point.score >= 0.35),
+            );
+          if (!bodyVisible && !exercise.skipBodyCheck) return null;
+          return classify(exercise, labels, await model.predict(posenetOutput));
+        },
+        dispose: () => {
+          model.dispose();
+          classifier.dispose();
+        },
+      };
     } catch (error) {
       classifier.dispose();
       throw error;
@@ -116,6 +132,27 @@ async function loadModel(exercise: StretchExercise, signal: AbortSignal) {
     poseNet.dispose();
     throw error;
   }
+}
+
+function classify(
+  exercise: StretchExercise,
+  labels: PoseLabels,
+  scores: { className: string; probability: number }[],
+): PoseObservation | null {
+  const best = scores.reduce<(typeof scores)[number] | undefined>(
+    (top, score) => (!top || score.probability > top.probability ? score : top),
+    undefined,
+  );
+  if (!best) return null;
+  const probability = (name: string | undefined) =>
+    scores.find((score) => score.className === name)?.probability ?? 0;
+  return {
+    label:
+      (Object.keys(labels) as (keyof PoseLabels)[]).find(
+        (name) => labels[name] === best.className,
+      ) ?? 'other',
+    confidence: Object.fromEntries(exercise.poses.map(({ id }) => [id, probability(labels[id])])),
+  };
 }
 
 function nextFrame(signal: AbortSignal): Promise<number> {
@@ -134,14 +171,14 @@ function nextFrame(signal: AbortSignal): Promise<number> {
 }
 
 async function trackStretch(
-  { model, labels }: LoadedModel,
+  detector: PoseDetector,
   video: HTMLVideoElement,
   track: MediaStreamTrack,
   exercise: StretchExercise,
   signal: AbortSignal,
   onProgress: (progress: StretchProgress) => void,
 ) {
-  const timer = createStretchProgress();
+  const timer = createStretchProgress(exercise.poses.map(({ id }) => id));
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 257;
   const context = canvas.getContext('2d');
@@ -202,20 +239,8 @@ async function trackStretch(
         canvas.width,
         canvas.height,
       );
-      const inference = async () => {
-        const { pose, posenetOutput } = await model.estimatePose(canvas);
-        if (
-          !pose ||
-          pose.score < 0.35 ||
-          !['leftShoulder', 'rightShoulder'].every((name) =>
-            pose.keypoints.some((point) => point.part === name && point.score >= 0.35),
-          )
-        )
-          return null;
-        return model.predict(posenetOutput);
-      };
-      const scores = await waitForResource(
-        inference(),
+      const observation = await waitForResource(
+        detector.observe(canvas),
         signal,
         8_000,
         '자세 인식이 응답하지 않아요. 다시 시작해 주세요.',
@@ -224,29 +249,7 @@ async function trackStretch(
         pause();
         continue;
       }
-      const probability = (name: string) =>
-        scores?.find((score) => score.className === name)?.probability ?? 0;
-      const best = scores?.reduce<(typeof scores)[number] | undefined>(
-        (top, score) => (!top || score.probability > top.probability ? score : top),
-        undefined,
-      );
-      const { left, right, neutral } = labels;
-      const progress = timer.sample(
-        at,
-        best
-          ? {
-              label:
-                best.className === left
-                  ? 'left'
-                  : best.className === right
-                    ? 'right'
-                    : best.className === neutral
-                      ? 'neutral'
-                      : 'other',
-              confidence: { left: probability(left), right: probability(right) },
-            }
-          : null,
-      );
+      const progress = timer.sample(at, observation);
       onProgress(progress);
       if (progress.complete) return progress;
     }
@@ -273,7 +276,7 @@ export async function runStretchCamera({
   if (!navigator.mediaDevices?.getUserMedia)
     throw new StretchCameraError('이 브라우저에서는 카메라를 사용할 수 없어요.');
   let stream: MediaStream | undefined;
-  let model: LoadedModel | undefined;
+  let detector: PoseDetector | undefined;
   const stop = () => {
     if (stream) stopStream(stream);
     if (video.srcObject === stream) video.srcObject = null;
@@ -298,12 +301,12 @@ export async function runStretchCamera({
     const loading = new AbortController();
     const loadSignal = AbortSignal.any([signal, loading.signal]);
     try {
-      model = await waitForResource(
-        loadModel(exercise, loadSignal),
+      detector = await waitForResource(
+        loadDetector(exercise, loadSignal),
         loadSignal,
         MODEL_TIMEOUT,
         '모델을 불러오지 못했어요. 연결 상태를 확인해 주세요.',
-        disposeModel,
+        (loaded) => loaded.dispose(),
       );
     } finally {
       loading.abort();
@@ -312,10 +315,10 @@ export async function runStretchCamera({
     signal.throwIfAborted();
     const [track] = stream.getVideoTracks();
     if (!track) throw new StretchCameraError('사용할 수 있는 카메라가 없어요.');
-    return await trackStretch(model, video, track, exercise, signal, onProgress);
+    return await trackStretch(detector, video, track, exercise, signal, onProgress);
   } finally {
     signal.removeEventListener('abort', stop);
     stop();
-    if (model) disposeModel(model);
+    detector?.dispose();
   }
 }

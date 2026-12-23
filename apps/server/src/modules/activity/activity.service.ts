@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 
+import { isStretching } from '../../common/activity-kinds.js';
 import { koreanDay, requireToday } from '../../common/korean-day.js';
 import type { ActivityKind, ActivitySession } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -13,22 +14,42 @@ import { ActivityClock } from './activity-clock.js';
 import {
   MEDITATION_SECONDS,
   STRETCH_DIRECTION_MS,
+  type CompleteArmsForwardStretchDto,
   type CompleteMeditationDto,
   type CompleteStretchDto,
+  type CompleteUpperBodyStretchDto,
   type SaveConditionDto,
   type StartActivityDto,
 } from './activity.dto.js';
 
 export const ACTIVITY_TIMEOUT_MS = 15_000;
-const stretchSeconds = (2 * STRETCH_DIRECTION_MS) / 1_000;
 const activityKinds = {
   meditation: 'MEDITATION',
   'shoulder-cross-body': 'SHOULDER_CROSS_BODY',
+  'upper-body-stretch': 'UPPER_BODY_STRETCH',
+  'neck-stretch': 'NECK_STRETCH',
+  'arms-forward-stretch': 'ARMS_FORWARD_STRETCH',
 } as const satisfies Record<StartActivityDto['kind'], ActivityKind>;
 
 type Completion =
-  | { kind: 'shoulder-cross-body'; input: CompleteStretchDto }
+  | { kind: 'shoulder-cross-body' | 'neck-stretch'; input: CompleteStretchDto }
+  | { kind: 'upper-body-stretch'; input: CompleteUpperBodyStretchDto }
+  | { kind: 'arms-forward-stretch'; input: CompleteArmsForwardStretchDto }
   | { kind: 'meditation'; input: CompleteMeditationDto };
+
+/** How long each pose of a stretch was held; empty for meditation. */
+function heldPoses({ kind, input }: Completion): number[] {
+  switch (kind) {
+    case 'meditation':
+      return [];
+    case 'upper-body-stretch':
+      return [input.leftMs, input.rightMs, input.overheadMs];
+    case 'arms-forward-stretch':
+      return [input.forwardMs];
+    default:
+      return [input.leftMs, input.rightMs];
+  }
+}
 
 function sessionView(session: ActivitySession) {
   return {
@@ -77,9 +98,12 @@ export class ActivityService {
       }),
       this.prisma.client.activitySession.findFirst({ where: { userId, status: 'RUNNING' } }),
     ]);
-    const total = (kind: ActivityKind) => {
-      const value = totals.find((row) => row.kind === kind);
-      return { count: value?._count._all ?? 0, seconds: value?._sum.durationSeconds ?? 0 };
+    const total = (matches: (kind: ActivityKind) => boolean) => {
+      const rows = totals.filter((row) => matches(row.kind));
+      return {
+        count: rows.reduce((sum, row) => sum + row._count._all, 0),
+        seconds: rows.reduce((sum, row) => sum + (row._sum.durationSeconds ?? 0), 0),
+      };
     };
     return {
       ...day,
@@ -90,8 +114,8 @@ export class ActivityService {
             updatedAt: condition.updatedAt.toISOString(),
           }
         : null,
-      meditation: total('MEDITATION'),
-      stretching: total('SHOULDER_CROSS_BODY'),
+      meditation: total((kind) => kind === 'MEDITATION'),
+      stretching: total(isStretching),
       activeSession: active ? sessionView(active) : null,
     };
   }
@@ -183,18 +207,15 @@ export class ActivityService {
     if (session.kind !== activityKinds[completion.kind]) {
       throw new BadRequestException('측정 종류에 맞는 완료 요청이 필요해요.');
     }
-    if (
-      completion.kind === 'shoulder-cross-body' &&
-      (completion.input.leftMs !== STRETCH_DIRECTION_MS ||
-        completion.input.rightMs !== STRETCH_DIRECTION_MS)
-    ) {
-      throw new BadRequestException('양쪽 자세를 각각 10초씩 완료해 주세요.');
+    const heldMs = heldPoses(completion);
+    if (heldMs.some((ms) => ms !== STRETCH_DIRECTION_MS)) {
+      throw new BadRequestException('모든 자세를 각각 10초씩 완료해 주세요.');
     }
     if (session.status === 'COMPLETED') return this.today(userId);
     if (session.status !== 'RUNNING')
       throw new ConflictException('실패한 측정은 완료할 수 없어요.');
     const seconds = Math.floor((now.getTime() - session.startedAt.getTime()) / 1_000);
-    let requiredSeconds = stretchSeconds;
+    let requiredSeconds = (heldMs.length * STRETCH_DIRECTION_MS) / 1_000;
     if (completion.kind === 'meditation') {
       const { playedSeconds } = completion.input;
       if (

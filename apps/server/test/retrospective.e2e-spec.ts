@@ -158,6 +158,17 @@ describe('Retrospectives', () => {
     });
   });
 
+  it('counts every guided stretch as stretching', async () => {
+    db.activitySession.findMany.mockImplementation((args) => {
+      const { kind } = (args as { where: { kind: { in?: string[]; not?: string } } }).where;
+      const row = { recordDate: new Date(yesterday), kind: 'NECK_STRETCH' };
+      const kept = kind.in ? kind.in.includes(row.kind) : kind.not !== row.kind;
+      return Promise.resolve(kept ? [row] : []);
+    });
+    const { body } = (await get('day').expect(200)) as { body: { lines: string[] } };
+    expect(body.lines.join(' ')).toContain('스트레칭도 했어요.');
+  });
+
   it('keeps AI-worded lines once and reads them back without another call', async () => {
     config.set('GEMINI_API_KEY', 'test-key');
     const lines = [

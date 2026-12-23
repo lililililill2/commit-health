@@ -4,7 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/shared/api';
 import { refetchUntilDayEnds } from '@/shared/lib';
 
-export type ActivityKind = 'meditation' | 'shoulder-cross-body';
+export type ActivityKind =
+  | 'meditation'
+  | 'shoulder-cross-body'
+  | 'upper-body-stretch'
+  | 'neck-stretch'
+  | 'arms-forward-stretch';
 export interface ActivitySession {
   id: string;
   kind: ActivityKind;

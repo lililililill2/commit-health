@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+import { RECORDED_ACTIVITY_FILTER } from '../../common/activity-kinds.js';
 import { generateText, geminiKey } from '../../common/gemini.js';
 import { koreanDay } from '../../common/korean-day.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -320,7 +321,7 @@ export class RetrospectiveService {
           where: {
             ...where,
             status: 'COMPLETED',
-            kind: { in: ['MEDITATION', 'SHOULDER_CROSS_BODY'] },
+            kind: RECORDED_ACTIVITY_FILTER,
           },
           select: { recordDate: true, kind: true },
         }),

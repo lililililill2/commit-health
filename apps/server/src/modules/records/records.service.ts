@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
 
+import {
+  RECORDED_ACTIVITY_FILTER,
+  STRETCHING_FILTER,
+  isStretching,
+} from '../../common/activity-kinds.js';
 import { koreanDay } from '../../common/korean-day.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -63,7 +68,7 @@ export class RecordsService {
         where: {
           ...since(from),
           status: 'COMPLETED',
-          kind: { in: ['MEDITATION', 'SHOULDER_CROSS_BODY'] },
+          kind: RECORDED_ACTIVITY_FILTER,
         },
         select: { recordDate: true, kind: true, durationSeconds: true },
       }),
@@ -77,7 +82,7 @@ export class RecordsService {
     const mainMeals = meals.filter(
       ({ kind, items }) => kind !== 'SNACK' && Array.isArray(items) && items.length > 0,
     );
-    const stretching = sessions.filter(({ kind }) => kind === 'SHOULDER_CROSS_BODY');
+    const stretching = sessions.filter(({ kind }) => isStretching(kind));
     const meditation = sessions.filter(({ kind }) => kind === 'MEDITATION');
     const days = dailyCounts({
       sleep: sleep.map(({ recordDate }) => dayOf(recordDate)),
@@ -164,12 +169,12 @@ export class RecordsService {
         where: {
           ...where,
           status: 'COMPLETED',
-          kind: { in: ['MEDITATION', 'SHOULDER_CROSS_BODY'] },
+          kind: RECORDED_ACTIVITY_FILTER,
         },
         select: { kind: true, durationSeconds: true },
       }),
     ]);
-    const stretching = sessions.filter(({ kind }) => kind === 'SHOULDER_CROSS_BODY').length;
+    const stretching = sessions.filter(({ kind }) => isStretching(kind)).length;
     const meditation = sessions.filter(({ kind }) => kind === 'MEDITATION');
     return {
       sleepMinutes: sleep?.durationMinutes ?? null,
@@ -252,7 +257,7 @@ export class RecordsService {
           where: {
             ...where,
             status: 'COMPLETED',
-            kind: kind === 'stretching' ? 'SHOULDER_CROSS_BODY' : 'MEDITATION',
+            kind: kind === 'stretching' ? STRETCHING_FILTER : 'MEDITATION',
           },
           select: { recordDate: true, durationSeconds: true },
         }))
