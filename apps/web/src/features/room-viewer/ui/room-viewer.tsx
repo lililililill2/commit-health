@@ -56,6 +56,7 @@ function RoomScene({
   onSelect,
   onCharacterSelect,
   onCharacterHover,
+  onHit,
   onReady,
 }: {
   runtime: RoomRuntime;
@@ -70,6 +71,8 @@ function RoomScene({
   onSelect: (key: RoomItemKey) => void;
   onCharacterSelect?: () => void;
   onCharacterHover: (hovered: boolean) => void;
+  /** Every pointer move that lands on the room or the character. */
+  onHit: (target: 'room' | 'character') => void;
   onReady: () => void;
 }) {
   const { scene } = useGLTF(ROOM_MODEL_URL);
@@ -182,6 +185,7 @@ function RoomScene({
         object={scene}
         onPointerMove={(event: ThreeEvent<PointerEvent>) => {
           event.stopPropagation();
+          onHit('room');
           const key = hitKey(event);
           if (runtime.hover(key)) onHoverChange(key);
         }}
@@ -202,6 +206,7 @@ function RoomScene({
             if (!onCharacterSelect || runtime.browsing) return;
             // The character stands in front of the room: hovering it is not hovering an object.
             event.stopPropagation();
+            onHit('character');
             if (runtime.hover(null)) onHoverChange(null);
             onCharacterHover(true);
           }}
@@ -286,6 +291,13 @@ export function RoomViewer({
   const [characterHovered, setCharacterHovered] = useState(false);
   const [ready, setReady] = useState(false);
   const tooltip = useRef<HTMLDivElement>(null);
+  // R3F can skip onPointerOut when the hovered meshes overlap, which left the tooltip on screen,
+  // so each move also checks what it really landed on.
+  const hit = useRef<'room' | 'character' | null>(null);
+  const settleHover = () => {
+    if (hit.current !== 'character') setCharacterHovered(false);
+    if (hit.current === null && runtime.hover(null)) setHovered(null);
+  };
   const markReady = useMemo(() => () => setReady(true), []);
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   // Azimuth at the last change of the current drag; null when the user is not dragging, so
@@ -304,7 +316,15 @@ export function RoomViewer({
           ? 'cursor-pointer'
           : 'cursor-grab active:cursor-grabbing',
       )}
+      onPointerMoveCapture={() => {
+        hit.current = null;
+      }}
+      onPointerLeave={() => {
+        hit.current = null;
+        settleHover();
+      }}
       onPointerMove={(event) => {
+        settleHover();
         const box = event.currentTarget.getBoundingClientRect();
         if (tooltip.current)
           tooltip.current.style.transform = `translate(${event.clientX - box.left + 14}px, ${event.clientY - box.top + 14}px)`;
@@ -349,6 +369,9 @@ export function RoomViewer({
               onSelect={onSelect ?? ignoreSelect}
               onCharacterSelect={onCharacterSelect}
               onCharacterHover={setCharacterHovered}
+              onHit={(target) => {
+                hit.current = target;
+              }}
               onReady={markReady}
             />
           </Suspense>

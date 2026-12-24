@@ -52,7 +52,7 @@ export function FriendRoomStage({ room }: { room: FriendRoom }) {
 
       <p className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center text-[13px] text-[#55656f] sm:bottom-12">
         <span className={cn(design.world && 'inline-block rounded-full bg-white/85 px-4 py-1.5')}>
-          드래그해서 방을 둘러보세요 · 체크 표시는 오늘 한 기록이에요
+          체크 표시는 오늘 한 기록이에요
         </span>
       </p>
     </main>

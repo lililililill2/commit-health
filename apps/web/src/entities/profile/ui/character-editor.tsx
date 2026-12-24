@@ -98,7 +98,7 @@ export function CharacterEditor({
       <div className="relative aspect-square w-full shrink-0 overflow-hidden rounded-3xl bg-[#d4e8ed] md:w-95">
         <AvatarPreview avatar={avatar} label="내 캐릭터 미리보기" />
         <p className="pointer-events-none absolute inset-x-0 bottom-4 text-center text-[13px] leading-none font-medium text-[#4a5f69]">
-          드래그해서 돌려 볼 수 있어요
+          드래그해서 돌려 보기
         </p>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-6">

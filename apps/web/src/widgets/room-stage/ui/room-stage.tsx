@@ -8,7 +8,7 @@ import { useTodayActivity } from '@/entities/activity';
 import { useAppDevice, useTodayAppMetrics } from '@/entities/app-device';
 import { useTodayCaffeine } from '@/entities/caffeine';
 import { useTodayMealProgress } from '@/entities/meal';
-import type { Profile } from '@/entities/profile';
+import { AvatarFace, type Profile } from '@/entities/profile';
 import { roomDesignOf } from '@/entities/room-design';
 import { useTodaySleep } from '@/entities/sleep';
 import { MeditationOverlay, useMeditation } from '@/features/record-activity';
@@ -35,7 +35,15 @@ import {
   type RoomShowcase,
   type ViewShift,
 } from '@/features/room-viewer';
-import { CoinChip, GiftInbox, ShopPanel, useShopSelection, useWallet } from '@/features/shop';
+import {
+  BagPanel,
+  BagIcon,
+  CoinChip,
+  GiftInbox,
+  ShopPanel,
+  useShopSelection,
+  useWallet,
+} from '@/features/shop';
 
 import { QuietHint } from './quiet-hint';
 import { RecordPanel } from './record-panel';
@@ -75,6 +83,9 @@ const BROWSING: RoomShowcase = { clear: ['character', 'furniture', 'walls'], clo
 const BESIDE_SHOP: ViewShift = (width, height) =>
   width < 640 ? [0, height * 0.28] : [(Math.min(520, width - 48) + 24) / 2, 0];
 
+/** Lifts the room above the open bag. */
+const ABOVE_BAG: ViewShift = () => [0, 120];
+
 /** Each control floats up, blurs and fades when the screen goes quiet, and drifts back after. */
 const DRIFT =
   'transition-[opacity,translate,filter] duration-[1100ms] ease-[cubic-bezier(0.33,1,0.68,1)] in-data-[quiet]:-translate-y-8 in-data-[quiet]:opacity-0 in-data-[quiet]:blur-[6px] motion-reduce:transition-none';
@@ -96,6 +107,10 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
     setShop(null);
     clearPick();
   }, [clearPick]);
+  const [bag, setBag] = useState<{ closing: boolean } | null>(null);
+  const closeBag = useCallback(() => setBag((current) => current && { closing: true }), []);
+  const removeBag = useCallback(() => setBag(null), []);
+  const packing = bag !== null && !bag.closing;
   // While the shop is open the room moves aside and becomes its preview.
   const browsing = shop !== null && !shop.closing;
   const wallet = useWallet();
@@ -177,7 +192,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
   });
   const tutorialStep = Math.min(movedStep ?? savedStep, lines.length - 1);
   const step = tutorialActive ? lines[tutorialStep] : undefined;
-  const canTalk = !tutorialActive && !panel && !shop && !meditating;
+  const canTalk = !tutorialActive && !panel && !shop && !bag && !meditating;
   // Locked until some period has enough records: hovering explains why, pressing does nothing.
   const retroLocked = Boolean(retroStatus.data) && !retroOpen;
   // Every control gone, only the room; a press (not a drag) brings them back.
@@ -189,6 +204,11 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
     // Once the controls can be focused again.
     requestAnimationFrame(() => quietButton.current?.focus({ preventScroll: true }));
   }, []);
+  const openShop = () => {
+    setTalking(false);
+    setBag(null);
+    setShop({ closing: false });
+  };
   const startTalk = () => {
     if (!canTalk || retroLocked) return;
     setTalking(true);
@@ -227,9 +247,9 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           onFocusAmount={slidePanel}
           statuses={statuses}
           avatar={profile.avatar}
-          showcase={browsing || quiet ? BROWSING : null}
+          showcase={browsing || packing || quiet ? BROWSING : null}
           design={design}
-          viewShift={browsing ? BESIDE_SHOP : null}
+          viewShift={browsing ? BESIDE_SHOP : packing ? ABOVE_BAG : null}
           onCharacterSelect={startTalk}
           characterTag={
             canTalk && !talking && wallet.data && retroStatus.data
@@ -281,7 +301,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
             href="/records"
             className={`${chipClass} pointer-events-auto flex items-center gap-3 rounded-full py-2.5 pr-4.5 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
           >
-            <span aria-hidden="true" className="size-11 rounded-full bg-[#d4e8ed]" />
+            <AvatarFace avatar={profile.avatar} className="size-11" />
             <span className="text-[15px] font-bold">{profile.nickname}</span>
             <span className="flex gap-1 border-l border-[#e3ebed] pl-3 text-[13px]">
               <span className="text-[#55656f]">오늘</span>
@@ -326,6 +346,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           title="화면만 감상하기"
           onClick={() => {
             setTalking(false);
+            closeBag();
             setQuiet(true);
           }}
           className={`${chipClass} pointer-events-auto grid size-11 cursor-pointer place-items-center rounded-full text-[#1f2e3b] transition-colors hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
@@ -348,10 +369,7 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
           type="button"
           aria-label="상점 열기"
           aria-haspopup="dialog"
-          onClick={() => {
-            setTalking(false);
-            setShop({ closing: false });
-          }}
+          onClick={openShop}
           className={`${chipClass} pointer-events-auto grid size-11 cursor-pointer place-items-center rounded-full text-[#1f2e3b] transition-colors hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]`}
         >
           <svg
@@ -379,6 +397,28 @@ export function RoomStage({ userId, profile }: { userId: string; profile: Profil
       >
         <GiftInbox />
       </div>
+      <button
+        type="button"
+        hidden={!canTalk || talking}
+        inert={quiet}
+        aria-label="배낭 열기"
+        title="배낭"
+        aria-haspopup="dialog"
+        onClick={() => setBag({ closing: false })}
+        style={drift(2)}
+        className={`absolute right-8 bottom-8 grid size-14 cursor-pointer place-items-center rounded-full text-[#1f2e3b] hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] ${chipClass} ${DRIFT}`}
+      >
+        <BagIcon />
+      </button>
+      {bag && (
+        <BagPanel
+          closing={bag.closing}
+          onClose={closeBag}
+          onClosed={removeBag}
+          onPeek={preloadDesign}
+          onShop={openShop}
+        />
+      )}
       {shop && (
         <ShopPanel
           selection={shopping}

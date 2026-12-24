@@ -6,14 +6,14 @@ export type RoomItemKey =
 
 export type RoomItemStatus = 'todo' | 'done' | 'unknown';
 
-export const ROOM_ITEMS: Record<RoomItemKey, { title: string; object: string }> = {
-  sleep: { title: '수면', object: '침대' },
-  caffeine: { title: '카페인', object: '커피머신' },
-  condition: { title: '컨디션', object: '거울' },
-  meal: { title: '식사', object: '식탁' },
-  stretch: { title: '스트레칭', object: '요가매트' },
-  meditate: { title: '명상', object: '방석' },
-  steps: { title: '걸음 수', object: '운동화' },
+export const ROOM_ITEMS: Record<RoomItemKey, { title: string }> = {
+  sleep: { title: '수면' },
+  caffeine: { title: '카페인' },
+  condition: { title: '컨디션' },
+  meal: { title: '식사' },
+  stretch: { title: '스트레칭' },
+  meditate: { title: '명상' },
+  steps: { title: '걸음 수' },
 };
 
 export const isRoomItemKey = (value: unknown): value is RoomItemKey =>

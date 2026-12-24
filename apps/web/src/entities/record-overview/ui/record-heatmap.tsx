@@ -96,7 +96,7 @@ export function RecordHeatmap({
           <span key={level} className={cn('size-3 rounded-[3px]', LEVEL_CLASS[level])} />
         ))}
         많음
-        <span className="ml-2 text-[#6d828b]">걸음 수를 뺀 6가지 기록 기준</span>
+        <span className="ml-2 text-[#6d828b]">걸음 수 제외</span>
       </figcaption>
     </figure>
   );

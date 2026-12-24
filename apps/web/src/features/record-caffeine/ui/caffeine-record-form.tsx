@@ -146,15 +146,10 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
         <p aria-live="polite" className="mt-2 text-3xl font-medium tabular-nums">
           {formatCaffeineMg(day.totalMg)}
         </p>
-        <p className="mt-2 text-sm text-[#4a5f69]">{day.recordDate} · 한국 시간</p>
+        <p className="mt-2 text-sm text-[#4a5f69]">{day.recordDate}</p>
         {day.caffeineFree ? (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#d9e3e6] pt-4">
-            <p className="text-sm">
-              오늘은 카페인을 마시지 않았어요.
-              <span className="mt-1 block text-xs text-[#4a5f69]">
-                음료를 기록하면 이 표시는 사라져요.
-              </span>
-            </p>
+            <p className="text-sm">오늘은 카페인을 마시지 않았어요.</p>
             <button
               type="button"
               disabled={change.isPending}
@@ -320,7 +315,7 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
                       rel="noreferrer"
                       className="text-[#2f6c92] underline"
                     >
-                      공식 출처 보기<span className="sr-only"> (새 탭)</span>
+                      출처<span className="sr-only"> (새 탭)</span>
                     </a>
                   </p>
                 </div>
@@ -354,7 +349,7 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
                 />
               </label>
               <p className="text-xs text-[#4a5f69] sm:col-span-2">
-                포장지에 적힌 함량을 참고해서 실제 마신 양에 해당하는 mg을 입력해 주세요.
+                마신 양만큼 mg으로 입력해 주세요.
               </p>
             </div>
           )}
@@ -407,9 +402,7 @@ function CaffeineEditor({ day, userId }: { day: CaffeineDay; userId: string }) {
         <h2 id="caffeine-records-heading" className="text-lg font-medium">
           오늘의 음료 기록
         </h2>
-        <p className="mt-2 text-sm text-[#4a5f69]">
-          한국 시간 자정까지 수정하거나 삭제할 수 있어요.
-        </p>
+        <p className="mt-2 text-sm text-[#4a5f69]">오늘까지만 수정하거나 삭제할 수 있어요.</p>
         {day.records.length ? (
           <ul className="mt-3 divide-y divide-[#d9e3e6]">
             {day.records.map((record) => (

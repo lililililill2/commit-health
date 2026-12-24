@@ -32,22 +32,19 @@ const ICONS: Record<RoomItemKey, string> = {
 };
 
 function subtitle(key: RoomItemKey, goals: Profile['goals']) {
-  const object = ROOM_ITEMS[key].object;
   switch (key) {
     case 'sleep':
-      return `${object} · 목표 ${formatSleepGoal(goals.sleepGoalMinutes)}`;
+      return `목표 ${formatSleepGoal(goals.sleepGoalMinutes)}`;
     case 'caffeine':
-      return `${object} · 하루 한도 ${goals.caffeineLimitMg}mg`;
+      return `하루 한도 ${goals.caffeineLimitMg}mg`;
     case 'stretch':
-      return `${object} · 일주일 목표 주 ${goals.stretchingPerWeek}회`;
+      return `일주일 목표 ${goals.stretchingPerWeek}회`;
     case 'meditate':
-      return `${object} · 일주일 목표 주 ${goals.meditationPerWeek}회`;
+      return `일주일 목표 ${goals.meditationPerWeek}회`;
     case 'steps':
-      return `${object} · 하루 목표 ${goals.stepsGoal.toLocaleString('ko-KR')}보`;
-    case 'meal':
-      return `${object} · 끼니마다 먹은 음식을 담아요`;
-    case 'condition':
-      return `${object} · 오늘 몸 상태를 점수로 남겨요`;
+      return `하루 목표 ${goals.stepsGoal.toLocaleString('ko-KR')}보`;
+    default:
+      return null;
   }
 }
 
@@ -72,7 +69,7 @@ function StepsSummary({ userId, goal }: { userId: string; goal: number }) {
     return (
       <div className="space-y-4">
         <p className="text-[15px] leading-relaxed text-[#4a5f69]">
-          앱을 설치하고 같은 Google 계정으로 로그인하면 걸음 수와 이동 거리가 자동으로 기록돼요.
+          앱에서 같은 Google 계정으로 로그인하면 걸음 수가 자동으로 기록돼요.
         </p>
         <Link
           href="/download"
@@ -134,9 +131,6 @@ function StepsSummary({ userId, goal }: { userId: string; goal: number }) {
           {today?.distanceMeters == null ? '—' : `${(today.distanceMeters / 1_000).toFixed(1)}km`}
         </p>
       </div>
-      <p className="text-[13px] text-[#55656f]">
-        걸음 수는 직접 입력하지 않아도 앱에서 자동으로 올라와요.
-      </p>
     </div>
   );
 }
@@ -181,17 +175,6 @@ function PanelBody({
             max={100}
             format={(value) => `${Math.round(value)}점`}
           />
-          {/* The desktop app has no download yet, so the link is shown but does not navigate. */}
-          <p className="text-center text-[12px] leading-5 text-[#55656f]">
-            데스크톱 앱으로 편리하게 기록하세요 ·{' '}
-            <a
-              aria-disabled="true"
-              title="준비 중이에요"
-              className="cursor-not-allowed font-medium text-[#397ea9] underline underline-offset-2"
-            >
-              앱 내려받기
-            </a>
-          </p>
         </div>
       );
     case 'stretch':
@@ -246,6 +229,8 @@ export function RecordPanel({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const goal = subtitle(recordKey, profile.goals);
+
   return (
     <aside
       ref={panelRef}
@@ -270,7 +255,7 @@ export function RecordPanel({
           >
             {ROOM_ITEMS[recordKey].title}
           </h2>
-          <p className="text-[13px] text-[#55656f]">{subtitle(recordKey, profile.goals)}</p>
+          {goal && <p className="text-[13px] text-[#55656f]">{goal}</p>}
         </div>
         <button
           type="button"

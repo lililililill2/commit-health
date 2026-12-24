@@ -15,7 +15,6 @@ export interface TutorialStep<Key extends string = string> {
 export interface TutorialItem<Key extends string = string> {
   key: Key;
   title: string;
-  object: string;
 }
 
 /** The character's lines for the first visit to the room. */
@@ -41,7 +40,7 @@ export function tutorialSteps<Key extends string>({
     },
     {
       text: firstTodo
-        ? `이름표가 붙은 물건이 오늘 아직 안 한 기록이에요. 저기 ${firstTodo.object}에 '${firstTodo.title}' 이름표가 보이죠?`
+        ? `이름표가 붙은 물건이 오늘 아직 안 한 기록이에요. 저기 '${firstTodo.title}' 이름표가 보이죠?`
         : '물건마다 기록이 하나씩 있어요. 이름표가 붙은 물건이 오늘 아직 안 한 기록이에요.',
       waitFor: null,
       focus: firstTodo?.key ?? null,
