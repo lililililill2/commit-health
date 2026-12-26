@@ -25,3 +25,13 @@ output "proxy_discovery_policy_arn" {
 output "app_security_group_id" {
   value = aws_security_group.app.id
 }
+
+output "failover_url" {
+  description = "HTTPS address used while the external proxy is down (FRONTEND_URL and CORS_ORIGIN)."
+  value       = "https://${aws_cloudfront_distribution.failover.domain_name}"
+}
+
+output "failover_google_callback_url" {
+  description = "Register this redirect URI with the Google OAuth client before it is needed."
+  value       = "https://${aws_cloudfront_distribution.failover.domain_name}/api/auth/google/callback"
+}

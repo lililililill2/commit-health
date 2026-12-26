@@ -20,7 +20,7 @@ export interface ActivitySession {
 export interface ActivityDay {
   recordDate: string;
   dayEndsAt: string;
-  /** `note` is the short word left with the score, from the website or the desktop widget. */
+  /** `note` is the short word left with the score, saved from the condition panel. */
   condition: { score: number; note: string | null; updatedAt: string } | null;
   meditation: { count: number; seconds: number };
   stretching: { count: number; seconds: number };

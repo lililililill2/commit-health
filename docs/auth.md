@@ -9,10 +9,11 @@
 | `GET /api/auth/me`              | 로그인        | `{ user: { id, createdAt, updatedAt }, csrfToken }`, 미인증 시 401      |
 | `POST /api/auth/logout`         | 로그인 + CSRF | DB 세션 삭제와 쿠키 제거, 204                                           |
 | `POST /api/auth/activity`       | 로그인 + CSRF | 실제 활동에 따라 DB 세션과 HttpOnly 쿠키의 만료를 24시간 뒤로 갱신, 204 |
+| `DELETE /api/auth/account`      | 로그인 + CSRF | 회원 탈퇴 요청. 모든 세션·기기 연결 삭제와 쿠키 제거, `{ purgeAt }`     |
 
 로그인 성공 시 프론트엔드 `/`, 실패 시 `/auth/error`로 이동합니다. 외부 return URL을 입력받지 않습니다.
 홈은 로그인 상태를 내부에서 확인하며, 세션이 있으면 기숙사 화면을 표시합니다. 로그인 화면에는 상태 확인 문구를 표시하지 않습니다.
-설정(`/settings`)에서 로그아웃할 수 있습니다. 보호된 페이지는 `RequireSession`을 사용하며 실제 데이터 접근은 백엔드의 기본 인증 guard가 검증합니다.
+설정(`/settings`)에서 로그아웃하거나 회원 탈퇴할 수 있습니다. 보호된 페이지는 `RequireSession`을 사용하며 실제 데이터 접근은 백엔드의 기본 인증 guard가 검증합니다.
 
 사용자는 Google의 `sub`로 식별합니다. User의 이메일·이름·사진은 저장하지 않습니다.
 Google access/refresh/ID 토큰은 영구 저장하거나 프론트엔드에 전달하지 않습니다.
@@ -90,25 +91,14 @@ callback 응답은 즉시 깨끗한 프론트엔드 URL로 이동하고 `no-stor
 - 연결을 해제해도 이미 올린 걸음 수 기록은 남습니다.
 - 앱은 마지막 `GET /api/app/home` 응답을 오프라인 표시용으로 앱 내부에 저장합니다. 백업에서 빼고, 로그아웃하거나 웹에서 연결이 해제되면 지웁니다.
 
-## 데스크톱 컨디션 위젯 연결
+## 회원 탈퇴와 복구
 
-Windows 컨디션 위젯은 Google 로그인을 직접 하지 않고, 웹에 로그인한 사용자가 발급한 1회용 연결 코드로 위젯 전용 Bearer 토큰을 받습니다.
+설정의 "회원 탈퇴"는 `탈퇴`를 입력해야 실행되는 확인 창을 거쳐 `DELETE /api/auth/account`를 호출합니다.
 
-| API                                | 접근          | 결과                                                                               |
-| ---------------------------------- | ------------- | ---------------------------------------------------------------------------------- |
-| `POST /api/desktop/pairing-code`   | 로그인 + CSRF | `{ challenge? }`로 10분 만료 1회용 코드 `{ code: "XXXX-XXXX", expiresAt }` 발급    |
-| `POST /api/desktop/auth/pair`      | 공개          | `{ code, deviceName, verifier? }`를 확인하고 `{ token }` 발급, 코드는 즉시 폐기    |
-| `DELETE /api/desktop/auth/session` | 위젯 토큰     | 위젯에서 연결 해제, 204                                                            |
-| `GET /api/desktop/condition`       | 위젯 토큰     | `{ recordDate, dayEndsAt, condition: { score, note, updatedAt } \| null }`         |
-| `PUT /api/desktop/condition`       | 위젯 토큰     | `{ score: 0–100, note? (60자) }`를 오늘(한국 날짜) 컨디션으로 저장, 위와 같은 응답 |
-| `GET /api/desktop/device`          | 로그인        | `{ device: { name, connectedAt, lastSeenAt } \| null }`                            |
-| `DELETE /api/desktop/device`       | 로그인 + CSRF | 웹에서 연결 해제, 204                                                              |
-
-- 브라우저 로그인: 위젯이 `127.0.0.1`의 임시 포트에서 기다리며 `/desktop/connect?port=…&challenge=…`를 엽니다. 로그인한 사용자가 "위젯 연결하기"를 누르면 웹이 challenge를 붙여 코드를 발급받아 `http://127.0.0.1:port/callback`으로만 넘깁니다. challenge가 있는 코드는 위젯이 가진 verifier(`base64url(SHA-256(verifier)) = challenge`)와 함께여야 교환됩니다.
-- 코드 입력: 설정의 "데스크톱 위젯 연결"에서 challenge 없는 코드를 받아 위젯에 입력합니다. 코드는 혼동 문자를 뺀 32자 집합의 8자리이고 DB에는 해시만 저장하며 계정당 1개(새로 발급하면 이전 코드 폐기)입니다.
-- 위젯 토큰은 32바이트 무작위 값이며 DB에는 SHA-256 해시만 저장합니다. 계정당 위젯 1대이며 다시 연결하면 이전 위젯 토큰을 교체합니다. 폰 연결(`AppDevice`)과는 따로 관리합니다.
-- 위젯 토큰 경로는 `@DesktopAuth()`로 표시하며 쿠키 세션으로는 접근할 수 없고, 위젯 토큰으로는 쿠키 세션 경로나 앱 토큰 경로에 접근할 수 없습니다.
-- 컨디션 `note`를 생략하면 저장된 한마디를 유지하고, 빈 문자열이면 지웁니다. 웹 컨디션 패널도 같은 한마디를 보여 주고 고칠 수 있습니다.
+- 바로 지우지 않고 `User.deletionRequestedAt`만 기록합니다. 같은 트랜잭션에서 그 사용자의 모든 웹 세션, 폰(`AppDevice`) 연결을 삭제해 모든 기기에서 즉시 로그아웃됩니다.
+- 유예 기간(`ACCOUNT_RESTORE_DAYS`, 30일) 안에 같은 Google 계정으로 웹이나 폰에서 로그인하면 표시를 지우고 기록을 그대로 복구합니다. 웹 콜백은 이때 `/?account=restored`로 이동해 안내를 보여 줍니다. 폰은 다시 연결해야 합니다.
+- 유예 기간이 지난 계정은 웹·폰 로그인 트랜잭션이 시작될 때 함께 영구 삭제합니다(관계는 모두 `onDelete: Cascade`). 그래서 기간이 지난 뒤 돌아온 사용자는 새 계정으로 시작합니다. 별도 스케줄러는 없으므로 아무도 로그인하지 않는 동안에는 삭제가 다음 로그인까지 미뤄집니다.
+- 탈퇴 대기 중인 사용자는 친구 목록·요청·친구 방·선물·닉네임 검색에서 보이지 않습니다. 닉네임은 복구에 대비해 유예 기간 동안 다른 사람이 쓸 수 없습니다.
 
 ## 이후 사용자 데이터 구현 규칙
 
@@ -123,7 +113,8 @@ Windows 컨디션 위젯은 Google 로그인을 직접 하지 않고, 웹에 로
 2. 새로고침과 서버 재시작 후 로그인 상태가 복원되는지 확인합니다.
 3. 같은 Google 계정으로 다시 로그인해 User가 중복 생성되지 않는지 확인합니다.
 4. 설정에서 로그아웃 후 `/api/auth/me`가 401이고 홈에 Google 로그인 버튼이 표시되는지 확인합니다.
-5. Google 동의 취소 시 실패 안내가 나오고 다시 로그인할 수 있는지 확인합니다.
+5. 설정에서 회원 탈퇴 후 로그인 화면에 안내가 뜨고, 같은 계정으로 다시 로그인하면 복구 안내와 함께 기록이 남아 있는지 확인합니다.
+6. Google 동의 취소 시 실패 안내가 나오고 다시 로그인할 수 있는지 확인합니다.
 
 자동 검증은 `pnpm test`, `pnpm test:e2e`, `pnpm test:db`입니다.
 DB 테스트는 실제 DB와 로컬 서명 OIDC provider를 사용하며 Google의 실제 동의 화면 검증과 구분합니다.

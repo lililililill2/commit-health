@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { ACTIVE_USER } from '../../common/account-deletion.js';
 import { RECORDED_ACTIVITY_FILTER, isStretching } from '../../common/activity-kinds.js';
 import { koreanDay } from '../../common/korean-day.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -21,6 +22,8 @@ export const MAX_FRIENDS = 50;
 export const pairKeyOf = (a: string, b: string) => [a, b].sort().join(':');
 
 const party = (userId: string) => ({ OR: [{ requesterId: userId }, { addresseeId: userId }] });
+/** Hides a friend or request while the other user's account waits to be deleted. */
+const visible = { requester: ACTIVE_USER, addressee: ACTIVE_USER } as const;
 const publicProfile = {
   profile: { select: { nickname: true, avatar: true, dailyRecordTarget: true } },
 } as const;
@@ -58,7 +61,7 @@ export class FriendsService {
   /** Friends with whether each recorded anything today, and pending requests both ways. */
   async list(userId: string) {
     const rows = await this.prisma.client.friendship.findMany({
-      where: party(userId),
+      where: { ...party(userId), ...visible },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -132,9 +135,11 @@ export class FriendsService {
     if (!me) throw new ForbiddenException('먼저 프로필을 만들어 주세요.');
     const target = await db.userProfile.findUnique({
       where: { nickname },
-      select: { userId: true },
+      select: { userId: true, user: { select: { deletionRequestedAt: true } } },
     });
-    if (!target) throw new NotFoundException('그 이름의 사용자를 찾지 못했어요.');
+    // A user who asked to delete the account cannot be found until they come back.
+    if (!target || target.user?.deletionRequestedAt)
+      throw new NotFoundException('그 이름의 사용자를 찾지 못했어요.');
     if (target.userId === userId) throw new BadRequestException('내 이름은 추가할 수 없어요.');
 
     const pairKey = pairKeyOf(userId, target.userId);
@@ -169,7 +174,7 @@ export class FriendsService {
   async room(userId: string, id: string) {
     const db = this.prisma.client;
     const friendship = await db.friendship.findFirst({
-      where: { id, status: 'ACCEPTED', ...party(userId) },
+      where: { id, status: 'ACCEPTED', ...party(userId), ...visible },
       select: { requesterId: true, addresseeId: true },
     });
     if (!friendship) throw new NotFoundException('친구를 찾지 못했어요.');

@@ -128,7 +128,13 @@ describe('authentication with real PostgreSQL and a signed local OIDC provider',
     const sub = newSub();
     const loggedIn = await login(agent, sub);
     const user = await prisma.client.user.findUniqueOrThrow({ where: { googleSub: sub } });
-    expect(Object.keys(user).sort()).toEqual(['createdAt', 'googleSub', 'id', 'updatedAt']);
+    expect(Object.keys(user).sort()).toEqual([
+      'createdAt',
+      'deletionRequestedAt',
+      'googleSub',
+      'id',
+      'updatedAt',
+    ]);
     const me = await agent.get('/api/auth/me').expect(200).expect('Cache-Control', 'no-store');
     expect((me.body as { user: { id: string } }).user.id === user.id).toBe(true);
     expect(me.body).not.toHaveProperty('googleSub');

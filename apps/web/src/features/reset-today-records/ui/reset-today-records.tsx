@@ -41,13 +41,10 @@ export function ResetTodayRecords() {
   }
 
   return (
-    <section
-      aria-labelledby="dev-records-heading"
-      className="mt-8 space-y-3 border-t border-[#d9e3e6] pt-6"
-    >
-      <h2 id="dev-records-heading" className="text-sm font-medium text-[#4a5f69]">
+    <section aria-labelledby="dev-records-heading" className="space-y-3">
+      <h3 id="dev-records-heading" className="text-lg font-bold">
         개발자 기능
-      </h2>
+      </h3>
       <button
         type="button"
         onClick={confirmReset}

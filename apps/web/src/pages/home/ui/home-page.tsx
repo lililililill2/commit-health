@@ -10,6 +10,7 @@ import {
   LoginStatusButton,
   loginButtonClass,
 } from '@/features/auth';
+import { AccountNotice } from '@/features/delete-account';
 import { OnboardingFlow } from '@/features/onboarding';
 import { cn } from '@/shared/lib';
 import { RoomStage } from '@/widgets/room-stage';
@@ -19,7 +20,17 @@ const retryButtonClass = cn(
   'cursor-pointer border-[#c9d7db] bg-white text-[#1b2a31] shadow-[0_2px_4px_rgb(27_42_49/0.06)] transition-colors hover:bg-[#f4f8f9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2f6c92]',
 );
 
-export function HomePage() {
+/** `account` is the `?account=` parameter: a notice after leaving or coming back. */
+export function HomePage({ account }: { account?: string | string[] }) {
+  return (
+    <>
+      <AccountNotice value={account} />
+      <HomeContent />
+    </>
+  );
+}
+
+function HomeContent() {
   const session = useSession();
   const userId = session.data?.user.id;
   const profile = useProfile(userId);

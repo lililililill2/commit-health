@@ -11,13 +11,12 @@ Do not treat features on another branch or plans from a conversation as implemen
 | `apps/web`                 | Next.js App Router, React, TypeScript. [Manifest](../apps/web/package.json)        |
 | `apps/server`              | NestJS, Express, ESM/NodeNext. [Manifest](../apps/server/package.json)             |
 | `apps/android`             | Kotlin/Compose Health Connect app. [Guide](../apps/android/HEALTH_CONNECT_TEST.md) |
-| `apps/desktop-widget`      | Electron Windows condition widget. [Guide](desktop-widget.md)                      |
 | `docs`                     | Auth, deployment, and development guidance; the root README stays brief            |
 | `.agents/skills`           | Repository-specific workflows                                                      |
 | `scripts/agent`            | Context discovery, harness checks, verification without secret files               |
 | `.github/workflows/ci.yml` | Quality/build checks and separate PostgreSQL integration tests                     |
 
-[pnpm-workspace.yaml](../pnpm-workspace.yaml) includes the web and server packages; `apps/android` has no `package.json`, so pnpm and Turbo skip it. Build it with its Gradle wrapper in Android Studio. `apps/desktop-widget` is excluded from the workspace and built with npm; see [desktop-widget.md](desktop-widget.md). There is no shared package.
+[pnpm-workspace.yaml](../pnpm-workspace.yaml) includes the web and server packages; `apps/android` has no `package.json`, so pnpm and Turbo skip it. Build it with its Gradle wrapper in Android Studio. There is no shared package.
 The root [manifest](../package.json) specifies Node 24, pnpm 10, and Turbo 2.
 The web uses Next 16/React 19, Tailwind 4, TanStack Query 5, Axios, Three/R3F/Drei.
 The server uses Nest 12, Prisma 7 with `@prisma/adapter-pg`, `pg`, and `openid-client`.
@@ -63,7 +62,6 @@ See [auth.md](auth.md) for the auth contract and cookie policy. Relevant impleme
 - [AuthService](../apps/server/src/modules/auth/auth.service.ts): OAuth attempt storage/consumption, sub-based upsert, session hashes, expiry/renewal.
 - [SessionGuard](../apps/server/src/modules/auth/session.guard.ts): session validation and Origin/CSRF for mutations.
 - [AppDeviceGuard](../apps/server/src/modules/mobile-app/app-device.guard.ts): bearer-token auth for Android app routes marked `@AppDeviceAuth()`, which SessionGuard skips.
-- [DesktopDeviceGuard](../apps/server/src/modules/desktop-app/desktop-device.guard.ts): bearer-token auth for desktop condition widget routes marked `@DesktopAuth()`, which SessionGuard also skips.
 - [Session query](../apps/web/src/entities/session/model/session.ts): only 401 maps to anonymous; other failures remain query errors.
 - [Axios](../apps/web/src/shared/api/instance.ts): credentials and a 5-second timeout; default localhost:8080/api in development, `/api` in production.
 - [Next config](../apps/web/next.config.ts): HTTPS `/api` rewrite when `API_SERVER_ORIGIN` is set; auth no-store/no-referrer headers.
@@ -74,7 +72,7 @@ This policy is separate from investigating concurrent login starts or DB latency
 
 ## Database and extension points
 
-[schema.prisma](../apps/server/prisma/schema.prisma) defines `User`, `Session`, `OAuthAttempt`, `AppSignInNonce`, `UserProfile` (onboarding answers, goals, and character parts; a missing row means onboarding is not done), and user-owned sleep, caffeine, caffeine-free day, condition, activity, meal, linked phone (`AppDevice`), daily phone step/distance (`DailyAppMetric`), linked desktop widget (`DesktopDevice`) and its one-time pairing code (`DesktopPairingCode`) records. A condition record may carry a short `note`.
+[schema.prisma](../apps/server/prisma/schema.prisma) defines `User`, `Session`, `OAuthAttempt`, `AppSignInNonce`, `UserProfile` (onboarding answers, goals, and character parts; a missing row means onboarding is not done), and user-owned sleep, caffeine, caffeine-free day, condition, activity, meal, linked phone (`AppDevice`), daily phone step/distance (`DailyAppMetric`) records. A condition record may carry a short `note`.
 User stores Google sub, an internal ID, and timestamps. Migration files describe the schema changes for each feature.
 
 [ActivityService](../apps/server/src/modules/activity/activity.service.ts) shares `ActivitySession` across meditation and the four guided stretches (shoulder cross-body; upper body: side bends then an overhead stretch; neck tilts; arms reaching forward), which count as one stretching record. Legacy `FOCUS` rows stay in the enum for existing data, but new focus sessions are rejected. Stretching checks both client-reported durations and the session lifetime. [StretchCamera](../apps/web/src/features/record-activity/model/stretch-camera.ts) runs pose analysis in the browser and releases the webcam when the user leaves or completes the exercise.

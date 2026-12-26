@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   Post,
   Req,
@@ -93,12 +94,12 @@ export class AuthController {
       stage = 'identity_verification';
       const sub = await this.google.complete(query, attempt);
       stage = 'session_storage';
-      const token = await this.auth.login(
+      const { token, restored } = await this.auth.signIn(
         sub,
         this.cookies.read(request, this.cookies.sessionName),
       );
       this.cookies.setSession(response, token);
-      response.redirect(303, this.frontend('/'));
+      response.redirect(303, this.frontend(restored ? '/?account=restored' : '/'));
     } catch (error) {
       this.reportFailure(stage, error);
       response.redirect(303, this.frontend('/auth/error'));
@@ -120,6 +121,18 @@ export class AuthController {
     this.privateResponse(response);
     await this.auth.logout(request.auth!.tokenHash);
     this.cookies.clearSession(response);
+  }
+
+  /** Asks to delete the account; signing in again within the grace period cancels it. */
+  @Delete('account')
+  async deleteAccount(
+    @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ purgeAt: string }> {
+    this.privateResponse(response);
+    const result = await this.auth.requestDeletion(request.auth!.user.id);
+    this.cookies.clearSession(response);
+    return result;
   }
 
   @Post('activity')

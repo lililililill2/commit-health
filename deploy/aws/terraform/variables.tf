@@ -105,3 +105,17 @@ variable "log_retention_days" {
   type    = number
   default = 30
 }
+
+# --- Failover (failover.tf) ----------------------------------------------------------------------
+
+variable "failover_enabled" {
+  description = "Serve the app through the failover ALB and CloudFront while the external proxy is down. Bills the ALB by the hour while true."
+  type        = bool
+  default     = false
+}
+
+variable "failover_idle_origin" {
+  description = "Placeholder origin host for the disabled CloudFront distribution; never contacted."
+  type        = string
+  default     = "example.com"
+}

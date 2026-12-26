@@ -12,10 +12,11 @@ export function ReplayTutorialButton() {
   const router = useRouter();
 
   return (
-    <section aria-labelledby="tutorial-heading" className="mb-8 space-y-3">
-      <h2 id="tutorial-heading" className="text-sm font-medium text-[#4a5f69]">
+    <section aria-labelledby="tutorial-heading" className="space-y-3">
+      <h3 id="tutorial-heading" className="text-lg font-bold">
         방 사용법
-      </h2>
+      </h3>
+      <p className="text-sm text-[#4a5f69]">처음 방에 들어왔을 때 본 안내를 다시 볼 수 있어요.</p>
       <button
         type="button"
         disabled={!session}

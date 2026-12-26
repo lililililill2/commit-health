@@ -4,6 +4,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import type { OAuthAttempt, Session } from '../../generated/prisma/client.js';
 import type { SessionUser } from '../../auth/auth-context.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { ACCOUNT_RESTORE_DAYS } from '../../common/account-deletion.js';
 import { AuthService, hashToken, randomToken } from './auth.service.js';
 
 describe('OAuth attempt consumption', () => {
@@ -104,7 +105,11 @@ describe('24-hour inactivity sessions', () => {
   it('issues new database sessions with a 24-hour expiry', async () => {
     const create = jest.fn<(query: unknown) => Promise<void>>().mockResolvedValue(undefined);
     const tx = {
-      user: { upsert: () => Promise.resolve({ id: user.id }) },
+      user: {
+        upsert: () => Promise.resolve({ id: user.id }),
+        deleteMany: () => Promise.resolve({ count: 0 }),
+        updateMany: () => Promise.resolve({ count: 0 }),
+      },
       session: { deleteMany, create },
     };
     const loginService = new AuthService({
@@ -175,5 +180,86 @@ describe('24-hour inactivity sessions', () => {
   it('does not query the database for a missing session cookie', async () => {
     expect(await service.resolveSession()).toBeNull();
     expect(findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe('account deletion', () => {
+  const day = 86_400_000;
+  const now = new Date(Date.UTC(2026, 11, 24, 3));
+  type Call = jest.Mock<(query: unknown) => Promise<unknown>>;
+  const call = (value: unknown): Call =>
+    jest.fn<(query: unknown) => Promise<unknown>>().mockResolvedValue(value);
+
+  function signInClient(waiting: boolean) {
+    const tx = {
+      user: {
+        deleteMany: call({ count: 0 }),
+        updateMany: call({ count: waiting ? 1 : 0 }),
+        upsert: call({ id: 'user-1' }),
+      },
+      session: { deleteMany: call({ count: 0 }), create: call({}) },
+    };
+    const service = new AuthService({
+      client: { $transaction: (work: (client: typeof tx) => Promise<unknown>) => work(tx) },
+    } as unknown as PrismaService);
+    return { tx, service };
+  }
+
+  it('restores an account waiting to be deleted when its owner signs in again', async () => {
+    const { tx, service } = signInClient(true);
+    const result = await service.signIn('google-sub');
+    expect(result.restored).toBe(true);
+    expect(tx.user.updateMany).toHaveBeenCalledWith({
+      where: { googleSub: 'google-sub', deletionRequestedAt: { not: null } },
+      data: { deletionRequestedAt: null },
+    });
+    expect(tx.session.create).toHaveBeenCalled();
+  });
+
+  it('erases accounts past the grace period before signing in, so a late return starts over', async () => {
+    const { tx, service } = signInClient(false);
+    const before = Date.now();
+    const result = await service.signIn('google-sub');
+    expect(result.restored).toBe(false);
+    const purge = tx.user.deleteMany.mock.calls[0][0] as {
+      where: { deletionRequestedAt: { lte: Date } };
+    };
+    const cutoff = purge.where.deletionRequestedAt.lte.getTime();
+    expect(cutoff).toBeGreaterThanOrEqual(before - ACCOUNT_RESTORE_DAYS * day);
+    expect(cutoff).toBeLessThanOrEqual(Date.now() - ACCOUNT_RESTORE_DAYS * day);
+    // The purge runs before this user is looked up, so an expired account is not restored.
+    expect(tx.user.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.user.updateMany.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('marks the account and ends every session and the phone connection at once', async () => {
+    const queries: unknown[] = [];
+    const record = (name: string) =>
+      jest.fn((query: unknown) => {
+        queries.push({ [name]: query });
+        return name;
+      });
+    const client = {
+      user: { update: record('user.update') },
+      session: { deleteMany: record('session.deleteMany') },
+      appDevice: { deleteMany: record('appDevice.deleteMany') },
+      $transaction: jest.fn((steps: unknown[]) => Promise.resolve(steps)),
+    };
+    const service = new AuthService({ client } as unknown as PrismaService);
+
+    const result = await service.requestDeletion('user-1', now);
+
+    expect(result.purgeAt).toBe(new Date(now.getTime() + ACCOUNT_RESTORE_DAYS * day).toISOString());
+    expect(client.$transaction).toHaveBeenCalledWith([
+      'user.update',
+      'session.deleteMany',
+      'appDevice.deleteMany',
+    ]);
+    expect(queries).toEqual([
+      { 'user.update': { where: { id: 'user-1' }, data: { deletionRequestedAt: now } } },
+      { 'session.deleteMany': { where: { userId: 'user-1' } } },
+      { 'appDevice.deleteMany': { where: { userId: 'user-1' } } },
+    ]);
   });
 });

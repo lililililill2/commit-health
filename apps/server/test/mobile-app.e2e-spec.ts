@@ -28,7 +28,11 @@ const nonces = {
   deleteMany: jest.fn<Fn>().mockResolvedValue({ count: 1 }),
   create: jest.fn<Fn>().mockResolvedValue({}),
 };
-const users = { upsert: jest.fn<Fn>().mockResolvedValue({ id: userId }) };
+const users = {
+  upsert: jest.fn<Fn>().mockResolvedValue({ id: userId }),
+  deleteMany: jest.fn<Fn>().mockResolvedValue({ count: 0 }),
+  updateMany: jest.fn<Fn>().mockResolvedValue({ count: 0 }),
+};
 let connectedOn = daysAgo(3);
 const devices = {
   findUnique: jest.fn<Fn>(),

@@ -56,6 +56,8 @@ function profilesExist({ mine = true } = {}) {
       return Promise.resolve({ nickname: '건강친구', avatar, dailyRecordTarget: 4 });
     if (where.nickname === '건강친구') return Promise.resolve({ userId: friend });
     if (where.nickname === '나야나') return Promise.resolve({ userId: me });
+    if (where.nickname === '떠나는중')
+      return Promise.resolve({ userId: 'leaving', user: { deletionRequestedAt: new Date() } });
     return Promise.resolve(null);
   });
 }
@@ -130,6 +132,8 @@ describe('Friends', () => {
 
   it('rejects unknown names, my own name and invalid names', async () => {
     await ask('없는사람').expect(404);
+    // Someone who asked to delete the account is not found until they sign in again.
+    await ask('떠나는중').expect(404);
     await ask('나야나').expect(400);
     await ask('a').expect(400);
     await write(http().post('/api/friends/requests'))
@@ -262,7 +266,14 @@ describe('Friends', () => {
       sent: [{ id: 's1', nickname: '보낸사람', requestedAt: at.toISOString() }],
     });
     expect(db.friendship.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { OR: [{ requesterId: me }, { addresseeId: me }] } }),
+      expect.objectContaining({
+        where: {
+          OR: [{ requesterId: me }, { addresseeId: me }],
+          // Accounts waiting to be deleted are hidden from friends.
+          requester: { deletionRequestedAt: null },
+          addressee: { deletionRequestedAt: null },
+        },
+      }),
     );
     // Only accepted friends are checked, never the pending ones.
     expect(db.sleepRecord.findMany).toHaveBeenCalledWith(
@@ -279,6 +290,8 @@ describe('Friends', () => {
         id: requestId,
         status: 'ACCEPTED',
         OR: [{ requesterId: me }, { addresseeId: me }],
+        requester: { deletionRequestedAt: null },
+        addressee: { deletionRequestedAt: null },
       },
       select: { requesterId: true, addresseeId: true },
     });

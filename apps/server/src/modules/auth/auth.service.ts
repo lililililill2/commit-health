@@ -3,6 +3,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthenticatedSession } from '../../auth/auth-context.js';
+import { accountPurgeAt, signInUser } from '../../common/account-deletion.js';
 import { MAX_OAUTH_ATTEMPTS, OAUTH_TTL_MS, SESSION_TTL_MS } from './auth-cookies.js';
 
 export const randomToken = (): string => randomBytes(32).toString('base64url');
@@ -72,15 +73,18 @@ export class AuthService {
   }
 
   async login(googleSub: string, previousToken?: string): Promise<string> {
+    return (await this.signIn(googleSub, previousToken)).token;
+  }
+
+  /** Starts a session; `restored` says the login brought back an account waiting to be deleted. */
+  async signIn(
+    googleSub: string,
+    previousToken?: string,
+  ): Promise<{ token: string; restored: boolean }> {
     if (!googleSub || googleSub.length > 255) throw new UnauthorizedException('Invalid identity');
     const token = randomToken();
-    await this.prisma.client.$transaction(async (tx) => {
-      const user = await tx.user.upsert({
-        where: { googleSub },
-        create: { googleSub },
-        update: { googleSub },
-        select: { id: true },
-      });
+    const restored = await this.prisma.client.$transaction(async (tx) => {
+      const user = await signInUser(tx, googleSub);
       await tx.session.deleteMany({
         where: {
           OR: [
@@ -97,8 +101,9 @@ export class AuthService {
           expiresAt: new Date(Date.now() + SESSION_TTL_MS),
         },
       });
+      return user.restored;
     });
-    return token;
+    return { token, restored };
   }
 
   async resolveSession(token?: string): Promise<AuthenticatedSession | null> {
@@ -129,5 +134,20 @@ export class AuthService {
 
   async logout(tokenHash: string): Promise<void> {
     await this.prisma.client.session.deleteMany({ where: { tokenHash } });
+  }
+
+  /**
+   * Marks the account for deletion and signs it out everywhere: every browser session and the
+   * phone connection end now. Records stay until the purge date, so signing in
+   * again before then restores them.
+   */
+  async requestDeletion(userId: string, now = new Date()): Promise<{ purgeAt: string }> {
+    const db = this.prisma.client;
+    await db.$transaction([
+      db.user.update({ where: { id: userId }, data: { deletionRequestedAt: now } }),
+      db.session.deleteMany({ where: { userId } }),
+      db.appDevice.deleteMany({ where: { userId } }),
+    ]);
+    return { purgeAt: accountPurgeAt(now).toISOString() };
   }
 }

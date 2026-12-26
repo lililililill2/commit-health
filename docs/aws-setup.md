@@ -243,3 +243,47 @@ AWS 밖의 프록시가 유일한 입구입니다. 프록시는 AWS API로 ASG �
   `api/GOOGLE_CALLBACK_URL`은 같은 주소의 `/api/auth/google/callback`입니다.
 - 이 주소의 DNS는 호스팅 플랫폼이 관리하므로 Route 53 장애 조치를 붙일 수 없습니다. Google OAuth 앱을 정식 게시하려면 소유한 도메인이 필요합니다.
 - 기존 `http://` 프록시 주소로도 화면은 열리지만 `Secure` 쿠키 때문에 로그인은 되지 않습니다.
+
+## 프록시 장애 대처
+
+외부 프록시가 죽으면 도메인을 옮길 수 없으므로 AWS 쪽 예비 입구로 주소를 바꿉니다([failover.tf](../deploy/aws/terraform/failover.tf)).
+
+```text
+브라우저 ─HTTPS─▶ <id>.cloudfront.net (CloudFront 기본 인증서)
+        ─HTTP──▶ 예비 ALB 80 (CloudFront IP만 허용)
+        ─HTTP──▶ 인스턴스 80(web) / 8080(api), /api/* 는 api
+```
+
+- CloudFront 배포는 평소에도 **비활성 상태로 만들어 둡니다**. 요청이 없으면 요금이 없고, 주소가 고정되어 Google 콘솔에 미리 등록할 수 있습니다.
+- ALB는 `failover_enabled = true`일 때만 만들어집니다. 켜져 있는 동안 시간당 요금(us-east-1 약 $0.0225/시간 + LCU)이 붙습니다.
+- 캐시는 쓰지 않으며(`Managed-CachingDisabled`), `Origin`·`Cookie`를 포함한 모든 요청 헤더를 그대로 넘깁니다(`Managed-AllViewer`).
+
+### 미리 해 둘 것 (한 번)
+
+1. `failover_enabled = false` 그대로 `terraform plan`과 `terraform apply`를 실행해 비활성 CloudFront 배포를 만듭니다.
+2. `terraform output failover_google_callback_url`의 주소를 Google OAuth 클라이언트의 승인된 리디렉션 URI에 추가합니다.
+
+### 장애 때
+
+1. 프록시 주소가 정말 응답하지 않는지 확인합니다.
+2. `terraform apply -var failover_enabled=true`를 실행합니다. ALB 생성과 CloudFront 배포 반영에 10분 안팎이 걸립니다.
+3. SSM의 api 값을 예비 주소로 바꿉니다(`<예비 주소>` = `terraform output -raw failover_url`).
+   ```sh
+   aws ssm put-parameter --overwrite --type SecureString --name /commit-health/prod/api/FRONTEND_URL --value "<예비 주소>"
+   aws ssm put-parameter --overwrite --type SecureString --name /commit-health/prod/api/CORS_ORIGIN --value "<예비 주소>"
+   aws ssm put-parameter --overwrite --type SecureString --name /commit-health/prod/api/GOOGLE_CALLBACK_URL --value "<예비 주소>/api/auth/google/callback"
+   ```
+4. 인스턴스 새로 고침으로 바뀐 값을 반영합니다.
+   ```sh
+   aws autoscaling start-instance-refresh --auto-scaling-group-name commit-health-prod --preferences '{"MinHealthyPercentage":100,"MaxHealthyPercentage":200,"InstanceWarmup":300}'
+   ```
+5. 예비 주소에서 로그인과 기록 저장을 확인한 뒤 사용자에게 주소를 알립니다.
+
+- 쿠키가 도메인별이라 모든 사용자가 다시 로그인합니다. 데이터는 DB에 그대로 있습니다.
+- Android 앱은 빌드에 API 주소가 들어가므로 다시 빌드하기 전까지 동기화되지 않습니다.
+- api 값을 바꾸기 전에는 CSRF 검사(`Origin` = `FRONTEND_URL`)로 저장 요청이 403이 됩니다.
+
+### 복구 때
+
+1. SSM 세 값을 프록시 주소(`https://commit-health.https.gsmsv.site`)로 되돌리고 인스턴스 새로 고침을 실행합니다.
+2. 새 인스턴스가 정상인지 확인한 뒤 `terraform apply -var failover_enabled=false`로 ALB를 지웁니다. CloudFront 배포는 비활성으로 남습니다.

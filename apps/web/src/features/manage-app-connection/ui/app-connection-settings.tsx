@@ -33,10 +33,10 @@ export function AppConnectionSettings() {
   }
 
   return (
-    <section aria-labelledby="app-connection-heading" className="mb-8 space-y-3">
-      <h2 id="app-connection-heading" className="text-sm font-medium text-[#4a5f69]">
+    <section aria-labelledby="app-connection-heading" className="space-y-3">
+      <h3 id="app-connection-heading" className="text-lg font-bold">
         폰 연결
-      </h2>
+      </h3>
       {device.isPending ? (
         <p role="status" className="text-sm text-[#4a5f69]">
           연결 상태를 확인하는 중…
