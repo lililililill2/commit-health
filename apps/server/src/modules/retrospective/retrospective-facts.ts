@@ -16,6 +16,8 @@ export interface DayRecord {
   caffeineMg: number | null;
   /** Main meals (breakfast, lunch, dinner) with food in them. */
   meals: number;
+  /** Calories of the whole day, snacks included; null when no food had a known value. */
+  mealKcal: number | null;
   stretching: number;
   meditation: number;
   steps: number | null;
@@ -471,6 +473,7 @@ export function buildFacts({
 
   // Meals: few records usually mean the user did not write them down, not that they skipped.
   const mealDays = current.filter((day) => day.meals > 0).length;
+  const kcal = mean(current.flatMap((day) => (day.mealKcal === null ? [] : [day.mealKcal])));
   if (!mealDays)
     watch.push({
       kind: 'meals-missing',
@@ -478,6 +481,11 @@ export function buildFacts({
     });
   else if (!single && mealDays < current.length / 2)
     watch.push({ kind: 'meals', text: `식사를 기록한 날이 ${mealDays}일이에요.` });
+  else if (kcal !== null)
+    notes.push(
+      `식사는 ${single ? '' : '하루 평균 '}약 ${Math.round(kcal).toLocaleString('ko-KR')}kcal 먹었어요.`,
+    );
+  // No food with known calories: the number of meals is all there is to tell.
   else if (!single) notes.push(`식사는 ${mealDays}일 기록했어요.`);
   else
     notes.push(

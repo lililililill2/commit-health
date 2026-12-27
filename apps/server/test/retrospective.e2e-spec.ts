@@ -159,6 +159,17 @@ describe('Retrospectives', () => {
     });
   });
 
+  it('tells the calories of the day, snacks included, instead of the number of meals', async () => {
+    const recordDate = new Date(yesterday);
+    db.mealRecord.findMany.mockResolvedValue([
+      { recordDate, kind: 'LUNCH', items: [{ energyKcal: 700 }, { energyKcal: null }] },
+      { recordDate, kind: 'SNACK', items: [{ energyKcal: 250.4 }] },
+    ]);
+    const { body } = (await get('day').expect(200)) as { body: { lines: string[] } };
+    expect(body.lines.join(' ')).toContain('식사는 약 950kcal 먹었어요.');
+    expect(body).toMatchObject({ chart: { days: [{ meals: 1, mealKcal: 950.4 }] } });
+  });
+
   it('counts every guided stretch as stretching', async () => {
     db.activitySession.findMany.mockImplementation((args) => {
       const { kind } = (args as { where: { kind: { in?: string[]; not?: string } } }).where;

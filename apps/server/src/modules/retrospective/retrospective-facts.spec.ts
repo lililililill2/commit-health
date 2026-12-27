@@ -23,6 +23,7 @@ const blank = (date: string): DayRecord => ({
   condition: null,
   caffeineMg: null,
   meals: 0,
+  mealKcal: null,
   stretching: 0,
   meditation: 0,
   steps: null,
@@ -245,6 +246,8 @@ describe('retrospective facts', () => {
       current: days(7, 15, (index) => ({
         sleepMinutes: 450,
         meals: 3,
+        // A day without known calories stays out of the average.
+        mealKcal: index === 0 ? null : 1500 + index,
         condition: [60, 70, 90, 65, 70, 60, 75][index],
         caffeineMg: 100,
         steps: 5000,
@@ -261,7 +264,7 @@ describe('retrospective facts', () => {
       '카페인은 기록한 날 평균 100mg 마셨어요.',
       '스트레칭 1번 했어요.',
       '하루 평균 5,000보 걸었어요.',
-      '식사는 7일 기록했어요.',
+      '식사는 하루 평균 약 1,504kcal 먹었어요.',
     ]);
   });
 
@@ -295,6 +298,7 @@ describe('retrospective facts', () => {
         condition: 80,
         caffeineMg: 150,
         meals: 3,
+        mealKcal: 1450,
         stretching: 1,
         steps: 8000,
       }),
@@ -304,7 +308,7 @@ describe('retrospective facts', () => {
       '컨디션은 80점이었어요.',
       '스트레칭도 했어요.',
       '8,000보를 걸었어요.',
-      '식사는 3끼 모두 챙겼어요. 카페인은 기준 200mg 안으로 잘 지켰어요.',
+      '식사는 약 1,450kcal 먹었어요. 카페인은 기준 200mg 안으로 잘 지켰어요.',
       '지금처럼만 이어가면 충분해요!',
     ]);
   });
@@ -355,6 +359,12 @@ describe('retrospective facts', () => {
         story,
       ),
     ).toEqual(story);
+    // Calories keep their number and unit too.
+    const ate = ['식사는 약 1,450kcal 먹었어요.'];
+    expect(wordStory(answer('밥은 1450kcal 정도 드셨네요!'), ate)).toEqual([
+      '밥은 1450kcal 정도 드셨네요!',
+    ]);
+    expect(wordStory(answer('식사는 1450끼 드셨네요!'), ate)).toEqual(ate);
     // A merged or missing line would shift the rest, so the whole answer is refused.
     expect(wordStory(answer('하나', '둘'), story)).toBeNull();
     expect(wordStory('JSON이 아니에요', story)).toBeNull();
