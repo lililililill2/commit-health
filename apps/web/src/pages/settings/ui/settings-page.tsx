@@ -7,7 +7,12 @@ import type { ReactNode } from 'react';
 import { AGE_GROUP_LABEL, daysTogether, useProfile } from '@/entities/profile';
 import { useSession } from '@/entities/session';
 import { LogoutButton } from '@/features/auth';
-import { CharacterButton, GoalChip, NicknameButton } from '@/features/edit-profile';
+import {
+  CharacterButton,
+  GoalChip,
+  NicknameButton,
+  VillageVisibilitySwitch,
+} from '@/features/edit-profile';
 import { AppConnectionSettings } from '@/features/manage-app-connection';
 import { ReplayOnboardingLink } from '@/features/onboarding';
 import { ResetTodayRecords } from '@/features/reset-today-records';
@@ -79,6 +84,11 @@ export function SettingsPage() {
           <Card title="폰 연결">
             <AppConnectionSettings />
           </Card>
+          {userId && profile && (
+            <Card title="이웃 마을">
+              <VillageVisibilitySwitch userId={userId} profile={profile} />
+            </Card>
+          )}
           <Card title="다시 보기">
             <div className="space-y-5">
               <ReplayTutorialButton />

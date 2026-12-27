@@ -397,7 +397,7 @@ function recolorBody(geometry: BufferGeometry, avatar: Partial<Avatar>) {
   geometry.attributes.uv.needsUpdate = true;
 }
 
-export type AvatarClip = 'idle' | 'walk' | 'sit';
+export type AvatarClip = 'idle' | 'walk' | 'sprint' | 'sit' | 'emote-yes';
 
 export interface AvatarInstance {
   object: Group;
