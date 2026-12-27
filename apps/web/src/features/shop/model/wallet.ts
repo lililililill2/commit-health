@@ -74,11 +74,18 @@ export function usePurchase() {
   });
 }
 
+const equipKey = ['shop', 'equip'];
+
 /** Puts an owned design on the room or takes it off. */
 export function useEquip() {
   const userId = useSession().data?.user.id;
   const queryClient = useQueryClient();
+  // Several quick presses are saved in order, and only the last answer is shown: an earlier one
+  // does not know the later presses yet and would undo them on screen for a moment.
+  const isLast = () => queryClient.isMutating({ mutationKey: equipKey }) === 1;
   return useMutation({
+    mutationKey: equipKey,
+    scope: { id: 'equip' },
     mutationFn: async (input: { itemId: string; on: boolean }) =>
       (await apiClient.put<Wallet>('shop/room', input, { headers: await csrfHeaders(userId) }))
         .data,
@@ -93,8 +100,11 @@ export function useEquip() {
         });
       return before;
     },
-    onSuccess: (wallet) => queryClient.setQueryData(walletKey(userId), wallet),
+    onSuccess: (wallet) => {
+      if (isLast()) queryClient.setQueryData(walletKey(userId), wallet);
+    },
     onError: (_error, _input, before) => {
+      if (!isLast()) return;
       queryClient.setQueryData(walletKey(userId), before);
       return queryClient.invalidateQueries({ queryKey: walletKey(userId) });
     },

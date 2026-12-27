@@ -11,10 +11,11 @@ const HINT: Record<'rotate' | 'select', string> = {
 };
 
 /**
- * The user's own character explaining the room: portrait, name plate and a line that types
+ * The user's own character explaining the page: portrait, name plate and a line that types
  * itself out. A click finishes the line, then moves on unless the step waits for an action.
  */
 export function TutorialDialogue({
+  label = '방 사용법 안내',
   name,
   avatar,
   step,
@@ -23,6 +24,7 @@ export function TutorialDialogue({
   onNext,
   onSkip,
 }: {
+  label?: string;
   name: string;
   avatar: Avatar;
   step: TutorialStep;
@@ -39,7 +41,7 @@ export function TutorialDialogue({
 
   return (
     <section
-      aria-label="방 사용법 안내"
+      aria-label={label}
       className="pointer-events-auto absolute inset-x-0 bottom-4 z-10 mx-auto w-[min(760px,calc(100%-1.5rem))] motion-safe:animate-graph-rise sm:bottom-8"
     >
       <AvatarPortrait

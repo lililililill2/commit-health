@@ -6,9 +6,8 @@ import { MEDITATION_MINIMUM_SECONDS } from '../model/meditation-content';
 import type { Meditation } from '../model/use-meditation';
 
 const STEPS = [
-  '시작을 누르면 캐릭터가 방석에 앉아요.',
-  '화면 아래 자막과 안내 음성을 따라 호흡해요.',
-  `${formatActivityDuration(MEDITATION_MINIMUM_SECONDS)} 넘게 하면 오늘 기록에 저장돼요.`,
+  '음성과 자막을 따라 호흡해요.',
+  `${formatActivityDuration(MEDITATION_MINIMUM_SECONDS)} 넘게 하면 기록돼요.`,
 ];
 
 /** The cushion's panel: what will happen, then a start button that hands over to the room. */

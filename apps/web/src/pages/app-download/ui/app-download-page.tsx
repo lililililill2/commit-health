@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 import { APP_DOWNLOAD_URL } from '@/entities/app-device';
+import { PageSheet } from '@/shared/ui';
 
 import { IosNotice } from './ios-notice';
 
@@ -16,7 +17,8 @@ const steps = [
 export function AppDownloadPage() {
   return (
     <main className="min-h-dvh bg-[linear-gradient(180deg,#f8fbfa,#dcebee)] px-6 py-8 text-[#1b2a31]">
-      <div className="mx-auto w-full max-w-xl">
+      <div className="relative isolate mx-auto w-full max-w-xl">
+        <PageSheet />
         <Link
           href="/"
           className="inline-flex min-h-11 items-center text-sm text-[#4a5f69] transition-colors hover:text-[#397ea9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"

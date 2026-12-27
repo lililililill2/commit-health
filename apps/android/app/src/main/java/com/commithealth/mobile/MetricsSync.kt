@@ -41,6 +41,8 @@ internal suspend fun syncMetrics(
     } catch (error: ApiException) {
         if (error.status == 401) {
             store.clear()
+            // In the background no screen does this, and the next user must not see these records.
+            HomeCache(context).clear()
             BackgroundSync.cancel(context)
             SyncResult.Revoked
         } else {

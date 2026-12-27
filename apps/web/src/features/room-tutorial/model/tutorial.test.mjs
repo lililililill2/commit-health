@@ -36,6 +36,17 @@ test('replaying from settings shows the tutorial again for that user only', () =
   assert.equal(hasSeenTutorial(storage, 'user-b'), true);
 });
 
+test('the friends page has its own tutorial, brought back by the same reset', () => {
+  const storage = memoryStorage();
+  markTutorialSeen(storage, 'user-a');
+  assert.equal(hasSeenTutorial(storage, 'user-a', 'friends'), false);
+  markTutorialSeen(storage, 'user-a', 'friends');
+  assert.equal(hasSeenTutorial(storage, 'user-a', 'friends'), true);
+  resetTutorial(storage, 'user-a');
+  assert.equal(hasSeenTutorial(storage, 'user-a'), false);
+  assert.equal(hasSeenTutorial(storage, 'user-a', 'friends'), false);
+});
+
 test('blocked storage shows the tutorial instead of failing', () => {
   const blocked = {
     getItem: () => {
@@ -52,7 +63,7 @@ test('blocked storage shows the tutorial instead of failing', () => {
 test('the character points at a missing record and waits for actions', () => {
   const steps = tutorialSteps({
     target: 4,
-    firstTodo: { key: 'caffeine', title: '카페인', object: '커피머신' },
+    firstTodo: { key: 'caffeine', title: '카페인' },
   });
   assert.deepEqual(
     steps.map((step) => step.waitFor),
@@ -60,7 +71,7 @@ test('the character points at a missing record and waits for actions', () => {
   );
   const pointing = steps.find((step) => step.focus);
   assert.equal(pointing?.focus, 'caffeine');
-  assert.match(pointing.text, /커피머신/);
+  assert.match(pointing.text, /카페인/);
   assert.match(steps[3].text, /4개/);
 });
 

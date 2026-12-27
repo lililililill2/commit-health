@@ -48,10 +48,11 @@ internal class LinkStore(context: Context) {
         prefs.edit { clear() }
     }
 
-    private fun key(): SecretKey {
+    /** One at a time: the screen and the worker must not both create the key and replace each other's. */
+    private fun key(): SecretKey = synchronized(KEY_LOCK) {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (keyStore.getKey(ALIAS, null) as? SecretKey)?.let { return it }
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).run {
+        KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).run {
             init(
                 KeyGenParameterSpec.Builder(
                     ALIAS,
@@ -82,6 +83,7 @@ internal class LinkStore(context: Context) {
     private fun encode(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.NO_WRAP)
 
     private companion object {
+        val KEY_LOCK = Any()
         const val FILE = "commit_health_link"
         const val KEY_TOKEN = "device_token"
         const val KEY_CONNECTED_ON = "connected_on"

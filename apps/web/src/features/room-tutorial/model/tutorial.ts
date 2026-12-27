@@ -15,7 +15,6 @@ export interface TutorialStep<Key extends string = string> {
 export interface TutorialItem<Key extends string = string> {
   key: Key;
   title: string;
-  object: string;
 }
 
 /** The character's lines for the first visit to the room. */
@@ -41,7 +40,7 @@ export function tutorialSteps<Key extends string>({
     },
     {
       text: firstTodo
-        ? `이름표가 붙은 물건이 오늘 아직 안 한 기록이에요. 저기 ${firstTodo.object}에 '${firstTodo.title}' 이름표가 보이죠?`
+        ? `이름표가 붙은 물건이 오늘 아직 안 한 기록이에요. 저기 '${firstTodo.title}' 이름표가 보이죠?`
         : '물건마다 기록이 하나씩 있어요. 이름표가 붙은 물건이 오늘 아직 안 한 기록이에요.',
       waitFor: null,
       focus: firstTodo?.key ?? null,
@@ -65,13 +64,49 @@ export function tutorialSteps<Key extends string>({
   ];
 }
 
-const doneKey = (userId: string) => `commit-health:room-tutorial:${userId}`;
+/** Parts of the friends page the character points at, matched by `data-tour`. */
+export type FriendsTarget = 'add' | 'village' | 'requests' | 'friends';
+
+/** The character's lines for the first visit to the friends page. */
+export function friendsTutorialSteps(
+  hasFriends: boolean,
+): (TutorialStep & { target: FriendsTarget | null })[] {
+  const say = (target: FriendsTarget | null, text: string) => ({
+    text,
+    target,
+    waitFor: null,
+    focus: null,
+  });
+  return [
+    say(null, '여기는 친구 화면이에요. 친구와 함께 기록하면 더 재밌어요! 짧게 알려 드릴게요.'),
+    say('add', "아는 친구가 있으면 '친구 추가'를 눌러서 닉네임으로 친구 요청을 보내요."),
+    say(
+      'village',
+      "새로운 친구를 만나고 싶으면 '이웃 마을'로 놀러 가요. 집을 구경하다가 마음에 들면 친구 하자고 할 수 있어요.",
+    ),
+    say('requests', '친구 요청이 오면 여기에 보여요. 수락하면 바로 친구가 돼요.'),
+    say(
+      'friends',
+      hasFriends
+        ? '친구를 누르면 기록을 보고 방에도 놀러 갈 수 있어요. 선물 상자를 누르면 하루에 한 번 10코인을 보내요!'
+        : '친구가 생기면 여기에 모여요. 기록을 보고, 방에 놀러 가고, 하루에 한 번 코인도 선물할 수 있어요!',
+    ),
+  ];
+}
+
+export type TutorialPlace = 'room' | 'friends';
+const doneKey = (userId: string, place: TutorialPlace = 'room') =>
+  `commit-health:${place}-tutorial:${userId}`;
 const STEP_PREFIX = 'step:';
 
 /** True once this user finished or skipped the tutorial in this browser. */
-export function hasSeenTutorial(storage: Pick<Storage, 'getItem'>, userId: string) {
+export function hasSeenTutorial(
+  storage: Pick<Storage, 'getItem'>,
+  userId: string,
+  place?: TutorialPlace,
+) {
   try {
-    return storage.getItem(doneKey(userId)) === 'done';
+    return storage.getItem(doneKey(userId, place)) === 'done';
   } catch {
     // Storage can be blocked; showing the tutorial again is harmless.
     return false;
@@ -98,18 +133,23 @@ export function saveTutorialStep(storage: Pick<Storage, 'setItem'>, userId: stri
   }
 }
 
-export function markTutorialSeen(storage: Pick<Storage, 'setItem'>, userId: string) {
+export function markTutorialSeen(
+  storage: Pick<Storage, 'setItem'>,
+  userId: string,
+  place?: TutorialPlace,
+) {
   try {
-    storage.setItem(doneKey(userId), 'done');
+    storage.setItem(doneKey(userId, place), 'done');
   } catch {
     // Without storage the tutorial simply shows again next time.
   }
 }
 
-/** Lets the tutorial show again, from the start, on the next visit to the room. */
+/** Lets both tutorials show again, from the start, on the next visit to each page. */
 export function resetTutorial(storage: Pick<Storage, 'removeItem'>, userId: string) {
   try {
     storage.removeItem(doneKey(userId));
+    storage.removeItem(doneKey(userId, 'friends'));
   } catch {
     // Blocked storage never remembered it in the first place.
   }

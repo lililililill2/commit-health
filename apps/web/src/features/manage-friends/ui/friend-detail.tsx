@@ -6,13 +6,12 @@ import { useState } from 'react';
 
 import { useFriendRoom, type Friend } from '@/entities/friend';
 import { AvatarPortrait, type Avatar } from '@/entities/profile';
-import { buildHeatmap } from '@/entities/record-overview';
-import { cn } from '@/shared/lib';
 
 import { friendErrorMessage } from '../model/error-message';
 import { DEFAULT_GIFT_MESSAGE, readGiftMessage, writeGiftMessage } from '../model/gift-message';
-import { GRASS_COLORS, grassLevel } from '../model/grass';
+import { GRASS_COLORS } from '../model/grass';
 import { useFriendActions } from '../model/use-friend-actions';
+import { Grass } from './grass';
 
 /** Right panel for the picked friend: character, today's count, 12 weeks of grass, the room. */
 export function FriendDetail({
@@ -27,9 +26,6 @@ export function FriendDetail({
   const room = useFriendRoom(userId, friend.id);
   const { remove } = useFriendActions();
   const [menuOpen, setMenuOpen] = useState(false);
-  const weeks = room.data
-    ? buildHeatmap(room.data.heatmap.from, room.data.heatmap.today, room.data.heatmap.days)
-    : [];
 
   function unfriend() {
     setMenuOpen(false);
@@ -99,33 +95,7 @@ export function FriendDetail({
             </button>
           </p>
         ) : (
-          <div
-            role="img"
-            aria-label={`${friend.nickname}님의 최근 12주 기록`}
-            className="grid w-full grid-flow-col grid-cols-12 grid-rows-7 gap-1"
-          >
-            {(weeks.length ? weeks : Array.from({ length: 12 }, () => null)).flatMap((week, w) =>
-              Array.from({ length: 7 }, (_, d) => {
-                const cell = week?.days[d];
-                const isToday = cell && cell.date === room.data?.heatmap.today;
-                return (
-                  <span
-                    key={`${w}-${d}`}
-                    title={cell && !cell.future ? `${cell.date} · ${cell.count}개` : undefined}
-                    className={cn(
-                      'aspect-square min-w-0 rounded-[5px]',
-                      !room.data && 'animate-pulse',
-                      isToday && 'border-[1.5px] border-[#2f6f98]',
-                    )}
-                    style={{
-                      backgroundColor:
-                        GRASS_COLORS[cell && !cell.future ? grassLevel(cell.count) : 0],
-                    }}
-                  />
-                );
-              }),
-            )}
-          </div>
+          <Grass nickname={friend.nickname} room={room.data} />
         )}
         <div className="flex items-center justify-end gap-1 text-[11px] text-[#6b7c85]">
           적음
@@ -173,7 +143,7 @@ function GiftMessage() {
         <label htmlFor="gift-message" className="text-sm font-bold">
           선물 메시지
         </label>
-        <p className="text-xs text-[#6b7c85]">선물 버튼을 누르면 이 말이 같이 가요</p>
+        <p className="text-xs text-[#6b7c85]">선물과 함께 보내요</p>
       </div>
       <input
         id="gift-message"

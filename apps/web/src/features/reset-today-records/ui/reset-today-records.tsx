@@ -23,6 +23,7 @@ export function ResetTodayRecords() {
       });
     },
     onSuccess: async (_, { userId }) => {
+      queryClient.removeQueries({ queryKey: ['retrospective', userId] });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: sleepQueryKey(userId) }),
         queryClient.invalidateQueries({ queryKey: activityQueryKey(userId) }),
@@ -35,16 +36,20 @@ export function ResetTodayRecords() {
   function confirmReset() {
     if (!session || reset.isPending) return;
     const recordDate = koreanDate.format(new Date());
-    if (!window.confirm(`${recordDate}의 수면·카페인·식사·컨디션·명상·스트레칭 기록을 삭제할까요?`))
+    if (
+      !window.confirm(
+        `${recordDate}의 수면·카페인·식사·컨디션·명상·스트레칭 기록과 오늘 들은 회고를 삭제할까요?`,
+      )
+    )
       return;
     reset.mutate({ userId: session.user.id, recordDate });
   }
 
   return (
-    <section aria-labelledby="dev-records-heading" className="space-y-3">
-      <h3 id="dev-records-heading" className="text-lg font-bold">
+    <section aria-labelledby="dev-records-heading" className="mt-6 space-y-3">
+      <h2 id="dev-records-heading" className="text-sm font-medium text-[#4a5f69]">
         개발자 기능
-      </h3>
+      </h2>
       <button
         type="button"
         onClick={confirmReset}

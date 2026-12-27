@@ -8,5 +8,6 @@ import { ActivityService } from './activity.service.js';
   imports: [PrismaModule],
   controllers: [ActivityController],
   providers: [ActivityService, ActivityClock],
+  exports: [ActivityService],
 })
 export class ActivityModule {}

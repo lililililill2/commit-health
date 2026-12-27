@@ -1,13 +1,23 @@
 import { UnauthorizedException, type INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 import type { Server } from 'node:http';
 import request from 'supertest';
 
 import { AppModule } from '../src/app.module.js';
 import { koreanDay } from '../src/common/korean-day.js';
 import { configureApp } from '../src/config/configure-app.js';
+import { Prisma } from '../src/generated/prisma/client.js';
 import { AuthService, hashToken } from '../src/modules/auth/auth.service.js';
 import { GoogleOidcService } from '../src/modules/auth/google-oidc.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -48,6 +58,9 @@ const metrics = {
 const table = () => ({
   findMany: jest.fn<Fn>().mockResolvedValue([]),
   findFirst: jest.fn<Fn>().mockResolvedValue(null),
+  findUnique: jest.fn<Fn>().mockResolvedValue(null),
+  create: jest.fn<Fn>().mockResolvedValue({}),
+  deleteMany: jest.fn<Fn>().mockResolvedValue({ count: 0 }),
 });
 const records = {
   sleepRecord: table(),
@@ -55,6 +68,7 @@ const records = {
   mealRecord: table(),
   caffeineRecord: table(),
   caffeineFreeDay: table(),
+  foodCalorie: table(),
   activitySession: table(),
 };
 const profiles = { findUnique: jest.fn<Fn>().mockResolvedValue(null) };
@@ -87,7 +101,14 @@ describe('Android app API', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(ConfigService)
-      .useValue(new ConfigService({ NODE_ENV: 'test', CORS_ORIGIN: origin, FRONTEND_URL: origin }))
+      .useValue(
+        new ConfigService({
+          NODE_ENV: 'test',
+          CORS_ORIGIN: origin,
+          FRONTEND_URL: origin,
+          GEMINI_API_KEY: 'test-key',
+        }),
+      )
       .overrideProvider(PrismaService)
       .useValue({ client })
       .overrideProvider(AuthService)
@@ -317,6 +338,7 @@ describe('Android app API', () => {
     it("reads the linked user's profile and today's records with the phone token", async () => {
       profiles.findUnique.mockResolvedValue({
         nickname: '민준',
+        avatar: { hair: 'male-a' },
         dailyRecordTarget: 4,
         sleepGoalMinutes: 450,
         caffeineLimitMg: 400,
@@ -341,7 +363,11 @@ describe('Android app API', () => {
       );
       expect(body).toMatchObject({
         today: today(),
-        profile: { nickname: '민준', goals: { dailyRecordTarget: 4, sleepGoalMinutes: 450 } },
+        profile: {
+          nickname: '민준',
+          avatar: { hair: 'male-a' },
+          goals: { dailyRecordTarget: 4, sleepGoalMinutes: 450 },
+        },
         records: {
           sleepMinutes: 465,
           conditionScore: null,
@@ -369,6 +395,100 @@ describe('Android app API', () => {
       await browser(http().get('/api/app/home')).expect(401);
       await browser(http().get('/api/app/records/daily/sleep')).expect(401);
       expect(profiles.findUnique).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('quick record', () => {
+    const save = (extra: object) =>
+      phone(http().post('/api/app/quick-record')).send({
+        recordDate: today(),
+        requestId: '0b7e2f1c-55a4-4f0e-8a53-7a3b9c1d2e4f',
+        meals: [],
+        drinks: [],
+        caffeineFree: false,
+        ...extra,
+      });
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('drafts what was said without saving, leaving out foods already there', async () => {
+      const answer = {
+        meals: [
+          { kind: 'LUNCH', name: '김치 찌개', portions: 1, kcal: 380 },
+          { kind: 'LUNCH', name: '공깃밥', portions: 1, kcal: 280 },
+        ],
+      };
+      jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+        Response.json({
+          candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }],
+        }),
+      );
+      records.mealRecord.findMany.mockResolvedValue([
+        {
+          id: 'm',
+          kind: 'LUNCH',
+          revision: 1,
+          recordDate: new Date(today()),
+          items: [{ id: 'i', source: 'MANUAL', name: '김치찌개' }],
+        },
+      ]);
+      records.foodCalorie.findMany.mockResolvedValue([{ key: '공깃밥', kcal: 300 }]);
+      const { body } = (await phone(http().post('/api/app/quick-record/draft'))
+        .send({ text: '점심에 김치찌개랑 밥 먹었어' })
+        .expect(200)) as { body: unknown };
+      expect(body).toMatchObject({
+        recordDate: today(),
+        sleep: null,
+        meals: [{ kind: 'LUNCH', name: '공깃밥', kcal: 300 }],
+        already: ['김치 찌개'],
+        question: null,
+      });
+      expect(records.mealRecord.create).not.toHaveBeenCalled();
+    });
+
+    it('hides why the AI failed', async () => {
+      jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('secret detail'));
+      const { body } = (await phone(http().post('/api/app/quick-record/draft'))
+        .send({ text: '커피 마셨어' })
+        .expect(503)) as { body: unknown };
+      expect(JSON.stringify(body)).not.toContain('secret');
+    });
+
+    it("saves the confirmed records for the linked user and reports the one it can't", async () => {
+      const drink = { catalogId: null, name: '아메리카노', caffeineMg: 150, time: '00:00' };
+      records.caffeineRecord.findMany.mockResolvedValue([
+        {
+          id: 'c',
+          drinkName: '아메리카노',
+          caffeineMg: new Prisma.Decimal(150),
+          consumedAt: new Date(`${today()}T00:00:00+09:00`),
+        },
+      ]);
+      const { body } = (await save({
+        sleep: { recordDate: today(), bedtime: '07:00', wakeTime: '07:00' },
+        meals: [{ kind: 'DINNER', name: '비빔밥', portions: 1, kcal: 600 }],
+        drinks: [drink, drink],
+      }).expect(200)) as { body: unknown };
+      expect(body).toMatchObject({ saved: ['meals', 'drinks'], failed: [{ part: 'sleep' }] });
+      expect(records.mealRecord.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId,
+          kind: 'DINNER',
+          items: [expect.objectContaining({ name: '비빔밥', energyKcal: 600 })],
+        }),
+      });
+      // One of the two cups was already stored by an earlier try.
+      expect(records.caffeineRecord.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects another day, bad input and a browser session', async () => {
+      await save({ recordDate: daysAgo(1) }).expect(409);
+      await save({ meals: [{ kind: 'LUNCH', name: '', portions: 1 }] }).expect(400);
+      await phone(http().post('/api/app/quick-record/draft')).send({ text: ' ' }).expect(400);
+      await browserWrite(http().post('/api/app/quick-record/draft'))
+        .send({ text: '밥' })
+        .expect(401);
     });
   });
 });

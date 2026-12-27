@@ -9,5 +9,6 @@ import { SleepService } from './sleep.service.js';
   imports: [PrismaModule],
   controllers: [SleepController],
   providers: [SleepService, SleepClock],
+  exports: [SleepService],
 })
 export class SleepModule {}

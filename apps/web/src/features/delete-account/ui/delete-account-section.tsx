@@ -7,6 +7,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import { getSession, sessionQueryKey, useSession } from '@/entities/session';
 import { apiClient } from '@/shared/api';
+import { cn } from '@/shared/lib';
+import { SettingRow, settingActionClass } from '@/shared/ui';
 
 import {
   ACCOUNT_RESTORE_DAYS,
@@ -15,8 +17,11 @@ import {
   purgeDayLabel,
 } from '../model/account-deletion';
 
-const dangerButton =
-  'min-h-12 w-full cursor-pointer rounded-lg border border-[#e0a69b] px-5 py-3 text-sm font-medium text-[#9a3324] transition-colors hover:bg-[#fdf0ee] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9a3324] disabled:cursor-default disabled:opacity-50';
+/** The settings row button, in the warning red used for the destructive action. */
+const dangerButton = cn(
+  settingActionClass,
+  'border-[#e0a69b] text-[#9a3324] hover:bg-[#fdf0ee] focus-visible:outline-[#9a3324]',
+);
 
 /** Settings card that asks to delete the account, behind a dialog that needs a typed word. */
 export function DeleteAccountSection() {
@@ -24,24 +29,26 @@ export function DeleteAccountSection() {
   const [open, setOpen] = useState(false);
 
   return (
-    <section aria-labelledby="delete-account-heading" className="space-y-3">
-      <h3 id="delete-account-heading" className="text-lg font-bold">
-        회원 탈퇴
-      </h3>
-      <p className="text-sm text-[#4a5f69]">
-        탈퇴하면 바로 로그아웃돼요. {ACCOUNT_RESTORE_DAYS}일 안에 다시 로그인하면 기록이 그대로
-        돌아오고, 그 뒤에는 모두 지워져요.
-      </p>
-      <button
-        type="button"
-        disabled={!session}
-        onClick={() => setOpen(true)}
-        className={dangerButton}
+    <>
+      <SettingRow
+        icon="/room/menu-user.svg"
+        title="회원 탈퇴"
+        action={
+          <button
+            type="button"
+            disabled={!session}
+            onClick={() => setOpen(true)}
+            className={dangerButton}
+          >
+            탈퇴하기
+          </button>
+        }
       >
-        회원 탈퇴
-      </button>
+        탈퇴하면 바로 로그아웃돼요. {ACCOUNT_RESTORE_DAYS}일 안에 다시 로그인하면 기록이 그대로
+        돌아와요.
+      </SettingRow>
       {open && <DeleteAccountDialog onClose={() => setOpen(false)} />}
-    </section>
+    </>
   );
 }
 

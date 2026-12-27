@@ -13,7 +13,13 @@ const chipClass = 'bg-white shadow-[0_8px_12px_rgb(31_51_71/0.1)]';
 const KEYS = Object.keys(ROOM_ITEMS) as RoomItemKey[];
 
 /** A friend's room to look around: which records are done today, nothing more. */
-export function FriendRoomStage({ room }: { room: FriendRoom }) {
+export function FriendRoomStage({
+  room,
+  back = { href: '/friends', label: '친구 목록' },
+}: {
+  room: FriendRoom;
+  back?: { href: string; label: string };
+}) {
   const statuses = Object.fromEntries(
     KEYS.map((key) => [key, room.done[key] ? 'done' : 'todo'] as const),
   );
@@ -39,10 +45,10 @@ export function FriendRoomStage({ room }: { room: FriendRoom }) {
 
       <div className="pointer-events-none absolute top-5 left-5 flex flex-col items-start gap-3 sm:top-7 sm:left-8">
         <Link
-          href="/friends"
+          href={back.href}
           className="pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-white/72 px-4 text-sm font-medium text-[#1f2e3b] shadow-[0_4px_12px_rgb(31_51_71/0.06)] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]"
         >
-          ← 친구 목록
+          ← {back.label}
         </Link>
         <div className={`${chipClass} w-56 rounded-2xl px-4 py-3`}>
           <p className="text-[15px] font-bold wrap-anywhere">{room.nickname}님의 방</p>
@@ -52,7 +58,7 @@ export function FriendRoomStage({ room }: { room: FriendRoom }) {
 
       <p className="pointer-events-none absolute inset-x-0 bottom-8 px-6 text-center text-[13px] text-[#55656f] sm:bottom-12">
         <span className={cn(design.world && 'inline-block rounded-full bg-white/85 px-4 py-1.5')}>
-          드래그해서 방을 둘러보세요 · 체크 표시는 오늘 한 기록이에요
+          체크 표시는 오늘 한 기록이에요
         </span>
       </p>
     </main>

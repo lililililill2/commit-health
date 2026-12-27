@@ -67,7 +67,7 @@ function StretchExercisePanel({
     return (
       <section className={cn(panel, 'space-y-4')} aria-labelledby="stretch-complete-title">
         <p role="status" className="text-sm text-[#2f7d57]">
-          ✓ 오늘의 기록에 저장했어요.
+          ✓ 저장했어요.
         </p>
         <h2 id="stretch-complete-title" className="text-xl font-medium">
           스트레칭 완료
@@ -111,7 +111,6 @@ function StretchExercisePanel({
               />
               카메라
             </p>
-            <p className="text-xs text-[#55656f]">영상은 기기에서만 분석해요</p>
           </div>
           <div className="relative">
             <video
@@ -146,7 +145,7 @@ function StretchExercisePanel({
                   </figure>
                 ))}
               </div>
-              <p className="text-xs text-[#55656f]">자세 인식 모델을 준비하는 중…</p>
+              <p className="text-xs text-[#55656f]">준비하는 중…</p>
             </div>
             {status === 'running' && (
               <p
@@ -177,7 +176,7 @@ function StretchExercisePanel({
                     {Math.ceil((DIRECTION_MS - elapsed) / 1_000)}초
                   </span>
                 </span>
-                <span className="text-[#4a5f69] tabular-nums">인식 확률 {confidence}%</span>
+                <span className="text-[#4a5f69] tabular-nums">인식률 {confidence}%</span>
               </p>
               <progress
                 aria-label={`${pose.name} 자세 진행도`}
@@ -188,14 +187,14 @@ function StretchExercisePanel({
             </div>
             <p className="text-sm leading-6 text-[#4a5f69]">{guidance}</p>
             <p className="text-xs leading-5 text-[#4a5f69]">
-              인식 확률이 90% 이상일 때만 시간이 쌓여요.
+              인식률이 90% 이상이어야 시간이 쌓여요.
             </p>
           </div>
         )}
       </div>
       {status === 'loading' && (
         <p role="status" className="text-sm text-[#4a5f69]">
-          카메라와 자세 인식 모델을 준비하는 중…
+          카메라를 준비하는 중…
         </p>
       )}
       {status === 'saving' && (

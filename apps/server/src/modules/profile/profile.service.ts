@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { Prisma, type UserProfile } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -6,6 +11,9 @@ import { AVATAR_OPTIONS, type Avatar, type AvatarPart } from './avatar-options.j
 import { GOAL_STEPS, type SaveProfileDto } from './profile.dto.js';
 
 const PARTS = Object.keys(AVATAR_OPTIONS) as AvatarPart[];
+
+const isDuplicate = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 
 function serialize(profile: UserProfile) {
   return {
@@ -20,6 +28,7 @@ function serialize(profile: UserProfile) {
       stepsGoal: profile.stepsGoal,
     },
     avatar: profile.avatar as Avatar,
+    showInVillage: profile.showInVillage,
     createdAt: profile.createdAt.toISOString(),
   };
 }
@@ -31,6 +40,16 @@ export class ProfileService {
   async get(userId: string) {
     const profile = await this.prisma.client.userProfile.findUnique({ where: { userId } });
     return { profile: profile && serialize(profile) };
+  }
+
+  /** Shows or hides the user's house to people who are not friends yet. */
+  async setVillageVisibility(userId: string, showInVillage: boolean) {
+    const { count } = await this.prisma.client.userProfile.updateMany({
+      where: { userId },
+      data: { showInVillage },
+    });
+    if (!count) throw new NotFoundException('프로필이 아직 없어요.');
+    return { showInVillage };
   }
 
   /** Creates the profile on onboarding completion and replaces it on later edits. */
@@ -51,16 +70,22 @@ export class ProfileService {
       stepsGoal: input.stepsGoal,
       avatar,
     };
-    try {
-      const profile = await this.prisma.client.userProfile.upsert({
+    const write = () =>
+      this.prisma.client.userProfile.upsert({
         where: { userId },
         create: { userId, ...data },
         update: data,
       });
+    try {
+      // A first save sent twice can collide with itself; by the second try the profile exists,
+      // so only a nickname someone else has fails again.
+      const profile = await write().catch((error: unknown) => {
+        if (isDuplicate(error)) return write();
+        throw error;
+      });
       return { profile: serialize(profile) };
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
-        throw new ConflictException('이미 사용 중인 닉네임이에요.');
+      if (isDuplicate(error)) throw new ConflictException('이미 사용 중인 닉네임이에요.');
       throw error;
     }
   }

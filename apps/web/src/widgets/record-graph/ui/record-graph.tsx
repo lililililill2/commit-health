@@ -24,15 +24,16 @@ const ICON_PATHS: Record<InsightIcon, string> = {
   star: 'M12 4l2.4 5 5.6.8-4 3.9 1 5.5-5-2.7-5 2.7 1-5.5-4-3.9 5.6-.8z',
 };
 
-/** Room object hints for the empty state of each graph. */
+/** What the empty state of each graph says. */
+const FROM_ROOM = '방에서 기록하면 여기에 보여요.';
 const EMPTY_HINT: Record<DailyRecordKind, string> = {
-  sleep: '오늘 밤 방의 침대를 눌러 첫 기록을 남겨 보세요.',
-  condition: '방의 거울을 눌러 오늘 컨디션을 남겨 보세요.',
-  meal: '방의 식탁에서 음식의 칼로리까지 남기면 여기에 쌓여요.',
-  caffeine: '방의 커피를 눌러 마신 음료를 남겨 보세요.',
-  stretching: '방의 매트를 눌러 스트레칭을 시작해 보세요.',
-  meditation: '방의 방석을 눌러 명상을 시작해 보세요.',
-  steps: '폰 앱을 연결하면 걸음 수가 자동으로 쌓여요.',
+  sleep: FROM_ROOM,
+  condition: FROM_ROOM,
+  meal: '칼로리까지 기록하면 여기에 보여요.',
+  caffeine: FROM_ROOM,
+  stretching: FROM_ROOM,
+  meditation: FROM_ROOM,
+  steps: '폰 앱을 연결하면 자동으로 기록돼요.',
 };
 
 const roundUp = (value: number, step: number) => Math.ceil(value / step) * step;

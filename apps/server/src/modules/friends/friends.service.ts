@@ -42,6 +42,10 @@ export type DailyRecord = (typeof DAILY_RECORDS)[number];
 /** Weeks of the friend's heatmap, ending with this week. */
 export const FRIEND_HEATMAP_WEEKS = 12;
 
+/** Houses of people who are not friends yet in one town, and towns a user can walk to in a day. */
+export const VILLAGE_HOUSES = 6;
+export const VILLAGE_TOWNS = 5;
+
 /** Done or not per room object; steps count once the phone sent any steps today. */
 const doneFlags = (records: Set<DailyRecord> | undefined, steps: boolean) => ({
   ...(Object.fromEntries(DAILY_RECORDS.map((key) => [key, records?.has(key) ?? false])) as Record<
@@ -178,8 +182,92 @@ export class FriendsService {
       select: { requesterId: true, addresseeId: true },
     });
     if (!friendship) throw new NotFoundException('친구를 찾지 못했어요.');
-    const friendId =
-      friendship.requesterId === userId ? friendship.addresseeId : friendship.requesterId;
+    return this.roomOf(
+      friendship.requesterId === userId ? friendship.addresseeId : friendship.requesterId,
+    );
+  }
+
+  /** One of today's towns, counted from 0: people who are not friends yet. */
+  async village(userId: string, asked = 0) {
+    const all = await this.neighbours(userId);
+    const towns = Math.max(1, Math.ceil(all.length / VILLAGE_HOUSES));
+    const town = asked >= 0 && asked < towns ? asked : 0;
+    const ids = all.slice(town * VILLAGE_HOUSES, (town + 1) * VILLAGE_HOUSES);
+    const [profiles, done, requests] = await Promise.all([
+      this.prisma.client.userProfile.findMany({
+        where: { userId: { in: ids } },
+        select: { userId: true, nickname: true, avatar: true, dailyRecordTarget: true },
+      }),
+      this.todayRecords(ids),
+      this.prisma.client.friendship.findMany({
+        where: { pairKey: { in: ids.map((id) => pairKeyOf(userId, id)) } },
+        select: { requesterId: true, addresseeId: true },
+      }),
+    ]);
+    const byId = new Map(profiles.map((profile) => [profile.userId, profile]));
+    return {
+      town,
+      towns,
+      villagers: ids.flatMap((id) => {
+        const profile = byId.get(id);
+        if (!profile) return [];
+        return [
+          {
+            nickname: profile.nickname,
+            avatar: profile.avatar as Avatar,
+            dailyRecordTarget: profile.dailyRecordTarget,
+            doneToday: done.get(id)?.size ?? 0,
+            /** Who already asked to be friends, if anyone. */
+            request: requests.some((row) => row.addresseeId === id)
+              ? ('sent' as const)
+              : requests.some((row) => row.requesterId === id)
+                ? ('received' as const)
+                : null,
+          },
+        ];
+      }),
+    };
+  }
+
+  /** The room of one of today's neighbours, or one who just became a friend; no one else's. */
+  async neighbourRoom(userId: string, nickname: string) {
+    const target = await this.prisma.client.userProfile.findUnique({
+      where: { nickname },
+      select: { userId: true },
+    });
+    const open =
+      target &&
+      ((await this.neighbours(userId)).includes(target.userId) ||
+        (await this.prisma.client.friendship.findFirst({
+          where: { pairKey: pairKeyOf(userId, target.userId), status: 'ACCEPTED' },
+          select: { id: true },
+        })));
+    if (!open) throw new NotFoundException('오늘 마을에 없는 이웃이에요.');
+    return this.roomOf(target.userId);
+  }
+
+  /** A random pick that stays the same for the user until the Korean day ends. */
+  private async neighbours(userId: string) {
+    const seed = `${userId}:${koreanDay(new Date()).recordDate}`;
+    const rows = await this.prisma.client.$queryRaw<{ userId: string }[]>`
+      SELECT p."userId"::text AS "userId"
+      FROM "UserProfile" p
+      WHERE p."userId" <> ${userId}::uuid
+        AND p."showInVillage"
+        AND NOT EXISTS (
+          SELECT 1 FROM "Friendship" f
+          WHERE f.status = 'ACCEPTED'
+            AND ((f."requesterId" = ${userId}::uuid AND f."addresseeId" = p."userId")
+              OR (f."addresseeId" = ${userId}::uuid AND f."requesterId" = p."userId"))
+        )
+      ORDER BY md5(p."userId"::text || ${seed}::text)
+      LIMIT ${VILLAGE_HOUSES * VILLAGE_TOWNS}`;
+    return rows.map((row) => row.userId);
+  }
+
+  /** Someone's room as others see it: done or not and counts, never the values. */
+  private async roomOf(friendId: string) {
+    const db = this.prisma.client;
     const [profile, done, steps, overview, designs] = await Promise.all([
       db.userProfile.findUnique({
         where: { userId: friendId },

@@ -4,4 +4,7 @@ export { FriendCard } from './ui/friend-card';
 export { FriendDetail } from './ui/friend-detail';
 export { GiftButton } from './ui/gift-button';
 export { FriendsSummary } from './ui/friends-summary';
+export { Grass } from './ui/grass';
 export { RequestsPanel } from './ui/requests-panel';
+export { friendErrorMessage } from './model/error-message';
+export { useFriendActions } from './model/use-friend-actions';

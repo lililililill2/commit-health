@@ -133,9 +133,10 @@ describe('Retrospectives', () => {
     };
     expect(body).toMatchObject({ period: 'day', from: yesterday, to: yesterday });
     expect(body.lines).toEqual([
-      '어제 하루를 돌아볼게요.',
+      '어제는 기록이 많이 없어서, 남겨 주신 것만 돌아볼게요.',
       '7시간 30분 잤어요. 목표 7시간을 채웠어요.',
-      '카페인이 기준 200mg을 넘었어요. 오늘은 카페인을 조금만 줄여보는 건 어때요?',
+      '카페인이 기준 200mg을 넘었어요.',
+      '오늘 컨디션, 식사 기록도 남겨 주면 다음엔 더 많이 들려 드릴게요!',
     ]);
     expect(db.sleepRecord.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ userId: me }) }),
@@ -158,6 +159,17 @@ describe('Retrospectives', () => {
     });
   });
 
+  it('tells the calories of the day, snacks included, instead of the number of meals', async () => {
+    const recordDate = new Date(yesterday);
+    db.mealRecord.findMany.mockResolvedValue([
+      { recordDate, kind: 'LUNCH', items: [{ energyKcal: 700 }, { energyKcal: null }] },
+      { recordDate, kind: 'SNACK', items: [{ energyKcal: 250.4 }] },
+    ]);
+    const { body } = (await get('day').expect(200)) as { body: { lines: string[] } };
+    expect(body.lines.join(' ')).toContain('식사는 약 950kcal 먹었어요.');
+    expect(body).toMatchObject({ chart: { days: [{ meals: 1, mealKcal: 950.4 }] } });
+  });
+
   it('counts every guided stretch as stretching', async () => {
     db.activitySession.findMany.mockImplementation((args) => {
       const { kind } = (args as { where: { kind: { in?: string[]; not?: string } } }).where;
@@ -172,9 +184,10 @@ describe('Retrospectives', () => {
   it('keeps AI-worded lines once and reads them back without another call', async () => {
     config.set('GEMINI_API_KEY', 'test-key');
     const lines = [
-      '어제 하루를 돌아볼게요!',
+      '어제는 기록이 많이 없었네요. 남겨 주신 것만 볼게요!',
       '7시간 30분이나 잤네요. 목표 7시간을 채웠어요!',
       '카페인이 기준 200mg을 살짝 넘었네요. 괜찮아요.',
+      '컨디션이랑 식사 기록도 남겨 주면 다음엔 더 많이 들려 드릴게요!',
     ];
     const network = jest.spyOn(globalThis, 'fetch').mockImplementation(() => aiAnswer(lines));
     const { body } = (await get('day').expect(200)) as { body: { lines: string[] } };
@@ -262,7 +275,7 @@ describe('Retrospectives', () => {
       .mockImplementationOnce(() => Promise.reject(new Error('network down')));
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const { body } = (await get('day').expect(200)) as { body: { lines: string[] } };
-      expect(body.lines[0]).toBe('어제 하루를 돌아볼게요.');
+      expect(body.lines[0]).toBe('어제는 기록이 많이 없어서, 남겨 주신 것만 돌아볼게요.');
     }
     expect(db.retrospective.createMany).not.toHaveBeenCalled();
   });

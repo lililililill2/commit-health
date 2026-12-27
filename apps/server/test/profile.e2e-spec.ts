@@ -43,6 +43,7 @@ const input = {
 const stored = {
   userId,
   ...input,
+  showInVillage: true,
   createdAt: new Date('2026-12-02T00:00:00.000Z'),
   updatedAt: new Date('2026-12-02T00:00:00.000Z'),
 };
@@ -51,6 +52,7 @@ type Fn = (args: unknown) => Promise<unknown>;
 const profiles = {
   findUnique: jest.fn<Fn>().mockResolvedValue(null),
   upsert: jest.fn<Fn>().mockResolvedValue(stored),
+  updateMany: jest.fn<Fn>().mockResolvedValue({ count: 1 }),
 };
 
 describe('User profile', () => {
@@ -113,6 +115,7 @@ describe('User profile', () => {
           stepsGoal: 8_000,
         },
         avatar,
+        showInVillage: true,
         createdAt: '2026-12-02T00:00:00.000Z',
       },
     });
@@ -126,6 +129,21 @@ describe('User profile', () => {
         create: expect.objectContaining({ userId, nickname: input.nickname, avatar }),
       }),
     );
+  });
+
+  it('shows or hides the user in the village without touching the rest', async () => {
+    const show = (body: object) =>
+      session(http().put('/api/profile/village')).set('X-CSRF-Token', csrfToken).send(body);
+    const { body } = (await show({ visible: false }).expect(200)) as { body: unknown };
+    expect(body).toEqual({ showInVillage: false });
+    expect(profiles.updateMany).toHaveBeenCalledWith({
+      where: { userId },
+      data: { showInVillage: false },
+    });
+    await show({}).expect(400);
+    await session(http().put('/api/profile/village')).send({ visible: true }).expect(403);
+    profiles.updateMany.mockResolvedValueOnce({ count: 0 });
+    await show({ visible: true }).expect(404);
   });
 
   it('requires a session and CSRF', async () => {
@@ -143,6 +161,17 @@ describe('User profile', () => {
     );
     const { body } = (await save(input).expect(409)) as { body: { message: string } };
     expect(body.message).toBe('이미 사용 중인 닉네임이에요.');
+  });
+
+  it('saves when a first save sent twice collides with itself', async () => {
+    profiles.upsert.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+    await save(input).expect(200);
+    expect(profiles.upsert).toHaveBeenCalledTimes(2);
   });
 
   it.each([

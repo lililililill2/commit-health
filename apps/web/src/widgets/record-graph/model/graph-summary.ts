@@ -161,7 +161,7 @@ export function summarizeGraph(
               : change === 0
                 ? '지난달 이맘때와 비슷하게 먹었어요'
                 : `지난달 이맘때보다 ${Math.abs(change)}% ${change > 0 ? '더' : '덜'} 먹었어요`,
-          detail: '칼로리를 모르는 음식은 빼고 더했어요',
+          detail: '칼로리를 입력한 음식만 더했어요',
         },
         stats: [
           { label: '하루 평균', value: `${number(average ?? 0)}kcal` },
@@ -333,7 +333,7 @@ export function peerComparison(
       average < range.min
         ? `${rangeText}까지 ${formatMinutes(range.min - average)} 더 필요해요.`
         : average > range.max
-          ? `${rangeText}보다 길게 자고 있어요. 낮에 피곤하다면 수면의 질도 살펴보세요.`
+          ? `${rangeText}보다 길게 자고 있어요.`
           : `${rangeText} 안에 들어와 있어요.`;
     return { line, feedback: `${compared} ${advice}`, source: peer.source };
   }
@@ -345,7 +345,7 @@ export function peerComparison(
     Math.abs(diff) < 5
       ? `${who} 평균과 비슷하게 마셔요.`
       : diff > 0
-        ? `${who} 평균보다 하루 ${diff}mg 더 마셔요.${average >= peer.value * 2 ? ' 오후에는 디카페인으로 바꿔 보는 건 어때요?' : ''}`
+        ? `${who} 평균보다 하루 ${diff}mg 더 마셔요.`
         : `${who} 평균보다 하루 ${-diff}mg 적게 마셔요.`;
   return { line, feedback, source: peer.source };
 }
