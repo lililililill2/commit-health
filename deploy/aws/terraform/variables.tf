@@ -119,3 +119,22 @@ variable "failover_idle_origin" {
   type        = string
   default     = "example.com"
 }
+
+# --- Monitoring (monitoring.tf) ------------------------------------------------------------------
+
+variable "alert_email" {
+  description = "Email that receives the HTTPS entry health alarm. Empty creates the topic without a subscription."
+  type        = string
+  default     = ""
+}
+
+variable "endpoint_alarm_minutes" {
+  description = "Minutes with a failed HTTPS entry health check, out of the last 5, that raise the alarm."
+  type        = number
+  default     = 3
+
+  validation {
+    condition     = var.endpoint_alarm_minutes >= 1 && var.endpoint_alarm_minutes <= 5
+    error_message = "endpoint_alarm_minutes must be between 1 and 5."
+  }
+}

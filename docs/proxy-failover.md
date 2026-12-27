@@ -234,4 +234,60 @@ export PROXY_URL=https://commit-health.https.gsmsv.site
 - **Android 앱:** API 주소가 빌드에 들어가므로(`commitHealth.releaseApiBaseUrl`) 장애 중에는 걸음 수 동기화가 되지 않습니다. 장애가 길면 예비 주소로 새 릴리스를 만들어야 합니다.
 - **403 구간:** 2단계 2번부터 6번이 끝날 때까지는 예비 주소에서 저장이 403이 됩니다. 공지는 7번 확인 후에 합니다.
 - **보안:** ALB는 CloudFront IP 목록에서 오는 요청만 받습니다. 다른 CloudFront 배포를 통한 접근까지 막는 비밀 헤더 검사는 없습니다. 모든 사용자 API는 로그인과 CSRF를 요구합니다.
-- **장애 감지:** 이 문서의 절차는 수동입니다. 프록시 장애 알림은 아직 구성되어 있지 않습니다.
+- **장애 감지:** 아래 헬스체크 알림이 오면 이 문서의 1단계부터 진행합니다. 전환은 수동입니다.
+
+## 장애 감지 알림
+
+각 ASG 인스턴스의 `probe` 컨테이너([compose.yaml](../deploy/aws/compose.yaml))가 1분마다 다음 두 곳을 요청합니다.
+
+- 프록시 주소 `https://commit-health.https.gsmsv.site/api/health`
+- 같은 인스턴스의 api `http://api:8080/api/health`
+
+프록시 주소가 200이 아니면 CloudWatch 로그 그룹 `/commit-health/prod`의 `probe-<인스턴스 ID>` 스트림에 한 줄을 남깁니다.
+
+```text
+ENDPOINT_FAIL proxy=000 app=200
+```
+
+| 로그                      | 뜻                                                                      |
+| ------------------------- | ----------------------------------------------------------------------- |
+| `proxy=000 app=200`       | 프록시가 응답하지 않음(죽음, DNS, TLS). 이 문서의 대처 대상             |
+| `proxy=502~504 app=200`   | 프록시는 살아 있으나 인스턴스로 연결하지 못함(인스턴스 조회, 보안 그룹) |
+| `proxy=5xx app=000`/`5xx` | 프록시가 아니라 앱 문제. 이 문서가 아니라 배포·로그를 확인              |
+
+[monitoring.tf](../deploy/aws/terraform/monitoring.tf)가 이 줄을 지표 `CommitHealth/prod` → `EndpointHealthCheckFailures`로 세고, 최근 5분 중 3분(`endpoint_alarm_minutes`) 이상 실패하면 알람 `commit-health-prod-endpoint-down`이 SNS로 이메일을 보냅니다. 정상으로 돌아오면 복구 메일도 옵니다.
+
+### 설정 (한 번)
+
+1. `terraform.tfvars`에 받을 주소를 넣습니다: `alert_email = "<받을 이메일>"`
+2. `terraform plan -out monitoring.plan` → 기대하는 plan:
+
+   ```text
+   + aws_sns_topic.alerts
+   + aws_sns_topic_subscription.alert_email["<받을 이메일>"]
+   + aws_cloudwatch_log_metric_filter.endpoint_failures
+   + aws_cloudwatch_metric_alarm.endpoint_down
+   Plan: 4 to add, 0 to change, 0 to destroy.
+   ```
+
+3. `terraform apply monitoring.plan` 후 AWS가 보낸 확인 메일의 링크를 누릅니다. 누르기 전에는 알림이 오지 않습니다.
+4. `probe` 컨테이너는 `compose.yaml`과 함께 다음 `develop` 배포(또는 [manual-release.ps1](../deploy/aws/manual-release.ps1))로 인스턴스에 반영됩니다.
+5. 배포 후 몇 분간 `probe-*` 스트림에 `ENDPOINT_FAIL`이 쌓이지 않는지 확인합니다. 정상인데도 `proxy=000`이 계속 나오면 프록시가 AWS에서 오는 요청을 막는 것이므로 알람을 믿기 전에 해결합니다.
+
+### 로그 보기
+
+CloudWatch Logs Insights에서 `/commit-health/prod`를 고르고 실행합니다.
+
+```text
+fields @timestamp, @logStream, @message
+| filter @message like /ENDPOINT_FAIL/
+| sort @timestamp desc
+| limit 50
+```
+
+### 참고
+
+- 인스턴스가 여러 대면 대수만큼 기록되지만, 알람은 "실패가 있었던 분"을 세므로 메일은 한 번 옵니다.
+- 장애 대처로 예비 주소를 쓰는 동안에도 프로브는 프록시 주소를 계속 확인하므로 알람은 `ALARM`으로 남고, 프록시가 살아나면 복구 메일이 옵니다. 복구 시작 신호로 씁니다.
+- 인스턴스가 모두 죽으면 로그를 남길 주체가 없어 이 알람은 울리지 않습니다.
+- 비용(us-east-1, 대략): 지표 1개 $0.30/월, 알람 1개 $0.10/월(둘 다 계정당 10개까지 무료), SNS 이메일 월 1,000건 무료, 로그는 실패 줄만 남아 사실상 0.

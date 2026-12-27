@@ -35,3 +35,8 @@ output "failover_google_callback_url" {
   description = "Register this redirect URI with the Google OAuth client before it is needed."
   value       = "https://${aws_cloudfront_distribution.failover.domain_name}/api/auth/google/callback"
 }
+
+output "alerts_topic_arn" {
+  description = "SNS topic of the HTTPS entry health alarm; add more subscriptions here if needed."
+  value       = aws_sns_topic.alerts.arn
+}

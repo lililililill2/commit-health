@@ -23,3 +23,6 @@ asg_max_size         = 3
 
 # Set to true only while the external proxy is down (bills an ALB by the hour); see failover.tf.
 failover_enabled = false
+
+# Receives the HTTPS entry health alarm; confirm the email AWS sends after apply.
+alert_email = "ops@example.com"

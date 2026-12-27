@@ -33,3 +33,29 @@ services:
         awslogs-group: ${LOG_GROUP}
         awslogs-stream: api-${INSTANCE_ID:-unknown}
         awslogs-create-group: 'false'
+
+  # Checks the public HTTPS entry (the external proxy) once a minute and logs one ENDPOINT_FAIL
+  # line per failure; a CloudWatch metric filter counts them (deploy/aws/terraform/monitoring.tf).
+  # app= is this instance's API, so app=200 with proxy=000 means the proxy itself is down.
+  probe:
+    image: curlimages/curl:8.11.1
+    init: true
+    restart: unless-stopped
+    depends_on: [api]
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - >-
+        while true; do
+        start=$$(date +%s);
+        app=$$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://api:8080/api/health);
+        proxy=$$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://commit-health.https.gsmsv.site/api/health);
+        [ "$$proxy" = 200 ] || echo "ENDPOINT_FAIL proxy=$$proxy app=$$app";
+        sleep $$((60 - $$(date +%s) + start));
+        done
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: ${LOG_GROUP}
+        awslogs-stream: probe-${INSTANCE_ID:-unknown}
+        awslogs-create-group: 'false'
