@@ -29,5 +29,21 @@ export function useSaveProfile(userId: string, profile: Profile) {
   });
 }
 
+/** Shows or hides the user's house in the village; the switch moves right away. */
+export function useVillageVisibility(userId: string) {
+  const queryClient = useQueryClient();
+  const show = (showInVillage: boolean) =>
+    queryClient.setQueryData<Profile | null>(
+      profileKey(userId),
+      (profile) => profile && { ...profile, showInVillage },
+    );
+  return useMutation({
+    mutationFn: async (visible: boolean) =>
+      apiClient.put('profile/village', { visible }, { headers: await csrfHeaders(userId) }),
+    onMutate: (visible) => show(visible),
+    onError: (_error, visible) => show(!visible),
+  });
+}
+
 export const isNicknameTaken = (error: unknown) =>
   isAxiosError(error) && error.response?.status === 409;

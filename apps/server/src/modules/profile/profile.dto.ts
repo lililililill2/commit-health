@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsDefined,
   IsIn,
   IsInt,
@@ -71,6 +72,11 @@ export class SaveProfileDto {
   @ValidateNested()
   @Type(() => AvatarDto)
   avatar!: AvatarDto;
+}
+
+export class VillageVisibilityDto {
+  @IsBoolean()
+  visible!: boolean;
 }
 
 /** Goal steps the onboarding and settings controls use; checked in the service. */

@@ -23,6 +23,8 @@ export interface Profile {
   ageGroup: AgeGroup;
   goals: ProfileGoals;
   avatar: Avatar;
+  /** Whether people who are not friends yet can meet the user in the village. */
+  showInVillage: boolean;
   createdAt: string;
 }
 

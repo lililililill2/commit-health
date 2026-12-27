@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { Prisma, type UserProfile } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -23,6 +28,7 @@ function serialize(profile: UserProfile) {
       stepsGoal: profile.stepsGoal,
     },
     avatar: profile.avatar as Avatar,
+    showInVillage: profile.showInVillage,
     createdAt: profile.createdAt.toISOString(),
   };
 }
@@ -34,6 +40,16 @@ export class ProfileService {
   async get(userId: string) {
     const profile = await this.prisma.client.userProfile.findUnique({ where: { userId } });
     return { profile: profile && serialize(profile) };
+  }
+
+  /** Shows or hides the user's house to people who are not friends yet. */
+  async setVillageVisibility(userId: string, showInVillage: boolean) {
+    const { count } = await this.prisma.client.userProfile.updateMany({
+      where: { userId },
+      data: { showInVillage },
+    });
+    if (!count) throw new NotFoundException('프로필이 아직 없어요.');
+    return { showInVillage };
   }
 
   /** Creates the profile on onboarding completion and replaces it on later edits. */

@@ -248,6 +248,7 @@ export class FriendsService {
       SELECT p."userId"::text AS "userId"
       FROM "UserProfile" p
       WHERE p."userId" <> ${userId}::uuid
+        AND p."showInVillage"
         AND NOT EXISTS (
           SELECT 1 FROM "Friendship" f
           WHERE f.status = 'ACCEPTED'

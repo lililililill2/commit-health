@@ -43,6 +43,7 @@ const input = {
 const stored = {
   userId,
   ...input,
+  showInVillage: true,
   createdAt: new Date('2026-12-02T00:00:00.000Z'),
   updatedAt: new Date('2026-12-02T00:00:00.000Z'),
 };
@@ -51,6 +52,7 @@ type Fn = (args: unknown) => Promise<unknown>;
 const profiles = {
   findUnique: jest.fn<Fn>().mockResolvedValue(null),
   upsert: jest.fn<Fn>().mockResolvedValue(stored),
+  updateMany: jest.fn<Fn>().mockResolvedValue({ count: 1 }),
 };
 
 describe('User profile', () => {
@@ -113,6 +115,7 @@ describe('User profile', () => {
           stepsGoal: 8_000,
         },
         avatar,
+        showInVillage: true,
         createdAt: '2026-12-02T00:00:00.000Z',
       },
     });
@@ -126,6 +129,21 @@ describe('User profile', () => {
         create: expect.objectContaining({ userId, nickname: input.nickname, avatar }),
       }),
     );
+  });
+
+  it('shows or hides the user in the village without touching the rest', async () => {
+    const show = (body: object) =>
+      session(http().put('/api/profile/village')).set('X-CSRF-Token', csrfToken).send(body);
+    const { body } = (await show({ visible: false }).expect(200)) as { body: unknown };
+    expect(body).toEqual({ showInVillage: false });
+    expect(profiles.updateMany).toHaveBeenCalledWith({
+      where: { userId },
+      data: { showInVillage: false },
+    });
+    await show({}).expect(400);
+    await session(http().put('/api/profile/village')).send({ visible: true }).expect(403);
+    profiles.updateMany.mockResolvedValueOnce({ count: 0 });
+    await show({ visible: true }).expect(404);
   });
 
   it('requires a session and CSRF', async () => {
