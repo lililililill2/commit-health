@@ -9,3 +9,5 @@ export type {
   ReceivedRequest,
   SentRequest,
 } from './model/friend';
+export { useVillage, useVillagerRoom, villageKey } from './model/village';
+export type { Village, Villager } from './model/village';
