@@ -58,7 +58,7 @@ export function ShopPanel({
     choose(() => undefined);
     if (state?.kind === 'ready')
       purchase.mutate(chosen.id, {
-        onSuccess: () => setNotice(`${chosen.name} 구매 완료! 방에 바로 적용했어요.`),
+        onSuccess: () => setNotice(`${chosen.name} 구매 완료!`),
       });
     else {
       equip.mutate(
@@ -121,20 +121,7 @@ export function ShopPanel({
           >
             상점
           </h2>
-          <p className="text-[13px] text-[#55656f]">
-            상품을 누르면 내 방에 미리 입혀 볼 수 있어요.
-          </p>
-        </div>
-        <div className="shrink-0 text-right" aria-live="polite">
-          <p className="rounded-full bg-[#e3f0f7] px-3.5 py-1.5 text-sm font-bold text-[#2f6c92] tabular-nums">
-            {wallet.data ? `${price.format(wallet.data.balance)} 코인` : '코인 확인 중…'}
-          </p>
-          {wallet.data && (
-            <p className="mt-1 text-[12px] text-[#55656f]">
-              오늘 +{wallet.data.today.coins + wallet.data.today.stepCoins}
-              {wallet.data.today.bonus && ' · 목표 보너스'}
-            </p>
-          )}
+          <p className="text-[13px] text-[#55656f]">누르면 내 방에서 미리 볼 수 있어요.</p>
         </div>
         <button
           type="button"
@@ -280,7 +267,7 @@ export function ShopPanel({
             ? purchaseError(error)
             : (notice ??
               (wallet.data
-                ? `기록 하나에 ${wallet.data.rule.perRecord}코인, 하루 목표를 채우면 ${wallet.data.rule.goalBonus}코인, 걸음 ${wallet.data.rule.steps.map((tier) => tier.steps.toLocaleString('ko-KR')).join(' · ')}보마다 코인을 더 받아요.`
+                ? `기록 1개 ${wallet.data.rule.perRecord}코인 · 하루 목표 ${wallet.data.rule.goalBonus}코인 · 걸음 ${wallet.data.rule.steps.map((tier) => tier.steps.toLocaleString('ko-KR')).join('/')}보마다 보너스`
                 : wallet.isError
                   ? '코인을 불러오지 못했어요.'
                   : ''))}

@@ -52,7 +52,7 @@ test('blocked storage shows the tutorial instead of failing', () => {
 test('the character points at a missing record and waits for actions', () => {
   const steps = tutorialSteps({
     target: 4,
-    firstTodo: { key: 'caffeine', title: '카페인', object: '커피머신' },
+    firstTodo: { key: 'caffeine', title: '카페인' },
   });
   assert.deepEqual(
     steps.map((step) => step.waitFor),
@@ -60,7 +60,7 @@ test('the character points at a missing record and waits for actions', () => {
   );
   const pointing = steps.find((step) => step.focus);
   assert.equal(pointing?.focus, 'caffeine');
-  assert.match(pointing.text, /커피머신/);
+  assert.match(pointing.text, /카페인/);
   assert.match(steps[3].text, /4개/);
 });
 

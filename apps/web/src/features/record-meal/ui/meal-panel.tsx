@@ -432,10 +432,7 @@ function DayMeals({ userId, date, today }: { userId: string; date: string; today
             )}
             {change.isError && (
               <p role="alert" className={mealAlert}>
-                {mealError(
-                  change.error,
-                  '저장 결과를 확인하지 못했어요. 초안이 남아 있으니 다시 시도해 주세요.',
-                )}
+                {mealError(change.error, '저장됐는지 확인하지 못했어요. 다시 시도해 주세요.')}
               </p>
             )}
             {hasPendingInput && <p className={mealMuted}>직접 입력한 음식은 담기를 눌러 주세요.</p>}
@@ -453,15 +450,13 @@ function DayMeals({ userId, date, today }: { userId: string; date: string; today
                   disabled={change.isPending}
                   onClick={revertDraft}
                 >
-                  초안 되돌리기
+                  되돌리기
                 </button>
               )}
             </div>
             {draft && (
               <p role="status" className={mealMuted}>
-                {storageAvailable
-                  ? '이 브라우저에 임시저장됨'
-                  : '임시저장할 수 없어요. 페이지를 닫으면 입력이 사라질 수 있어요.'}
+                {storageAvailable ? '임시저장됨' : '페이지를 닫으면 입력한 내용이 사라져요.'}
               </p>
             )}
           </div>
