@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 
 import { useSession } from '@/entities/session';
+import { SettingRow, settingActionClass } from '@/shared/ui';
 
 import { resetTutorial } from '../model/tutorial';
 
@@ -12,22 +13,25 @@ export function ReplayTutorialButton() {
   const router = useRouter();
 
   return (
-    <section aria-labelledby="tutorial-heading" className="mb-8 space-y-3">
-      <h2 id="tutorial-heading" className="text-sm font-medium text-[#4a5f69]">
-        방 사용법
-      </h2>
-      <button
-        type="button"
-        disabled={!session}
-        onClick={() => {
-          if (!session) return;
-          resetTutorial(window.localStorage, session.user.id);
-          router.push('/');
-        }}
-        className="min-h-12 w-full cursor-pointer rounded-lg border border-[#d9e3e6] px-5 py-3 text-sm font-medium hover:bg-[#e8f0f2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] disabled:opacity-50"
-      >
-        튜토리얼 다시 보기
-      </button>
-    </section>
+    <SettingRow
+      icon="/room/menu-home.svg"
+      title="방 사용법"
+      action={
+        <button
+          type="button"
+          disabled={!session}
+          onClick={() => {
+            if (!session) return;
+            resetTutorial(window.localStorage, session.user.id);
+            router.push('/');
+          }}
+          className={settingActionClass}
+        >
+          튜토리얼 다시 보기
+        </button>
+      }
+    >
+      캐릭터가 방 쓰는 법을 처음부터 알려 줘요.
+    </SettingRow>
   );
 }

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { AvatarPreview, CharacterEditor, type Profile } from '@/entities/profile';
+import { cn } from '@/shared/lib';
 import { ErrorAlert } from '@/shared/ui';
 
 import { useSaveProfile } from '../model/use-save-profile';
@@ -59,8 +60,17 @@ function CharacterDialog({
   );
 }
 
-/** The character on the my page; clicking it opens the character editor. */
-export function CharacterButton({ userId, profile }: { userId: string; profile: Profile }) {
+/** The character on the my page and settings; clicking it opens the character editor. */
+export function CharacterButton({
+  userId,
+  profile,
+  className = 'size-[84px]',
+}: {
+  userId: string;
+  profile: Profile;
+  /** Size of the round picture. */
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -68,7 +78,10 @@ export function CharacterButton({ userId, profile }: { userId: string; profile: 
         type="button"
         onClick={() => setOpen(true)}
         aria-label="캐릭터 꾸미기"
-        className="group relative size-[84px] shrink-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]"
+        className={cn(
+          'group relative shrink-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9]',
+          className,
+        )}
       >
         <span className="pointer-events-none block size-full overflow-hidden rounded-full bg-[#d4e8ed] transition duration-200 group-hover:brightness-95">
           {/* The editor has its own preview; this one pauses while the dialog is open. */}
