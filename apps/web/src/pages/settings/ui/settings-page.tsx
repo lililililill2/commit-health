@@ -48,9 +48,12 @@ export function SettingsPage() {
           {userId && profile && (
             <div className="my-auto flex flex-col items-center py-6">
               <CharacterButton userId={userId} profile={profile} className="size-52" />
-              <div className="mt-6 flex items-center gap-1 pl-7">
-                <p className="text-[22px] font-bold">{profile.nickname}</p>
-                <NicknameButton userId={userId} profile={profile} />
+              {/* The pencil hangs beside the name, so the longest name stays centred on one line. */}
+              <div className="relative mt-6">
+                <p className="text-[22px] font-bold whitespace-nowrap">{profile.nickname}</p>
+                <div className="absolute top-1/2 left-full ml-0.5 flex -translate-y-1/2">
+                  <NicknameButton userId={userId} profile={profile} />
+                </div>
               </div>
               <p className="mt-1 text-[13px] text-[#55656f]">
                 {AGE_GROUP_LABEL[profile.ageGroup]} · 함께한 지{' '}
