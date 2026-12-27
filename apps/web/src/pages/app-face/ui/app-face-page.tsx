@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-import { avatarFace, type Avatar } from '@/entities/profile';
+import { avatarFace, readAvatar } from '@/entities/profile';
 
 declare global {
   interface Window {
@@ -20,7 +20,7 @@ export function AppFacePage() {
     const app = window.CommitHealth;
     if (!app) return;
     const draw = async () =>
-      avatarFace(JSON.parse(decodeURIComponent(location.hash.slice(1))) as Avatar);
+      avatarFace(readAvatar(JSON.parse(decodeURIComponent(location.hash.slice(1)))));
     draw().then(
       (png) => app.onFace(png),
       () => app.onFace(''),

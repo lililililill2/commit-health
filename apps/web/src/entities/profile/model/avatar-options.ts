@@ -101,6 +101,16 @@ export const DEFAULT_AVATAR: Avatar = {
   prop: 'none',
 };
 
+/** A look from outside the app: only parts that exist are kept, the rest fall back to the default. */
+export function readAvatar(value: unknown): Avatar {
+  const given = Object(value) as Record<string, unknown>;
+  const parts = (Object.keys(AVATAR_OPTIONS) as AvatarPart[]).map((part) => [
+    part,
+    AVATAR_OPTIONS[part].find((option) => option === given[part]) ?? DEFAULT_AVATAR[part],
+  ]);
+  return Object.fromEntries(parts) as Avatar;
+}
+
 /** Outfits whose own colours look best untinted. */
 const PLAIN_OUTFITS = new Set(['female-d', 'male-c', 'male-d']);
 
