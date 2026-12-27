@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 
 import type { AppDeviceIdentity } from '../../auth/auth-context.js';
+import { signInUser } from '../../common/account-deletion.js';
 import { koreanDay } from '../../common/korean-day.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { GoogleOidcService } from '../auth/google-oidc.service.js';
@@ -46,12 +47,8 @@ export class MobileAppService {
         this.logger.warn('App sign-in rejected: nonce unknown, used or expired');
         throw new BadRequestException('로그인을 다시 시도해 주세요.');
       }
-      const user = await tx.user.upsert({
-        where: { googleSub },
-        create: { googleSub },
-        update: {},
-        select: { id: true },
-      });
+      // Signing in on the phone also brings back an account waiting to be deleted.
+      const user = await signInUser(tx, googleSub, now);
       // Signing in again replaces the old phone's token but keeps the original connection day.
       return tx.appDevice.upsert({
         where: { userId: user.id },

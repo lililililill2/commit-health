@@ -86,7 +86,7 @@ describe('OAuth failure isolation and logging', () => {
       const auth = {
         createAttempt: jest.fn<AuthService['createAttempt']>(),
         consumeAttempt: jest.fn<AuthService['consumeAttempt']>(),
-        login: jest.fn<AuthService['login']>(),
+        signIn: jest.fn<AuthService['signIn']>(),
       };
       const google = {
         begin: jest.fn<GoogleOidcService['begin']>().mockResolvedValue(start),
@@ -118,7 +118,7 @@ describe('OAuth failure isolation and logging', () => {
       expect(res.cookie).not.toHaveBeenCalled();
       expect(res.clearCookie).not.toHaveBeenCalled();
       expect(google.complete).not.toHaveBeenCalled();
-      expect(auth.login).not.toHaveBeenCalled();
+      expect(auth.signIn).not.toHaveBeenCalled();
     },
   );
 
@@ -139,7 +139,7 @@ describe('OAuth failure isolation and logging', () => {
       };
       const auth = {
         consumeAttempt: jest.fn<AuthService['consumeAttempt']>().mockResolvedValue(attempt),
-        login: jest.fn<AuthService['login']>(),
+        signIn: jest.fn<AuthService['signIn']>(),
       };
       const google = {
         complete: jest.fn<GoogleOidcService['complete']>().mockRejectedValue(new Error(detail)),
@@ -167,7 +167,7 @@ describe('OAuth failure isolation and logging', () => {
       expect(res.clearCookie).toHaveBeenCalledTimes(mode === 'legacy' ? 1 : 0);
       if (mode === 'legacy')
         expect(res.clearCookie.mock.calls[0][0]).toBe(cookies.attemptName(state));
-      expect(auth.login).not.toHaveBeenCalled();
+      expect(auth.signIn).not.toHaveBeenCalled();
       expect(warn).toHaveBeenCalledWith(
         'Google login failed: stage=identity_verification, reason=unexpected_failure',
       );

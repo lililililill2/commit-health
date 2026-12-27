@@ -13,6 +13,8 @@ model User {
   googleSub            String                @unique @db.VarChar(255)
   createdAt            DateTime              @default(now()) @db.Timestamptz(3)
   updatedAt            DateTime              @updatedAt @db.Timestamptz(3)
+  /// Set when the user asks to delete the account; logging in again within the grace period clears it.
+  deletionRequestedAt  DateTime?             @db.Timestamptz(3)
   sessions             Session[]
   sleepRecords         SleepRecord[]
   conditionRecords     ConditionRecord[]
@@ -22,8 +24,6 @@ model User {
   mealRecords          MealRecord[]
   school               UserSchool?
   appDevice            AppDevice?
-  desktopDevice        DesktopDevice?
-  desktopPairing       DesktopPairingCode?
   profile              UserProfile?
   appMetrics           DailyAppMetric[]
   friendsSent          Friendship[]          @relation("FriendshipRequester")
@@ -35,6 +35,8 @@ model User {
   coinSettlement       CoinSettlement?
   retrospectives       Retrospective[]
   retrospectiveRewards RetrospectiveReward[]
+
+  @@index([deletionRequestedAt])
 }
 
 enum MealKind {
@@ -184,27 +186,6 @@ model AppDevice {
 model AppSignInNonce {
   nonceHash String   @id @db.Char(64)
   expiresAt DateTime @db.Timestamptz(3)
-
-  @@index([expiresAt])
-}
-
-model DesktopDevice {
-  id         String   @id @default(uuid()) @db.Uuid
-  userId     String   @unique @db.Uuid
-  tokenHash  String   @unique @db.Char(64)
-  name       String   @db.VarChar(100)
-  createdAt  DateTime @default(now()) @db.Timestamptz(3)
-  lastSeenAt DateTime @db.Timestamptz(3)
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model DesktopPairingCode {
-  codeHash  String   @id @db.Char(64)
-  userId    String   @unique @db.Uuid
-  /// S256 PKCE challenge when the code was issued for the widget's browser hand-off.
-  challenge String?  @db.VarChar(64)
-  expiresAt DateTime @db.Timestamptz(3)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
 }

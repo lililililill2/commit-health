@@ -105,3 +105,36 @@ variable "log_retention_days" {
   type    = number
   default = 30
 }
+
+# --- Failover (failover.tf) ----------------------------------------------------------------------
+
+variable "failover_enabled" {
+  description = "Serve the app through the failover ALB and CloudFront while the external proxy is down. Bills the ALB by the hour while true."
+  type        = bool
+  default     = false
+}
+
+variable "failover_idle_origin" {
+  description = "Placeholder origin host for the disabled CloudFront distribution; never contacted."
+  type        = string
+  default     = "example.com"
+}
+
+# --- Monitoring (monitoring.tf) ------------------------------------------------------------------
+
+variable "alert_email" {
+  description = "Email that receives the HTTPS entry health alarm. Empty creates the topic without a subscription."
+  type        = string
+  default     = ""
+}
+
+variable "endpoint_alarm_minutes" {
+  description = "Minutes with a failed HTTPS entry health check, out of the last 5, that raise the alarm."
+  type        = number
+  default     = 3
+
+  validation {
+    condition     = var.endpoint_alarm_minutes >= 1 && var.endpoint_alarm_minutes <= 5
+    error_message = "endpoint_alarm_minutes must be between 1 and 5."
+  }
+}

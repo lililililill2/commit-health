@@ -65,7 +65,7 @@ function ConditionBar({ score }: { score: number }) {
 function ConditionEditor({ day, userId }: { day: ActivityDay; userId: string | undefined }) {
   const [score, setScore] = useState(day.condition?.score ?? 50);
   const [note, setNote] = useState(day.condition?.note ?? '');
-  // The desktop widget can save while this panel is open; take its values when the record changes.
+  // Another tab can save while this panel is open; take its values when the record changes.
   const savedAt = day.condition?.updatedAt;
   const [shownSavedAt, setShownSavedAt] = useState(savedAt);
   if (savedAt !== shownSavedAt) {

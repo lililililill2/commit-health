@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { AGE_GROUP_LABEL, daysTogether, useProfile } from '@/entities/profile';
 import { useSession } from '@/entities/session';
 import { LogoutButton } from '@/features/auth';
+import { DeleteAccountSection } from '@/features/delete-account';
 import {
   CharacterButton,
   GoalChip,
@@ -95,6 +96,9 @@ export function SettingsPage() {
               <div aria-hidden="true" className="h-px bg-[#edf2f3]" />
               <ReplayOnboardingLink />
             </div>
+          </Card>
+          <Card title="계정">
+            <DeleteAccountSection />
           </Card>
         </div>
       </div>

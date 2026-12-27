@@ -243,3 +243,7 @@ AWS 밖의 프록시가 유일한 입구입니다. 프록시는 AWS API로 ASG �
   `api/GOOGLE_CALLBACK_URL`은 같은 주소의 `/api/auth/google/callback`입니다.
 - 이 주소의 DNS는 호스팅 플랫폼이 관리하므로 Route 53 장애 조치를 붙일 수 없습니다. Google OAuth 앱을 정식 게시하려면 소유한 도메인이 필요합니다.
 - 기존 `http://` 프록시 주소로도 화면은 열리지만 `Secure` 쿠키 때문에 로그인은 되지 않습니다.
+
+## 프록시 장애 대처
+
+외부 프록시가 죽었을 때 예비 ALB와 CloudFront로 주소를 옮기는 절차, 바꿀 SSM 값, 명령어와 기대하는 plan은 [proxy-failover.md](proxy-failover.md)에 정리했습니다.

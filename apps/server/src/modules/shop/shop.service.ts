@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 
+import { ACTIVE_USER } from '../../common/account-deletion.js';
 import { koreanDay } from '../../common/korean-day.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -184,6 +185,9 @@ export class ShopService {
         id: friendshipId,
         status: 'ACCEPTED',
         OR: [{ requesterId: userId }, { addresseeId: userId }],
+        // No gifts to an account waiting to be deleted.
+        requester: ACTIVE_USER,
+        addressee: ACTIVE_USER,
       },
       select: { requesterId: true, addresseeId: true },
     });
