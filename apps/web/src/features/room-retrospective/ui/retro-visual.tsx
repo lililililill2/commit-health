@@ -358,6 +358,31 @@ function content(kind: VisualKind, chart: RetroChart) {
     };
   }
   if (base === 'meals') {
+    const value = average(days.map((item) => item.mealKcal ?? null));
+    if (value !== null) {
+      const top = Math.max(...days.map((item) => item.mealKcal ?? 0));
+      const format = (amount: number) => `${number.format(Math.round(amount))}kcal`;
+      return {
+        title: '식사',
+        headline: `${single ? '' : '하루 평균 '}${format(value)}`,
+        body: (
+          <Bars
+            bars={
+              single
+                ? dayBars(value, STRONG, format)
+                : weekBars(
+                    (item) => item.mealKcal ?? null,
+                    () => STRONG,
+                  )
+            }
+            max={Math.max(2000, roundUp(top, 500))}
+            tick={(amount) => number.format(amount)}
+            format={format}
+          />
+        ),
+      };
+    }
+    // No food with known calories: count the meals instead.
     const meals = sum((item) => item.meals);
     return {
       title: '식사 기록',

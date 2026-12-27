@@ -16,6 +16,8 @@ export interface DayRecord {
   caffeineMg: number | null;
   /** Main meals (breakfast, lunch, dinner) with food in them. */
   meals: number;
+  /** Calories of the whole day, snacks included; null when no food had a known value. */
+  mealKcal: number | null;
   stretching: number;
   meditation: number;
   steps: number | null;
@@ -52,6 +54,8 @@ export interface Facts {
   /** Sleep and condition both changed, whether together or against each other, in one sentence. */
   together: string | null;
   suggestion: string;
+  /** Set when few records were made: said last, asking for the kinds that are missing. */
+  few: string | null;
 }
 
 export type LinkKind = 'sleep' | 'caffeine' | 'steps' | 'activity';
@@ -78,6 +82,8 @@ const LINK_CONDITION_GAP = 8;
 const LINK_MIN_DAYS = 3;
 const MONTH_LINK_MIN_DAYS = 5;
 const MAX_LINKS = 3;
+/** With this many kinds of records or fewer, the character says there is not much to go on. */
+const FEW_KINDS = 2;
 
 const mean = (values: number[]) =>
   values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
@@ -333,6 +339,7 @@ export function buildFacts({
       links,
       together,
       suggestion: SUGGESTIONS['sleep-missing'],
+      few: null,
     };
   }
 
@@ -357,6 +364,8 @@ export function buildFacts({
         kind: 'sleep-short',
         text: `${label}. 목표보다 ${formatMinutes(goals.sleepGoalMinutes - sleep)} 모자라요.`,
       });
+    // Just under the goal is neither good nor bad, but still worth a word.
+    else notes.push(`${label}.`);
     if (baseSleep !== null && Math.abs(sleep - baseSleep) >= SLEEP_GAP) {
       const gap = formatMinutes(Math.abs(sleep - baseSleep));
       if (sleep > baseSleep) good.push(`잠이 ${before}보다 ${gap} 늘었어요.`);
@@ -464,6 +473,7 @@ export function buildFacts({
 
   // Meals: few records usually mean the user did not write them down, not that they skipped.
   const mealDays = current.filter((day) => day.meals > 0).length;
+  const kcal = mean(current.flatMap((day) => (day.mealKcal === null ? [] : [day.mealKcal])));
   if (!mealDays)
     watch.push({
       kind: 'meals-missing',
@@ -471,6 +481,18 @@ export function buildFacts({
     });
   else if (!single && mealDays < current.length / 2)
     watch.push({ kind: 'meals', text: `식사를 기록한 날이 ${mealDays}일이에요.` });
+  else if (kcal !== null)
+    notes.push(
+      `식사는 ${single ? '' : '하루 평균 '}약 ${Math.round(kcal).toLocaleString('ko-KR')}kcal 먹었어요.`,
+    );
+  // No food with known calories: the number of meals is all there is to tell.
+  else if (!single) notes.push(`식사는 ${mealDays}일 기록했어요.`);
+  else
+    notes.push(
+      current[0].meals >= 3
+        ? `식사는 ${current[0].meals}끼 모두 챙겼어요.`
+        : `식사는 ${current[0].meals}끼 기록했어요.`,
+    );
 
   // Links between records: the week's own first, then the last month's for what the week
   // cannot show (a single day never can). Only with enough days on both sides.
@@ -511,8 +533,29 @@ export function buildFacts({
   }
   links.splice(MAX_LINKS);
 
-  const summary = single ? '어제 하루를 돌아볼게요.' : `${span} 중 ${recordedDays}일을 기록했어요.`;
   const need = neededDays(period);
+  // Steps arrive on their own, so only what the user wrote down counts here.
+  const kinds: [name: string, made: boolean][] = [
+    ['수면', sleeps.length > 0],
+    ['컨디션', condition !== null],
+    ['식사', mealDays > 0],
+    ['카페인', caffeineDays.length > 0],
+    ['스트레칭', stretching > 0],
+    ['명상', meditation > 0],
+  ];
+  const missing = kinds.filter(([, made]) => !made).map(([name]) => name);
+  const writtenDays = current.filter((day) => recordedDay({ ...day, steps: null })).length;
+  const few =
+    kinds.length - missing.length <= FEW_KINDS || writtenDays < need
+      ? `오늘 ${missing.length ? `${missing.slice(0, 2).join(', ')} 기록도` : '기록도'} 남겨 주면 다음엔 더 많이 들려 드릴게요!`
+      : null;
+  const summary = single
+    ? few
+      ? '어제는 기록이 많이 없어서, 남겨 주신 것만 돌아볼게요.'
+      : '어제 하루를 돌아볼게요.'
+    : few
+      ? `${span}은 기록이 많이 없어서, 남겨 주신 ${recordedDays}일만 돌아볼게요.`
+      : `${span} 중 ${recordedDays}일을 기록했어요.`;
   const sparse =
     !single && recordedDays < need
       ? [
@@ -542,6 +585,7 @@ export function buildFacts({
     links,
     together,
     suggestion,
+    few,
   };
 }
 
@@ -550,22 +594,25 @@ export function buildFacts({
  * concern with a next step for it.
  */
 export function storyOf(facts: Facts): string[] {
-  const { good, notes, links, together, watch } = facts;
+  const { good, notes, links, together, watch, few } = facts;
   const say = (texts: (string | undefined)[]) => texts.filter(Boolean).join(' ');
   const starts = (items: string[], word: string) => items.find((text) => text.startsWith(word));
   const plain = [
-    say([good.find((text) => text.includes('잤어요')), starts(good, '잠이')]),
+    say([[...good, ...notes].find((text) => text.includes('잤어요')), starts(good, '잠이')]),
     together ??
       say([starts(notes, '컨디션은'), starts(good, '컨디션이') ?? starts(notes, '컨디션이')]),
     say([...good, ...notes].filter((text) => /^(스트레칭|명상)/.test(text))),
     say([[...good, ...notes].find((text) => /걸음|걸었/.test(text))]),
-    say([starts(good, '카페인')]),
+    say([starts(notes, '식사'), starts(good, '카페인')]),
   ].filter(Boolean);
+  // With few records the missing ones are asked for at the end, all at once.
+  const concern = watch.find((item) => !item.told && !(few && item.kind.endsWith('missing')));
   return [
     facts.summary,
-    ...plain.slice(0, links.length ? 3 : 4),
+    ...plain,
     ...links.map((link) => say([link.text, link.reason])),
-    say([watch.find((item) => !item.told)?.text, facts.suggestion]),
+    ...(few ? [] : [say([concern?.text, facts.suggestion])]),
+    ...(few ? [concern?.text, few].filter((text) => text !== undefined) : []),
   ];
 }
 

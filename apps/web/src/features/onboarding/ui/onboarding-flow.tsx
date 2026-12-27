@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import {
@@ -77,13 +78,17 @@ const initialDraft = (): OnboardingDraft => ({
   ...DEFAULT_GOALS,
 });
 
-/** First-login setup: nickname, age group, goals and character, saved as the user profile. */
-export function OnboardingFlow({ userId }: { userId: string }) {
+/**
+ * First-login setup: nickname, age group, goals and character, saved as the user profile.
+ * `replay` goes through it again from the start: nothing changes until the last step is saved.
+ */
+export function OnboardingFlow({ userId, replay = false }: { userId: string; replay?: boolean }) {
   const queryClient = useQueryClient();
+  const router = useRouter();
   // This flow only mounts on the client after the profile query, so storage is available here.
   // It resumes an unfinished onboarding from this browser.
   const [stored] = useState(() =>
-    typeof window === 'undefined' ? null : readStoredDraft(window.localStorage, userId),
+    replay || typeof window === 'undefined' ? null : readStoredDraft(window.localStorage, userId),
   );
   const [step, setStep] = useState(stored?.step ?? STEP.welcome);
   const [draft, setDraft] = useState<OnboardingDraft>(() => stored?.draft ?? initialDraft());
@@ -93,8 +98,8 @@ export function OnboardingFlow({ userId }: { userId: string }) {
   const [fromConfirm, setFromConfirm] = useState(false);
 
   useEffect(() => {
-    if (!saved) writeStoredDraft(window.localStorage, userId, { step, draft });
-  }, [saved, userId, step, draft]);
+    if (!saved && !replay) writeStoredDraft(window.localStorage, userId, { step, draft });
+  }, [saved, replay, userId, step, draft]);
 
   const save = useMutation({
     mutationFn: async (input: ProfileInput) =>
@@ -144,7 +149,10 @@ export function OnboardingFlow({ userId }: { userId: string }) {
           <button
             type="button"
             className={primaryButtonClass}
-            onClick={() => queryClient.setQueryData(profileKey(userId), saved)}
+            onClick={() => {
+              queryClient.setQueryData(profileKey(userId), saved);
+              if (replay) router.push('/');
+            }}
           >
             방으로 들어가기
           </button>
@@ -166,6 +174,7 @@ export function OnboardingFlow({ userId }: { userId: string }) {
     card = (
       <OnboardingFrame
         step={0}
+        onBack={replay ? () => router.push('/settings') : undefined}
         title="반가워요!"
         description="캐릭터와 방을 만들어요. 1분이면 끝나요."
         footer={

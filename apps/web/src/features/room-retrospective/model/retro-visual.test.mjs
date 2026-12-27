@@ -13,6 +13,7 @@ test('each line gets the chart of the topic it names first', () => {
   assert.equal(visualFor('카페인을 195mg 마셔 기준을 넘었어요.', 'sleep'), 'caffeine');
   assert.equal(visualFor('하루 평균 4,469보를 걸었어요.', 'sleep'), 'steps');
   assert.equal(visualFor('스트레칭 7번, 명상 3번 했어요.', 'sleep'), 'activity');
+  assert.equal(visualFor('밥은 1,450kcal 정도 먹었네요.', 'sleep'), 'meals');
   assert.equal(visualFor('지난 일주일 중 7일을 기록했어요.', 'sleep'), 'summary');
   // Nothing to show: keep the chart that was up.
   assert.equal(visualFor('정말 대단해요!', 'steps'), 'steps');
