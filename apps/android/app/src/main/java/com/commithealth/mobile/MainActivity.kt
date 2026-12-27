@@ -7,11 +7,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
@@ -25,6 +27,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -36,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +61,8 @@ import com.commithealth.mobile.ui.LogoutDialog
 import com.commithealth.mobile.ui.Motion
 import com.commithealth.mobile.ui.PermissionGuideScreen
 import com.commithealth.mobile.ui.PrivacyScreen
+import com.commithealth.mobile.ui.QuickRecordScreen
+import com.commithealth.mobile.ui.QuickUi
 import com.commithealth.mobile.ui.ReadyScreen
 import com.commithealth.mobile.ui.RecordDetailScreen
 import com.commithealth.mobile.ui.RecordsScreen
@@ -81,6 +87,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.widget.Toast
+import java.util.UUID
 
 /** Problems shown as a banner above the tab bar; the first one that applies wins. */
 private enum class Notice { Offline, StepsPermission, StepsFailed, Unexpected, DisconnectFailed }
@@ -104,6 +112,7 @@ private data class UiState(
     val loginProblem: LoginProblem? = null,
     val notice: Notice? = null,
     val home: HomeData? = null,
+    val face: ImageBitmap? = null,
     val dailies: Map<RecordKind, DailyRecords> = emptyMap(),
     val dailiesFailed: Boolean = false,
     val setup: Setup? = null
@@ -112,9 +121,9 @@ private data class UiState(
 /** The top-level screens, in the order a new user meets them. */
 private enum class Screen { Splash, Start, Guide, Missing, Loading, Ready, Main }
 
-/** What the main area shows; detail and privacy sit one level above the tabs. */
-private data class Page(val tab: Tab, val detail: RecordKind?, val privacy: Boolean) {
-    val depth get() = if (detail != null || privacy) 1 else 0
+/** What the main area shows; detail, privacy and quick record sit one level above the tabs. */
+private data class Page(val tab: Tab, val detail: RecordKind?, val privacy: Boolean, val quick: Boolean) {
+    val depth get() = if (detail != null || privacy || quick) 1 else 0
 }
 
 /** Deeper pages slide in from the right; tabs slide toward the side they sit on. */
@@ -142,9 +151,19 @@ class MainActivity : ComponentActivity() {
     private var tab by mutableStateOf(Tab.Today)
     private var detail by mutableStateOf<RecordKind?>(null)
     private var privacy by mutableStateOf(false)
+    private var quickOpen by mutableStateOf(false)
+    private var quick by mutableStateOf(QuickUi())
     private var confirmLogout by mutableStateOf(false)
     private var job: Job? = null
     private var dailiesJob: Job? = null
+    private var quickJob: Job? = null
+    private var faceJob: Job? = null
+    /** The look the shown face was drawn from. */
+    private var faceAvatar: String? = null
+    /** Names one confirmed set of records, so sending it twice cannot add the meals twice. */
+    private var quickRequestId = UUID.randomUUID().toString()
+    /** Whether the next spoken words answer the question instead of starting over. */
+    private var speechAdds = false
     /** The Google account sheet pauses this activity; sign-in must survive that. */
     private var signingIn = false
     private var backgroundSupported = false
@@ -154,6 +173,16 @@ class MainActivity : ComponentActivity() {
     ) {
         if (uiState.setup == Setup.Guide) uiState = uiState.copy(setup = Setup.Loading)
         refresh()
+    }
+
+    /** Android's own speech screen listens, so the app needs no microphone permission. */
+    private val speechLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val said = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (quickOpen && !said.isNullOrEmpty()) {
+            val text = if (speechAdds) "${quick.text.trim()}\n$said" else said
+            quick = quick.copy(text = text.take(500))
+            draftQuick()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -167,9 +196,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // Sync whenever the app is opened or comes back to the foreground.
-        if (!signingIn) refresh()
+        // Coming back from the speech screen keeps the draft in front; saving refreshes later.
+        if (!signingIn && !quickOpen) refresh()
     }
-
 
     override fun onPause() {
         if (!signingIn) job?.cancel()
@@ -237,16 +266,17 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Main(state: UiState) {
         val kind = detail
-        BackHandler(enabled = kind != null || privacy || tab != Tab.Today) {
+        BackHandler(enabled = kind != null || privacy || quickOpen || tab != Tab.Today) {
             when {
                 kind != null -> detail = null
                 privacy -> privacy = false
+                quickOpen -> closeQuick()
                 else -> tab = Tab.Today
             }
         }
         val home = state.home
         val today = home?.today ?: LocalDate.now(KOREA)
-        val page = Page(tab, kind, privacy)
+        val page = Page(tab, kind, privacy, quickOpen)
         Backdrop {
             Column(Modifier.fillMaxSize()) {
                 PullToRefreshBox(
@@ -265,10 +295,23 @@ class MainActivity : ComponentActivity() {
                             .verticalScroll(rememberScrollState())
                             .statusBarsPadding()
                             .navigationBarsPadding()
+                            .imePadding()
                             .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 88.dp)
                     ) {
                         when {
                             shown.privacy -> PrivacyScreen(onBack = { privacy = false }, onManagePermissions = ::openHealthPermissions)
+                            shown.quick -> QuickRecordScreen(
+                                state = quick,
+                                onBack = ::closeQuick,
+                                onText = { quick = quick.copy(text = it) },
+                                onSpeak = ::listen,
+                                onDraft = ::draftQuick,
+                                onEdit = {
+                                    quickRequestId = UUID.randomUUID().toString()
+                                    quick = quick.copy(draft = it)
+                                },
+                                onSave = ::saveQuick
+                            )
                             shown.detail != null -> RecordDetailScreen(
                                 kind = shown.detail,
                                 daily = state.dailies[shown.detail],
@@ -278,6 +321,7 @@ class MainActivity : ComponentActivity() {
                             )
                             shown.tab == Tab.Today -> TodayScreen(
                                 home = home,
+                                face = state.face,
                                 today = today,
                                 zone = KOREA,
                                 steps = StepsInfo(
@@ -288,11 +332,16 @@ class MainActivity : ComponentActivity() {
                                     unavailable = state.healthAvailable == false
                                 ),
                                 refreshing = state.busy,
-                                onOpen = ::openRecord
+                                onOpen = ::openRecord,
+                                onQuickRecord = {
+                                    quick = QuickUi()
+                                    quickOpen = true
+                                }
                             )
                             shown.tab == Tab.Records -> RecordsScreen(state.dailies, today, state.dailiesFailed, ::openRecord)
                             else -> SettingsScreen(
                                 nickname = home?.nickname,
+                                face = state.face,
                                 autoSync = autoSync(state),
                                 lastSyncedAt = state.lastSyncedAt,
                                 zone = KOREA,
@@ -307,11 +356,11 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     }
-                    NoticeBanner(state.notice, Modifier.align(Alignment.BottomCenter))
+                    NoticeBanner(state.notice.takeIf { !quickOpen }, Modifier.align(Alignment.BottomCenter))
                 }
             }
             AnimatedVisibility(
-                kind == null && !privacy,
+                kind == null && !privacy && !quickOpen,
                 Modifier.align(Alignment.BottomCenter),
                 enter = slideInVertically(tween(Motion.RISE_MS, easing = Motion.Rise)) { it } + fadeIn(),
                 exit = slideOutVertically(tween(300, easing = Motion.Standard)) { it } + fadeOut(tween(200))
@@ -442,12 +491,35 @@ class MainActivity : ComponentActivity() {
             val home = parseHome(json)
             withContext(Dispatchers.IO) { cache.json = json }
             uiState = uiState.copy(home = home, notice = uiState.notice.takeIf { it != Notice.Offline })
+            loadFaceSoon()
         } catch (error: ApiException) {
             if (error.status == 401) signedOut(LoginProblem.Revoked)
             else uiState = uiState.copy(notice = uiState.notice ?: Notice.Unexpected)
         } catch (_: IOException) {
             val cached = withContext(Dispatchers.IO) { cache.json }?.let(::parseHome)
             uiState = uiState.copy(home = uiState.home ?: cached, notice = Notice.Offline)
+            loadFaceSoon()
+        }
+    }
+
+    /** Shows the saved face, or draws it beside the refresh when the character is new or changed. */
+    private fun loadFaceSoon() {
+        val avatar = uiState.home?.avatar ?: return
+        if (avatar == faceAvatar || faceJob?.isActive == true || BuildConfig.WEB_URL.isBlank()) return
+        faceJob = lifecycleScope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) { cache.face(avatar) }
+                val png = saved ?: drawFace(this@MainActivity, BuildConfig.WEB_URL, avatar) ?: return@launch
+                val face = withContext(Dispatchers.Default) { decodeFace(png) } ?: return@launch
+                if (saved == null) withContext(Dispatchers.IO) { cache.saveFace(avatar, png) }
+                faceAvatar = avatar
+                uiState = uiState.copy(face = face)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // The first letter stays; the next refresh tries again.
+                Log.w(TAG, "Could not draw the face: ${error.javaClass.simpleName}")
+            }
         }
     }
 
@@ -465,6 +537,78 @@ class MainActivity : ComponentActivity() {
             else uiState = uiState.copy(dailiesFailed = true)
         } catch (_: IOException) {
             uiState = uiState.copy(dailiesFailed = true, notice = Notice.Offline)
+        }
+    }
+
+    /** Leaving while records are being saved would hide the result, so back waits for it. */
+    private fun closeQuick() {
+        if (quick.saving) return
+        quickJob?.cancel()
+        quickOpen = false
+        refresh()
+    }
+
+    private fun listen(add: Boolean) {
+        speechAdds = add
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, if (add) quick.draft?.question else "오늘 한 일을 말해 주세요")
+        try {
+            speechLauncher.launch(intent)
+        } catch (_: ActivityNotFoundException) {
+            quick = quick.copy(message = "이 폰에서는 음성 인식을 쓸 수 없어요. 글로 적어 주세요.")
+        }
+    }
+
+    private fun draftQuick() {
+        val said = quick.text.trim()
+        if (said.isEmpty()) return
+        quick = quick.copy(drafting = true, message = null)
+        launchQuick("인터넷이 끊겼어요. 다시 시도해 주세요.") { token ->
+            val draft = withContext(Dispatchers.IO) { api.draftQuickRecord(token, said) }
+            quickRequestId = UUID.randomUUID().toString()
+            quick = quick.copy(draft = draft)
+        }
+    }
+
+    private fun saveQuick() {
+        val draft = quick.draft?.takeIf { it.ready } ?: return
+        if (quick.busy) return
+        quick = quick.copy(saving = true, message = null)
+        launchQuick("저장됐는지 확인하지 못했어요. 다시 눌러 주세요.") { token ->
+            val result = withContext(Dispatchers.IO) { api.saveQuickRecord(token, draft, quickRequestId) }
+            if (result.problems.isEmpty()) {
+                quick = quick.copy(saving = false)
+                Toast.makeText(this, "기록했어요!", Toast.LENGTH_SHORT).show()
+                closeQuick()
+            } else {
+                quick = quick.copy(draft = draft.without(result.saved), message = result.problems.joinToString("\n"))
+            }
+        }
+    }
+
+    /** Runs beside a refresh, and keeps going while the speech screen or another app is in front. */
+    private fun launchQuick(offline: String, action: suspend (token: String) -> Unit) {
+        quickJob?.cancel()
+        quickJob = lifecycleScope.launch {
+            val self = coroutineContext.job
+            try {
+                val link = withContext(Dispatchers.IO) { store.load() }
+                if (link == null) signedOut(LoginProblem.Revoked) else action(link.token)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: ApiException) {
+                if (error.status == 401) signedOut(LoginProblem.Revoked)
+                else quick = quick.copy(message = error.detail ?: "문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.")
+            } catch (_: IOException) {
+                quick = quick.copy(message = offline)
+            } catch (error: Exception) {
+                Log.w(TAG, "Quick record failed: ${error.javaClass.simpleName}")
+                quick = quick.copy(message = "문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.")
+            } finally {
+                if (quickJob === self) quick = quick.copy(drafting = false, saving = false)
+            }
         }
     }
 
@@ -560,6 +704,8 @@ class MainActivity : ComponentActivity() {
 
     /** Forgets the link and every cached record; used for logout and for a revoked link. */
     private suspend fun signedOut(problem: LoginProblem?) {
+        faceJob?.cancel()
+        faceAvatar = null
         withContext(Dispatchers.IO) {
             store.clear()
             cache.clear()
@@ -568,6 +714,8 @@ class MainActivity : ComponentActivity() {
         tab = Tab.Today
         detail = null
         privacy = false
+        quickOpen = false
+        quick = QuickUi()
         uiState = UiState(started = true, loginProblem = problem, healthAvailable = uiState.healthAvailable)
     }
 

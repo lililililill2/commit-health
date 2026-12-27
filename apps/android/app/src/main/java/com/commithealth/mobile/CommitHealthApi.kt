@@ -5,7 +5,8 @@ import java.net.URL
 import java.time.LocalDate
 import org.json.JSONObject
 
-internal class ApiException(val status: Int) : Exception("Commit Health API returned $status")
+/** [detail] is the server's own message for the user, when it sent one. */
+internal class ApiException(val status: Int, val detail: String? = null) : Exception("Commit Health API returned $status")
 
 internal data class AppLink(val token: String, val connectedOn: LocalDate)
 
@@ -31,16 +32,31 @@ internal class CommitHealthApi(private val baseUrl: String) {
     fun daily(token: String, kind: RecordKind): DailyRecords =
         parseDaily(request("GET", "app/records/daily/${kind.key}", token))
 
+    /** The AI takes a few seconds, so this waits longer than the other calls. */
+    fun draftQuickRecord(token: String, text: String): QuickDraft = parseQuickDraft(
+        request("POST", "app/quick-record/draft", token, """{"text":${jsonString(text)}}""", readTimeoutMs = 30_000)
+    )
+
+    fun saveQuickRecord(token: String, draft: QuickDraft, requestId: String): QuickSaved = parseQuickSaved(
+        request("POST", "app/quick-record", token, quickRecordJson(draft, requestId), readTimeoutMs = 30_000)
+    )
+
     fun signOut(token: String) {
         request("DELETE", "app/auth/session", token)
     }
 
-    private fun request(method: String, path: String, token: String? = null, body: String? = null): String {
+    private fun request(
+        method: String,
+        path: String,
+        token: String? = null,
+        body: String? = null,
+        readTimeoutMs: Int = 15_000
+    ): String {
         val connection = URL("${baseUrl.trimEnd('/')}/$path").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
             connection.connectTimeout = 15_000
-            connection.readTimeout = 15_000
+            connection.readTimeout = readTimeoutMs
             connection.setRequestProperty("Accept", "application/json")
             token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
             if (body != null) {
@@ -49,10 +65,16 @@ internal class CommitHealthApi(private val baseUrl: String) {
                 connection.outputStream.use { it.write(body.toByteArray()) }
             }
             val status = connection.responseCode
-            if (status !in 200..299) throw ApiException(status)
+            if (status !in 200..299) throw ApiException(status, errorMessage(connection))
             return connection.inputStream.bufferedReader().use { it.readText() }
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun errorMessage(connection: HttpURLConnection): String? = try {
+        connection.errorStream?.bufferedReader()?.use { JSONObject(it.readText()).opt("message") as? String }
+    } catch (_: Exception) {
+        null
     }
 }

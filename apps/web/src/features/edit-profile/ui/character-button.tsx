@@ -25,7 +25,7 @@ function CharacterDialog({
     <EditDialog
       wide
       title="캐릭터 꾸미기"
-      description="모든 옵션을 자유롭게 바꿀 수 있어요. 방의 캐릭터도 같이 바뀌어요."
+      description="방에 있는 캐릭터도 같이 바뀌어요."
       onClose={onClose}
       onSubmit={() => save.mutate({ avatar }, { onSuccess: onClose })}
     >

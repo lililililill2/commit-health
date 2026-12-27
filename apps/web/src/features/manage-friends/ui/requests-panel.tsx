@@ -111,9 +111,7 @@ export function RequestsPanel({
             </span>
             <p className="text-[15px] font-bold text-[#2c3e4a]">친구를 눌러 보세요</p>
             <p className="text-[13px] leading-[1.4] text-[#6b7c85]">
-              친구의 잔디와 오늘 기록을 보고
-              <br />
-              방에 놀러 갈 수 있어요
+              기록도 보고 방에도 놀러 갈 수 있어요
             </p>
           </div>
         </>

@@ -142,7 +142,7 @@ test('peer caffeine feedback compares the daily average with the age group', () 
   assert.equal(peerComparison('caffeine', 'TEEN', 18).feedback, '청소년 평균과 비슷하게 마셔요.');
   assert.equal(
     peerComparison('caffeine', 'TEEN', 60).feedback,
-    '청소년 평균보다 하루 44mg 더 마셔요. 오후에는 디카페인으로 바꿔 보는 건 어때요?',
+    '청소년 평균보다 하루 44mg 더 마셔요.',
   );
   assert.equal(
     peerComparison('caffeine', 'ADULT', 50).feedback,

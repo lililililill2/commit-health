@@ -6,6 +6,7 @@ export {
   SKIN_PALETTE,
   TOP_PALETTE,
   randomAvatar,
+  readAvatar,
   withBody,
 } from './model/avatar-options';
 export type { Avatar, AvatarPart, PaletteCell } from './model/avatar-options';

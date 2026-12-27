@@ -14,6 +14,7 @@ import {
   GiftButton,
   RequestsPanel,
 } from '@/features/manage-friends';
+import { PageSheet } from '@/shared/ui';
 
 const chip =
   'flex items-center rounded-full bg-white shadow-[0_8px_12px_rgb(31_51_71/0.08)] transition-colors hover:bg-[#f5f9fa] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9]';
@@ -41,16 +42,15 @@ export function FriendsPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-280 pb-10">
-      <div className="flex items-center justify-between">
-        <Link href="/" className={`${chip} min-h-11 gap-2 py-2.5 pr-4 pl-3 text-sm font-medium`}>
-          <Image src="/friends/back.svg" alt="" width={18} height={18} />
-          방으로
-        </Link>
-        <Link href="/settings" aria-label="설정" className={`${chip} size-11 justify-center`}>
-          <Image src="/friends/settings.svg" alt="" width={20} height={20} />
-        </Link>
-      </div>
+    <main className="relative isolate mx-auto w-full max-w-280 pb-10">
+      <PageSheet />
+      <Link
+        href="/"
+        className={`${chip} min-h-11 w-fit gap-2 py-2.5 pr-4 pl-3 text-sm font-medium`}
+      >
+        <Image src="/friends/back.svg" alt="" width={18} height={18} />
+        방으로
+      </Link>
 
       <div className="mt-6 flex min-h-12 items-center justify-between gap-4">
         <h1 className="flex items-baseline gap-2.5 leading-[1.4]">
@@ -122,9 +122,7 @@ export function FriendsPage() {
               </span>
               <p className="text-lg font-bold">아직 친구가 없어요</p>
               <p className="text-sm leading-[1.4] text-[#6b7c85]">
-                친구 이름을 넣어 요청을 보내 보세요.
-                <br />
-                친구가 되면 서로의 오늘 기록과 잔디를 볼 수 있어요.
+                친구가 되면 서로의 방과 기록을 볼 수 있어요.
               </p>
               <button
                 type="button"

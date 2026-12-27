@@ -19,11 +19,13 @@ export async function generateText(
     temperature = 0,
     // Thinking is billed as output and is most of the cost; rewording known facts needs little.
     thinking = 'low',
+    json = false,
   }: {
     search?: boolean;
     timeoutMs?: number;
     temperature?: number;
     thinking?: 'minimal' | 'low';
+    json?: boolean;
   } = {},
 ): Promise<string> {
   const key = geminiKey(config);
@@ -39,7 +41,11 @@ export async function generateText(
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         ...(search ? { tools: [{ googleSearch: {} }] } : {}),
-        generationConfig: { temperature, thinkingConfig: { thinkingLevel: thinking } },
+        generationConfig: {
+          temperature,
+          thinkingConfig: { thinkingLevel: thinking },
+          ...(json ? { responseMimeType: 'application/json' } : {}),
+        },
       }),
     },
   );
