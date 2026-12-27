@@ -261,6 +261,51 @@ describe('retrospective facts', () => {
       '카페인은 기록한 날 평균 100mg 마셨어요.',
       '스트레칭 1번 했어요.',
       '하루 평균 5,000보 걸었어요.',
+      '식사는 7일 기록했어요.',
+    ]);
+  });
+
+  it('says so when there are few records, and tells every kind when there are many', () => {
+    const day = (record: Partial<DayRecord>) =>
+      templateLines(
+        buildFacts({
+          period: 'day',
+          current: days(1, 21, () => record),
+          previous: [],
+          recent: [],
+          nextMorningSleep: new Map(),
+          goals,
+        }),
+      );
+    // Steps come from the phone on their own.
+    expect(day({ steps: 3200 })).toEqual([
+      '어제는 기록이 많이 없어서, 남겨 주신 것만 돌아볼게요.',
+      '3,200보 걸었어요.',
+      '오늘 수면, 컨디션 기록도 남겨 주면 다음엔 더 많이 들려 드릴게요!',
+    ]);
+    expect(day({ sleepMinutes: 300, meals: 2 })).toEqual([
+      '어제는 기록이 많이 없어서, 남겨 주신 것만 돌아볼게요.',
+      '식사는 2끼 기록했어요.',
+      '5시간 잤어요. 목표보다 2시간 모자라요.',
+      '오늘 컨디션, 카페인 기록도 남겨 주면 다음엔 더 많이 들려 드릴게요!',
+    ]);
+    expect(
+      day({
+        sleepMinutes: 410,
+        condition: 80,
+        caffeineMg: 150,
+        meals: 3,
+        stretching: 1,
+        steps: 8000,
+      }),
+    ).toEqual([
+      '어제 하루를 돌아볼게요.',
+      '6시간 50분 잤어요.',
+      '컨디션은 80점이었어요.',
+      '스트레칭도 했어요.',
+      '8,000보를 걸었어요.',
+      '식사는 3끼 모두 챙겼어요. 카페인은 기준 200mg 안으로 잘 지켰어요.',
+      '지금처럼만 이어가면 충분해요!',
     ]);
   });
 
@@ -313,5 +358,8 @@ describe('retrospective facts', () => {
     // A merged or missing line would shift the rest, so the whole answer is refused.
     expect(wordStory(answer('하나', '둘'), story)).toBeNull();
     expect(wordStory('JSON이 아니에요', story)).toBeNull();
+    // Few records must be said, not smoothed over.
+    const few = ['어제는 기록이 많이 없어서, 남겨 주신 것만 돌아볼게요.'];
+    expect(wordStory(answer('어제 하루를 같이 돌아봐요!'), few)).toEqual(few);
   });
 });

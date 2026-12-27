@@ -78,6 +78,7 @@ function prompt(period: Period, story: string[]) {
   ].join('\n');
 }
 
+const FEW = /기록[^.]*(없|적|모자|부족)/;
 const UP = /높|올랐|늘었|길었/;
 const DOWN = /낮|떨어|줄었|짧|모자/;
 /** True when a line that only went one way is told the other way round. */
@@ -109,7 +110,9 @@ export function wordStory(text: string, story: string[]): string[] | null {
       !said.includes('커피') &&
       figures(said) === figures(fact) &&
       topics(said) === topics(fact) &&
-      !flipped(said, fact);
+      !flipped(said, fact) &&
+      // Being short on records is the reason the look back is short, so it must be said.
+      (!FEW.test(fact) || FEW.test(said));
     return faithful ? said : fact;
   });
 }
