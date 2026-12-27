@@ -35,7 +35,7 @@ export function LogoutButton() {
         type="button"
         disabled={logout.isPending}
         onClick={() => logout.mutate()}
-        className="inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-[#d9e3e6] px-5 py-3 text-sm font-medium transition-colors hover:bg-[#e8f0f2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#397ea9] disabled:cursor-wait disabled:opacity-50"
+        className="h-12 w-full cursor-pointer rounded-[14px] bg-[#f2f7f8] text-sm font-bold text-[#55656f] transition-colors hover:bg-[#e6eff2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#397ea9] disabled:cursor-wait disabled:opacity-50"
       >
         {logout.isPending ? '로그아웃 중…' : '로그아웃'}
       </button>
