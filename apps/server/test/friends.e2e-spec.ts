@@ -25,7 +25,8 @@ const at = new Date('2026-12-21T01:00:00.000Z');
 type Fn = (args: unknown) => Promise<unknown>;
 const none = () => jest.fn<Fn>().mockResolvedValue([]);
 const db = {
-  userProfile: { findUnique: jest.fn<Fn>() },
+  $queryRaw: jest.fn<Fn>(),
+  userProfile: { findUnique: jest.fn<Fn>(), findMany: jest.fn<Fn>() },
   friendship: {
     findMany: jest.fn<Fn>(),
     findUnique: jest.fn<Fn>(),
@@ -336,5 +337,68 @@ describe('Friends', () => {
     expect(db.mealRecord.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ userId: { in: [friend] } }) }),
     );
+  });
+
+  it("shows today's neighbours with what they did as counts and who already asked", async () => {
+    db.$queryRaw.mockResolvedValue([{ userId: stranger }, { userId: friend }]);
+    db.userProfile.findMany.mockResolvedValue([
+      { userId: friend, nickname: '건강친구', avatar, dailyRecordTarget: 4 },
+      { userId: stranger, nickname: '이웃', avatar, dailyRecordTarget: 2 },
+    ]);
+    db.sleepRecord.findMany.mockResolvedValue([{ userId: stranger }]);
+    db.friendship.findMany.mockResolvedValue([{ requesterId: me, addresseeId: friend }]);
+
+    await http().get('/api/friends/village').expect(401);
+    const { body } = (await session(http().get('/api/friends/village')).expect(200)) as {
+      body: unknown;
+    };
+    expect(body).toEqual({
+      town: 0,
+      towns: 1,
+      villagers: [
+        { nickname: '이웃', avatar, dailyRecordTarget: 2, doneToday: 1, request: null },
+        { nickname: '건강친구', avatar, dailyRecordTarget: 4, doneToday: 0, request: 'sent' },
+      ],
+    });
+  });
+
+  it('splits the neighbours of the day into towns of six', async () => {
+    const id = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+    const everyone = Array.from({ length: 8 }, (_, i) => id(i));
+    db.$queryRaw.mockResolvedValue(everyone.map((userId) => ({ userId })));
+    db.userProfile.findMany.mockResolvedValue(
+      everyone.map((userId, i) => ({
+        userId,
+        nickname: `이웃${i}`,
+        avatar,
+        dailyRecordTarget: 4,
+      })),
+    );
+    const visit = async (town: string) => {
+      const { body } = (await session(http().get(`/api/friends/village?town=${town}`)).expect(
+        200,
+      )) as { body: { town: number; towns: number; villagers: { nickname: string }[] } };
+      return [body.town, body.towns, body.villagers.map(({ nickname }) => nickname).join()];
+    };
+    expect(await visit('0')).toEqual([0, 2, '이웃0,이웃1,이웃2,이웃3,이웃4,이웃5']);
+    expect(await visit('1')).toEqual([1, 2, '이웃6,이웃7']);
+    // A town that is gone leads back to the first one.
+    expect((await visit('9'))[0]).toBe(0);
+  });
+
+  it("opens a neighbour's room only while they are in today's village", async () => {
+    records.overview.mockResolvedValue({ today: '2026-12-21', days: [] });
+    const visit = () =>
+      session(http().get(`/api/friends/village/${encodeURIComponent('건강친구')}/room`));
+    db.$queryRaw.mockResolvedValue([{ userId: stranger }]);
+    await visit().expect(404);
+    expect(records.overview).not.toHaveBeenCalled();
+    db.$queryRaw.mockResolvedValue([{ userId: friend }]);
+    const { body } = (await visit().expect(200)) as { body: { nickname: string } };
+    expect(body.nickname).toBe('건강친구');
+    // Accepting their request takes them out of the village, but the door stays open.
+    db.$queryRaw.mockResolvedValue([]);
+    db.friendship.findFirst.mockResolvedValue({ id: requestId });
+    await visit().expect(200);
   });
 });

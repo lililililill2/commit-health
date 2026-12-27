@@ -237,6 +237,8 @@ model UserProfile {
   meditationPerWeek Int
   stepsGoal         Int
   avatar            Json
+  /// Whether people who are not friends yet can meet the user in the village.
+  showInVillage     Boolean  @default(true)
   createdAt         DateTime @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime @updatedAt @db.Timestamptz(3)
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)

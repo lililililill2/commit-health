@@ -458,6 +458,8 @@ class MainActivity : ComponentActivity() {
     /** Reads today's and recent days' steps and uploads them when linked. */
     private suspend fun syncNow() {
         val link = withContext(Dispatchers.IO) { store.load() }
+        // The background sync found the link revoked while this screen was still open.
+        if (link == null && uiState.linked) return signedOut(LoginProblem.Revoked)
         uiState = uiState.copy(linked = link != null, lastSyncedAt = store.lastSyncedAt)
         val reader = healthReader() ?: return
         backgroundSupported = reader.backgroundReadSupported()

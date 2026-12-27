@@ -20,6 +20,8 @@ export class DevRecordsService {
 
     const db = this.prisma.client;
     const where = { userId, recordDate };
+    // Today's look back is saved under yesterday, the last day it covers.
+    const endDate = new Date(recordDate.getTime() - 86_400_000);
     await db.$transaction([
       db.sleepRecord.deleteMany({ where }),
       db.conditionRecord.deleteMany({ where }),
@@ -27,6 +29,8 @@ export class DevRecordsService {
       db.caffeineRecord.deleteMany({ where }),
       db.caffeineFreeDay.deleteMany({ where }),
       db.mealRecord.deleteMany({ where }),
+      db.retrospectiveReward.deleteMany({ where }),
+      db.retrospective.deleteMany({ where: { userId, endDate } }),
     ]);
   }
 }

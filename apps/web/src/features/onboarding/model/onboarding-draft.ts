@@ -15,6 +15,8 @@ export const DEFAULT_GOALS: ProfileGoals = {
   stepsGoal: 8_000,
 };
 
+const GOAL_KEYS = Object.keys(DEFAULT_GOALS) as (keyof ProfileGoals)[];
+
 export const ONBOARDING_STEPS = 6;
 
 export interface StoredDraft {
@@ -39,7 +41,10 @@ export function readStoredDraft(storage: Pick<Storage, 'getItem'>, userId: strin
       step > ONBOARDING_STEPS ||
       !draft ||
       typeof draft.nickname !== 'string' ||
-      typeof draft.avatar !== 'object'
+      typeof draft.avatar !== 'object' ||
+      draft.avatar === null ||
+      ![null, 'TEEN', 'ADULT'].includes(draft.ageGroup) ||
+      !GOAL_KEYS.every((key) => typeof draft[key] === 'number')
     )
       return null;
     return { step, draft } as StoredDraft;

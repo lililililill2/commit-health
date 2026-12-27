@@ -27,6 +27,12 @@ const deleteRecords = {
   caffeineRecord: { deleteMany: mockDelete() },
   caffeineFreeDay: { deleteMany: mockDelete() },
   mealRecord: { deleteMany: mockDelete() },
+  retrospectiveReward: { deleteMany: mockDelete() },
+};
+const retrospective = {
+  deleteMany: jest.fn<(filter: unknown) => Promise<{ count: number }>>(() =>
+    Promise.resolve({ count: 0 }),
+  ),
 };
 const transaction = jest.fn((writes: Promise<unknown>[]) => Promise.all(writes));
 
@@ -37,7 +43,7 @@ async function createApp(environment: string, origin = localOrigin) {
       new ConfigService({ NODE_ENV: environment, FRONTEND_URL: origin, CORS_ORIGIN: origin }),
     )
     .overrideProvider(PrismaService)
-    .useValue({ client: { ...deleteRecords, $transaction: transaction } })
+    .useValue({ client: { ...deleteRecords, retrospective, $transaction: transaction } })
     .overrideProvider(AuthService)
     .useValue({
       resolveSession: (token?: string) =>
@@ -109,6 +115,10 @@ describe('Development record reset', () => {
         where: { userId, recordDate: new Date(date) },
       });
     }
+    // Today's look back ends yesterday.
+    expect(retrospective.deleteMany).toHaveBeenCalledWith({
+      where: { userId, endDate: new Date(new Date(date).getTime() - 86_400_000) },
+    });
   });
 
   it.each([

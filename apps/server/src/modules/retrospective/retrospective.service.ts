@@ -5,7 +5,7 @@ import { RECORDED_ACTIVITY_FILTER } from '../../common/activity-kinds.js';
 import { generateText, geminiKey } from '../../common/gemini.js';
 import { koreanDay } from '../../common/korean-day.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { addDays } from '../records/records-overview.js';
+import { addDays, mealKcal } from '../records/records-overview.js';
 import { RETROSPECTIVE_COINS } from '../shop/shop-catalog.js';
 import {
   buildFacts,
@@ -33,7 +33,7 @@ const figures = (text: string) =>
   (
     text
       .replace(/(\d),(\d)/g, '$1$2')
-      .match(/\d+(?:\.\d+)?\s*(?:시간|분|시|점|mg|보|번|일|월|끼|%)?/g) ?? []
+      .match(/\d+(?:\.\d+)?\s*(?:시간|분|시|점|mg|kcal|보|번|일|월|끼|%)?/g) ?? []
   )
     .map((figure) => figure.replace(/\s/g, ''))
     .join(' ');
@@ -44,7 +44,7 @@ const TOPICS = [
   /스트레칭/,
   /명상/,
   /걸음|걸었|걸어|걸으|\d보/,
-  /식사|끼니|\d끼/,
+  /식사|끼니|\d끼|kcal|칼로리/,
 ];
 const topics = (text: string) => TOPICS.map((topic) => topic.test(text)).join();
 
@@ -78,6 +78,7 @@ function prompt(period: Period, story: string[]) {
   ].join('\n');
 }
 
+const FEW = /기록[^.]*(없|적|모자|부족)/;
 const UP = /높|올랐|늘었|길었/;
 const DOWN = /낮|떨어|줄었|짧|모자/;
 /** True when a line that only went one way is told the other way round. */
@@ -109,7 +110,9 @@ export function wordStory(text: string, story: string[]): string[] | null {
       !said.includes('커피') &&
       figures(said) === figures(fact) &&
       topics(said) === topics(fact) &&
-      !flipped(said, fact);
+      !flipped(said, fact) &&
+      // Being short on records is the reason the look back is short, so it must be said.
+      (!FEW.test(fact) || FEW.test(said));
     return faithful ? said : fact;
   });
 }
@@ -314,8 +317,8 @@ export class RetrospectiveService {
         }),
         db.caffeineFreeDay.findMany({ where, select: { recordDate: true } }),
         db.mealRecord.findMany({
-          where: { ...where, kind: { not: 'SNACK' } },
-          select: { recordDate: true, items: true },
+          where,
+          select: { recordDate: true, kind: true, items: true },
         }),
         db.activitySession.findMany({
           where: {
@@ -336,6 +339,7 @@ export class RetrospectiveService {
         condition: null,
         caffeineMg: null,
         meals: 0,
+        mealKcal: null,
         stretching: 0,
         meditation: 0,
         steps: null,
@@ -360,7 +364,10 @@ export class RetrospectiveService {
     }
     for (const row of meals) {
       const day = on(row.recordDate);
-      if (day && Array.isArray(row.items) && row.items.length) day.meals += 1;
+      if (!day) continue;
+      if (row.kind !== 'SNACK' && Array.isArray(row.items) && row.items.length) day.meals += 1;
+      const kcal = mealKcal(row.items);
+      if (kcal !== null) day.mealKcal = (day.mealKcal ?? 0) + kcal;
     }
     for (const row of sessions) {
       const day = on(row.recordDate);

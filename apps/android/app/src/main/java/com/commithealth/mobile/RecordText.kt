@@ -71,9 +71,10 @@ internal fun periodDays(period: Period, today: LocalDate): List<LocalDate> = whe
     Period.Month -> (1..today.lengthOfMonth()).map { today.withDayOfMonth(it) }
 }
 
+/** The same days of the previous week or month, up to today's place in it, so both sides are equally long. */
 internal fun previousPeriodDays(period: Period, today: LocalDate): List<LocalDate> = when (period) {
-    Period.Week -> periodDays(period, today).map { it.minusWeeks(1) }
-    Period.Month -> periodDays(period, today.minusMonths(1).withDayOfMonth(1))
+    Period.Week -> periodDays(period, today).filter { it <= today }.map { it.minusWeeks(1) }
+    Period.Month -> periodDays(period, today.minusMonths(1)).filter { it.dayOfMonth <= today.dayOfMonth }
 }
 
 /** Average of recorded days (or the number of days done); null when nothing was recorded. */
@@ -96,12 +97,10 @@ internal fun summaryText(kind: RecordKind, value: Int?): String = when {
 /** One friendly sentence comparing this period with the previous one. */
 internal fun insight(kind: RecordKind, period: Period, current: Int?, previous: Int?, goals: Goals?): String {
     val week = period == Period.Week
-    val before = if (week) "지난주" else "지난달"
-    // Korean particles change with the final consonant of 지난달.
-    val alike = if (week) "지난주와" else "지난달과"
-    val topic = if (week) "지난주는" else "지난달은"
+    val before = if (week) "지난주 이맘때" else "지난달 이맘때"
+    val alike = "${before}와"
     if (current == null) return "아직 기록이 없어요. 웹에서 기록하면 여기에 보여요."
-    if (previous == null) return "기록이 쌓이면 ${alike} 비교해 줄게요."
+    if (previous == null) return "기록이 쌓이면 ${if (week) "지난주와" else "지난달과"} 비교해 줄게요."
     val diff = current - previous
     return when (kind) {
         RecordKind.Sleep -> when {
@@ -130,7 +129,7 @@ internal fun insight(kind: RecordKind, period: Period, current: Int?, previous: 
         }
         RecordKind.Stretching, RecordKind.Meditation -> when {
             diff > 0 -> "${before}보다 ${diff}일 더 했어요!"
-            diff < 0 -> "${topic} ${previous}일 했어요. 조금만 더 해 봐요."
+            diff < 0 -> "${before}는 ${previous}일 했어요. 조금만 더 해 봐요."
             else -> "${before}처럼 ${current}일 했어요."
         }
         RecordKind.Steps -> when {

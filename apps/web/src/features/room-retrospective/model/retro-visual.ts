@@ -5,6 +5,8 @@ export interface RetroChartDay {
   condition: number | null;
   caffeineMg: number | null;
   meals: number;
+  /** Calories of the day, snacks included; null when no food had a known value. */
+  mealKcal?: number | null;
   stretching: number;
   meditation: number;
   steps: number | null;
@@ -50,7 +52,7 @@ const TOPICS: [VisualKind, RegExp][] = [
   ['condition', /컨디션/],
   ['sleep', /잠|수면|잤|자며|자고|잔 /],
   ['activity', /스트레칭|명상/],
-  ['meals', /식사|끼/],
+  ['meals', /식사|끼|kcal|칼로리/],
   ['summary', /기록/],
 ];
 
