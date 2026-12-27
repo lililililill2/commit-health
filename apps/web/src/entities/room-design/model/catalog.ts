@@ -291,8 +291,11 @@ export const DESIGN_ITEMS: readonly DesignItem[] = [
 const BY_ID = new Map(DESIGN_ITEMS.map((item) => [item.id, item]));
 export const designItem = (id: string) => BY_ID.get(id);
 
+/** Raised when models change: browsers keep the files for a day. */
+const MODELS_VERSION = 2;
+
 /** 3D model of a design (sets have none of their own). */
-export const designModel = (id: string) => `/models/shop/${id}.glb`;
+export const designModel = (id: string) => `/models/shop/${id}.glb?v=${MODELS_VERSION}`;
 
 /** Picture of an item for the shop's cards. */
 export const thumbnailOf = (item: DesignItem) => `/shop/${item.id}.webp`;
