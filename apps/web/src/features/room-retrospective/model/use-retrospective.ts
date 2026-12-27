@@ -19,6 +19,9 @@ export interface Retrospective {
   chart?: RetroChart;
 }
 
+/** The first look back of the day is worded by AI, which the server gives up to 20 seconds. */
+const AI_TIMEOUT_MS = 25_000;
+
 /** The character's lines for a period ending yesterday; they only change once a day. */
 export function useRetrospective(userId: string, period: RetroPeriod | null) {
   return useQuery({
@@ -27,7 +30,12 @@ export function useRetrospective(userId: string, period: RetroPeriod | null) {
     staleTime: 10 * 60_000,
     retry: 1,
     queryFn: async ({ signal }) =>
-      (await apiClient.get<Retrospective>(`retrospectives/${period}`, { signal })).data,
+      (
+        await apiClient.get<Retrospective>(`retrospectives/${period}`, {
+          signal,
+          timeout: AI_TIMEOUT_MS,
+        })
+      ).data,
   });
 }
 
@@ -42,7 +50,7 @@ export function useRetrospectiveReward(userId: string) {
         await apiClient.post<{ rewarded: boolean; coins: number }>(
           `retrospectives/${period}/reward`,
           undefined,
-          { headers: await csrfHeaders(userId) },
+          { headers: await csrfHeaders(userId), timeout: AI_TIMEOUT_MS },
         )
       ).data,
   });
