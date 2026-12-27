@@ -129,6 +129,7 @@ export class MobileAppService {
         where: { userId },
         select: {
           nickname: true,
+          avatar: true,
           dailyRecordTarget: true,
           sleepGoalMinutes: true,
           caffeineLimitMg: true,
@@ -141,6 +142,7 @@ export class MobileAppService {
     return {
       profile: profile && {
         nickname: profile.nickname,
+        avatar: profile.avatar,
         goals: {
           dailyRecordTarget: profile.dailyRecordTarget,
           sleepGoalMinutes: profile.sleepGoalMinutes,

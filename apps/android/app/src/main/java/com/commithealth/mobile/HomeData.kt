@@ -35,6 +35,8 @@ internal data class TodayRecords(
 
 internal data class HomeData(
     val nickname: String?,
+    /** The character's look as JSON, passed on as it is to the page that draws the face. */
+    val avatar: String?,
     val goals: Goals?,
     val today: LocalDate,
     /** How many of the six hand-entered records were made on each day. */
@@ -57,6 +59,7 @@ internal fun parseHome(json: String): HomeData {
     val meals = records.getJSONArray("meals")
     return HomeData(
         nickname = profile?.getString("nickname"),
+        avatar = profile?.optJSONObject("avatar")?.toString(),
         goals = goals?.let {
             Goals(
                 dailyRecordTarget = it.getInt("dailyRecordTarget"),

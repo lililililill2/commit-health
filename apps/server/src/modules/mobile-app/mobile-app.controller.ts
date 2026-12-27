@@ -23,6 +23,8 @@ import { RecordsService } from '../records/records.service.js';
 import { AppDeviceAuth } from './app-device.guard.js';
 import { AppSignInDto, SyncMetricsDto } from './mobile-app.dto.js';
 import { MobileAppService } from './mobile-app.service.js';
+import { QuickRecordDraftDto, SaveQuickRecordDto } from './quick-record.dto.js';
+import { QuickRecordService } from './quick-record.service.js';
 
 const DAILY_RECORD_ENUM = Object.fromEntries(DAILY_RECORDS.map((kind) => [kind, kind]));
 
@@ -32,6 +34,7 @@ export class MobileAppClientController {
   constructor(
     private readonly app: MobileAppService,
     private readonly records: RecordsService,
+    private readonly quick: QuickRecordService,
   ) {}
 
   @Public()
@@ -76,6 +79,22 @@ export class MobileAppClientController {
     @Param('kind', new ParseEnumPipe(DAILY_RECORD_ENUM)) kind: DailyRecord,
   ) {
     return this.records.daily(device.userId, kind);
+  }
+
+  /** Turns what the user said into records to check; saves nothing. */
+  @AppDeviceAuth()
+  @Post('quick-record/draft')
+  @HttpCode(200)
+  draft(@CurrentDevice() device: AppDeviceIdentity, @Body() input: QuickRecordDraftDto) {
+    return this.quick.draft(device.userId, input.text);
+  }
+
+  /** Saves the records the user confirmed on the phone. */
+  @AppDeviceAuth()
+  @Post('quick-record')
+  @HttpCode(200)
+  saveQuick(@CurrentDevice() device: AppDeviceIdentity, @Body() input: SaveQuickRecordDto) {
+    return this.quick.save(device.userId, input);
   }
 }
 

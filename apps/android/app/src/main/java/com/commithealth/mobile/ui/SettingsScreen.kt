@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +55,7 @@ private val SYNC_TIME = DateTimeFormatter.ofPattern("HH:mm")
 @Composable
 fun SettingsScreen(
     nickname: String?,
+    face: ImageBitmap?,
     autoSync: AutoSync,
     lastSyncedAt: Instant?,
     zone: ZoneId,
@@ -75,7 +77,7 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Initial(nickname, 44)
+            ProfileFace(nickname, face, 44)
             Column {
                 Text(nickname ?: "Commit Health", style = Fonts.bold(15), color = Palette.Text)
                 Text("웹과 연결되어 있어요", style = Fonts.regular(12), color = Palette.TextMuted)

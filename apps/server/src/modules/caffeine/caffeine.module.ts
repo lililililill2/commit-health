@@ -8,5 +8,6 @@ import { CaffeineService } from './caffeine.service.js';
   imports: [PrismaModule],
   controllers: [CaffeineController],
   providers: [CaffeineService],
+  exports: [CaffeineService],
 })
 export class CaffeineModule {}
