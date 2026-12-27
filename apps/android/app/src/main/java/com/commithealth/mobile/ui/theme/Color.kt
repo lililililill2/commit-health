@@ -18,6 +18,8 @@ object Palette {
     val Track = Color(0xFFE3EFF3)
     val Segment = Color(0xFFEEF4F6)
     val Chip = Color(0xFFE3F6F9)
+    /** Behind the character's face, as on the web. */
+    val FaceBackground = Color(0xFFD4E8ED)
     val Bubble = Color(0xFFE6F7FA)
     val Warning = Color(0xFFC0582B)
     val WarningSurface = Color(0xFFFDF1EA)

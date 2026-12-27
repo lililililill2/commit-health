@@ -334,6 +334,7 @@ describe('Android app API', () => {
     it("reads the linked user's profile and today's records with the phone token", async () => {
       profiles.findUnique.mockResolvedValue({
         nickname: '민준',
+        avatar: { hair: 'male-a' },
         dailyRecordTarget: 4,
         sleepGoalMinutes: 450,
         caffeineLimitMg: 400,
@@ -358,7 +359,11 @@ describe('Android app API', () => {
       );
       expect(body).toMatchObject({
         today: today(),
-        profile: { nickname: '민준', goals: { dailyRecordTarget: 4, sleepGoalMinutes: 450 } },
+        profile: {
+          nickname: '민준',
+          avatar: { hair: 'male-a' },
+          goals: { dailyRecordTarget: 4, sleepGoalMinutes: 450 },
+        },
         records: {
           sleepMinutes: 465,
           conditionScore: null,

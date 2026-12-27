@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -111,6 +112,7 @@ private data class UiState(
     val loginProblem: LoginProblem? = null,
     val notice: Notice? = null,
     val home: HomeData? = null,
+    val face: ImageBitmap? = null,
     val dailies: Map<RecordKind, DailyRecords> = emptyMap(),
     val dailiesFailed: Boolean = false,
     val setup: Setup? = null
@@ -155,6 +157,9 @@ class MainActivity : ComponentActivity() {
     private var job: Job? = null
     private var dailiesJob: Job? = null
     private var quickJob: Job? = null
+    private var faceJob: Job? = null
+    /** The look the shown face was drawn from. */
+    private var faceAvatar: String? = null
     /** Names one confirmed set of records, so sending it twice cannot add the meals twice. */
     private var quickRequestId = UUID.randomUUID().toString()
     /** Whether the next spoken words answer the question instead of starting over. */
@@ -316,6 +321,7 @@ class MainActivity : ComponentActivity() {
                             )
                             shown.tab == Tab.Today -> TodayScreen(
                                 home = home,
+                                face = state.face,
                                 today = today,
                                 zone = KOREA,
                                 steps = StepsInfo(
@@ -335,6 +341,7 @@ class MainActivity : ComponentActivity() {
                             shown.tab == Tab.Records -> RecordsScreen(state.dailies, today, state.dailiesFailed, ::openRecord)
                             else -> SettingsScreen(
                                 nickname = home?.nickname,
+                                face = state.face,
                                 autoSync = autoSync(state),
                                 lastSyncedAt = state.lastSyncedAt,
                                 zone = KOREA,
@@ -484,12 +491,35 @@ class MainActivity : ComponentActivity() {
             val home = parseHome(json)
             withContext(Dispatchers.IO) { cache.json = json }
             uiState = uiState.copy(home = home, notice = uiState.notice.takeIf { it != Notice.Offline })
+            loadFaceSoon()
         } catch (error: ApiException) {
             if (error.status == 401) signedOut(LoginProblem.Revoked)
             else uiState = uiState.copy(notice = uiState.notice ?: Notice.Unexpected)
         } catch (_: IOException) {
             val cached = withContext(Dispatchers.IO) { cache.json }?.let(::parseHome)
             uiState = uiState.copy(home = uiState.home ?: cached, notice = Notice.Offline)
+            loadFaceSoon()
+        }
+    }
+
+    /** Shows the saved face, or draws it beside the refresh when the character is new or changed. */
+    private fun loadFaceSoon() {
+        val avatar = uiState.home?.avatar ?: return
+        if (avatar == faceAvatar || faceJob?.isActive == true || BuildConfig.WEB_URL.isBlank()) return
+        faceJob = lifecycleScope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) { cache.face(avatar) }
+                val png = saved ?: drawFace(this@MainActivity, BuildConfig.WEB_URL, avatar) ?: return@launch
+                val face = withContext(Dispatchers.Default) { decodeFace(png) } ?: return@launch
+                if (saved == null) withContext(Dispatchers.IO) { cache.saveFace(avatar, png) }
+                faceAvatar = avatar
+                uiState = uiState.copy(face = face)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // The first letter stays; the next refresh tries again.
+                Log.w(TAG, "Could not draw the face: ${error.javaClass.simpleName}")
+            }
         }
     }
 
@@ -674,6 +704,8 @@ class MainActivity : ComponentActivity() {
 
     /** Forgets the link and every cached record; used for logout and for a revoked link. */
     private suspend fun signedOut(problem: LoginProblem?) {
+        faceJob?.cancel()
+        faceAvatar = null
         withContext(Dispatchers.IO) {
             store.clear()
             cache.clear()

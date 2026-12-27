@@ -15,12 +15,14 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.roundToLong
 import androidx.compose.ui.Alignment
@@ -76,6 +79,7 @@ private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 @Composable
 internal fun TodayScreen(
     home: HomeData?,
+    face: ImageBitmap?,
     today: LocalDate,
     zone: ZoneId,
     steps: StepsInfo,
@@ -93,7 +97,7 @@ internal fun TodayScreen(
                     color = Palette.Text
                 )
             }
-            Initial(home?.nickname, 40)
+            ProfileFace(home?.nickname, face, 40)
         }
         AnimatedVisibility(
             refreshing,
@@ -135,17 +139,19 @@ internal fun TodayScreen(
     }
 }
 
+/** The character's face, or the name's first letter until it is drawn. */
 @Composable
-fun Initial(nickname: String?, size: Int) {
+fun ProfileFace(nickname: String?, face: ImageBitmap?, size: Int) {
     Box(
         Modifier
             .size(size.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (size > 40) Color.White else Palette.Surface)
+            .background(if (face != null) Palette.FaceBackground else if (size > 40) Color.White else Palette.Surface)
             .border(1.dp, Palette.BorderStrong, RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Text(nickname?.take(1) ?: "C", style = Fonts.bold(if (size > 40) 17 else 15), color = Palette.Primary)
+        if (face != null) Image(face, null, Modifier.fillMaxSize())
+        else Text(nickname?.take(1) ?: "C", style = Fonts.bold(if (size > 40) 17 else 15), color = Palette.Primary)
     }
 }
 
