@@ -10,5 +10,6 @@ import { NeisService } from './neis.service.js';
   imports: [PrismaModule],
   controllers: [MealController],
   providers: [MealService, NeisService, CalorieEstimateService],
+  exports: [MealService],
 })
 export class MealModule {}

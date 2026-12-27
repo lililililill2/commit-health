@@ -80,7 +80,8 @@ internal fun TodayScreen(
     zone: ZoneId,
     steps: StepsInfo,
     refreshing: Boolean,
-    onOpen: (RecordKind) -> Unit
+    onOpen: (RecordKind) -> Unit,
+    onQuickRecord: () -> Unit
 ) {
     MainCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -117,10 +118,9 @@ internal fun TodayScreen(
         Gap(12.dp)
         HeatmapCard(home, progress, Modifier.riseIn(progress, 1, parts))
         Gap(24.dp)
-        Row(Modifier.riseIn(progress, 2, parts), verticalAlignment = Alignment.CenterVertically) {
-            Text("오늘 기록", style = Fonts.bold(16), color = Palette.Text, modifier = Modifier.weight(1f))
-            Text("기록은 웹에서 해요", style = Fonts.regular(12), color = Palette.TextMuted)
-        }
+        Text("오늘 기록", style = Fonts.bold(16), color = Palette.Text, modifier = Modifier.riseIn(progress, 2, parts))
+        Gap(10.dp)
+        QuickRecordEntry(Modifier.riseIn(progress, 2, parts), onQuickRecord)
         Gap(10.dp)
         val kinds = RecordKind.entries.filter { it != RecordKind.Steps }
         kinds.chunked(2).forEachIndexed { index, row ->

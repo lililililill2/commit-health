@@ -77,6 +77,8 @@ callback 응답은 즉시 깨끗한 프론트엔드 URL로 이동하고 `no-stor
 | `DELETE /api/app/auth/session`     | 앱 토큰       | 앱에서 연결 해제, 204                                                                      |
 | `PUT /api/app/metrics`             | 앱 토큰       | `{ days: [{ recordDate, steps, distanceMeters }] }` 저장, 204                              |
 | `GET /api/app/home`                | 앱 토큰       | 닉네임·목표, 마이페이지 잔디(`days`, `streak`)와 오늘 기록(`records`), 읽기 전용           |
+| `POST /api/app/quick-record/draft` | 앱 토큰       | `{ text }`를 AI가 오늘 기록 초안으로 정리, 저장하지 않음                                   |
+| `POST /api/app/quick-record`       | 앱 토큰       | 사용자가 확인한 수면·식사·카페인·컨디션 저장, `{ saved, failed }`                          |
 | `GET /api/app/records/daily/:kind` | 앱 토큰       | 마이페이지 그래프와 같은 기록별 하루 값(`/api/records/daily/:kind`와 같은 응답)            |
 | `GET /api/app/device`              | 로그인        | `{ device: { name, connectedOn, lastSeenAt } \| null }`                                    |
 | `DELETE /api/app/device`           | 로그인 + CSRF | 웹에서 연결 해제, 204                                                                      |
