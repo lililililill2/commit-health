@@ -37,8 +37,18 @@ class RecordTextTest {
         val week = periodDays(Period.Week, today)
         assertEquals(LocalDate.of(2026, 12, 7), week.first())
         assertEquals(LocalDate.of(2026, 12, 13), week.last())
-        assertEquals(LocalDate.of(2026, 11, 30), previousPeriodDays(Period.Week, today).first())
-        assertEquals(30, previousPeriodDays(Period.Month, today).size)
+    }
+
+    @Test
+    fun previousPeriodStopsAtTheSameDay() {
+        val week = previousPeriodDays(Period.Week, today)
+        assertEquals(LocalDate.of(2026, 11, 30), week.first())
+        assertEquals(LocalDate.of(2026, 12, 2), week.last())
+        val month = previousPeriodDays(Period.Month, today)
+        assertEquals(LocalDate.of(2026, 11, 1), month.first())
+        assertEquals(LocalDate.of(2026, 11, 9), month.last())
+        // A shorter month has no 31st to compare with.
+        assertEquals(30, previousPeriodDays(Period.Month, LocalDate.of(2026, 12, 31)).size)
     }
 
     @Test
@@ -54,10 +64,10 @@ class RecordTextTest {
 
     @Test
     fun comparesWithTheLastPeriod() {
-        assertEquals("지난주보다 25분 더 잤어요!", insight(RecordKind.Sleep, Period.Week, 450, 425, null))
+        assertEquals("지난주 이맘때보다 25분 더 잤어요!", insight(RecordKind.Sleep, Period.Week, 450, 425, null))
         assertEquals("기록이 쌓이면 지난달과 비교해 줄게요.", insight(RecordKind.Sleep, Period.Month, 450, null, null))
         assertEquals(
-            "지난달은 3일 했어요. 조금만 더 해 봐요.",
+            "지난달 이맘때는 3일 했어요. 조금만 더 해 봐요.",
             insight(RecordKind.Meditation, Period.Month, 1, 3, null)
         )
     }

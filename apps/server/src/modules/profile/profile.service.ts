@@ -7,6 +7,9 @@ import { GOAL_STEPS, type SaveProfileDto } from './profile.dto.js';
 
 const PARTS = Object.keys(AVATAR_OPTIONS) as AvatarPart[];
 
+const isDuplicate = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+
 function serialize(profile: UserProfile) {
   return {
     nickname: profile.nickname,
@@ -51,16 +54,22 @@ export class ProfileService {
       stepsGoal: input.stepsGoal,
       avatar,
     };
-    try {
-      const profile = await this.prisma.client.userProfile.upsert({
+    const write = () =>
+      this.prisma.client.userProfile.upsert({
         where: { userId },
         create: { userId, ...data },
         update: data,
       });
+    try {
+      // A first save sent twice can collide with itself; by the second try the profile exists,
+      // so only a nickname someone else has fails again.
+      const profile = await write().catch((error: unknown) => {
+        if (isDuplicate(error)) return write();
+        throw error;
+      });
       return { profile: serialize(profile) };
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
-        throw new ConflictException('이미 사용 중인 닉네임이에요.');
+      if (isDuplicate(error)) throw new ConflictException('이미 사용 중인 닉네임이에요.');
       throw error;
     }
   }

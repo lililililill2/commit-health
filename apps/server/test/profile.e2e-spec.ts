@@ -145,6 +145,17 @@ describe('User profile', () => {
     expect(body.message).toBe('이미 사용 중인 닉네임이에요.');
   });
 
+  it('saves when a first save sent twice collides with itself', async () => {
+    profiles.upsert.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+    await save(input).expect(200);
+    expect(profiles.upsert).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     ['a one-letter nickname', { nickname: '건' }],
     ['an 11-letter nickname', { nickname: '가'.repeat(11) }],
