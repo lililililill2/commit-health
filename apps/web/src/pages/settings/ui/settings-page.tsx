@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import { LogoutButton } from '@/features/auth';
 import { AppConnectionSettings } from '@/features/manage-app-connection';
+import { ReplayOnboardingLink } from '@/features/onboarding';
 import { ResetTodayRecords } from '@/features/reset-today-records';
 import { ReplayTutorialButton } from '@/features/room-tutorial';
 import { PageSheet } from '@/shared/ui';
@@ -20,6 +21,7 @@ export function SettingsPage() {
       <div className="mt-10">
         <AppConnectionSettings />
         <ReplayTutorialButton />
+        <ReplayOnboardingLink />
         <LogoutButton />
         {process.env.NODE_ENV === 'development' && <ResetTodayRecords />}
       </div>
